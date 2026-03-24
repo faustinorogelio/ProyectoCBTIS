@@ -3,12 +3,12 @@
 import mysql.connector
 
 conexion = mysql.connector.connect(
-    host="localhost",
+    host="db",
     user="root",
-    password="",
-    database="DB - CBTIS 149"
+    password="cbtis149",
+    database="cbtis149"
 )
-
+ 
 cursor = conexion.cursor() #para poder usar comandos de sql
 
 cursor.execute("SELECT 'NUMERO DE CONTROL ' FROM estudiante WHERE estudiante_id = 1") 

@@ -1,21 +1,29 @@
 #Codigo para sacar el numero del control del alumno de la base de datis
+from conexiones.conexion import obtener_conexion
 
-import mysql.connector
+def ejecutar_sistema(id_alumno):
+    conexion = obtener_conexion()
+    try:
+        with conexion.cursor() as cursor:
+            sql = "SELECT no_control,nombre,ap_paterno FROM estudiante WHERE estudiante_id = %s"
+            cursor.execute(sql, (id_alumno,))
+            return cursor.fetchone()
+    finally:
+        conexion.close()
 
-conexion = mysql.connector.connect(
-    host="db",
-    user="root",
-    password="cbtis149",
-    database="cbtis149"
-)
+
+def Hora(id_alumno):
+    conexion = obtener_conexion()
+    try:
+        with conexion.cursor() as cursor:
+            sql = sql = """
+    SELECT e.no_control, e.nombre, e.ap_paterno, a.fecha 
+    FROM estudiante e
+    INNER JOIN asistencia_clase a ON e.estudiante_id = a.estudiante_id
+    WHERE e.estudiante_id = %s
+"""
+            cursor.execute(sql, (id_alumno,))
+            return cursor.fetchone()
+    finally:
+        conexion.close()
  
-cursor = conexion.cursor() #para poder usar comandos de sql
-
-cursor.execute("SELECT 'NUMERO DE CONTROL ' FROM estudiante WHERE estudiante_id = 1") 
-#se pondra el numero de control real cuando se tenga en el db
-
-resultado = cursor.fetchone()
-
-print(resultado[0] if resultado else "Alumno no encontrado") #lo manda a pantalla
-
-conexion.close()

@@ -16,6 +16,18 @@ services:
     depends_on:
       - db
 
+  frontend:
+    build: ./INTERFAZ
+    ports:
+      - "8081:8081"  # Cambia a 5173:5173 si usan Vite
+    environment:
+      - EXPO_DEVTOOLS_LISTEN_ADDRESS=0.0.0.0
+    volumes:
+      - ./INTERFAZ:/app  # Esto permite ver cambios en tiempo real
+    depends_on:
+      - app
+
+
   db:
     image: mysql:8.0
     restart: always

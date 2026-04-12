@@ -5,9 +5,12 @@ from datetime import datetime
 from procesos.NoControlDelDB import Hora
 from procesos.textoprueba import texto
 from procesos.ip import *
+from flask_cors import CORS
 
 ip = get_local_ip()
 app = Flask(__name__)
+CORS(app)  # Habilita CORS para todas las rutas
+
 
 
 

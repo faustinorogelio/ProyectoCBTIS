@@ -3,3 +3,15 @@ __pycache__/
 .env
 db_data/
 Prueba.png
+
+# No subir carpetas de dependencias
+node_modules/
+venv/
+_pycache_/
+
+# No subir archivos de configuración local
+.env
+.expo/
+
+# No subir bases de datos locales si usas archivos .sql
+*.db

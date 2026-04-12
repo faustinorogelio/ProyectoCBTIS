@@ -39,7 +39,9 @@ def registrar_asistencia(id_alumno=1):
                 conexion.commit()
 
                 nombre_archivo = texto(Hora(id_alumno))
-                return f"<h1>Asistencia registrada: {alumno[1]}</h1><p>Hora: {datetime.now()}</p>"
+                ahora = datetime.now()
+                ahora_formateada = datetime.now().strftime('%d/%m/%Y %H:%M')
+                return f"<h1>Asistencia registrada: {alumno[1]}</h1><p>Hora: {ahora_formateada}</p>"
             else:
                 return "<h1>Error: Alumno no encontrado</h1>", 404
     finally:

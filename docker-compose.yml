@@ -1,13 +1,14 @@
 services:
   app:
     build:
-      context: .              # Se queda en la raíz para alcanzar la carpeta logicapy
-      dockerfile: docker/Dockerfile
+      context: ./LogicaPy              # Se queda en la raíz para alcanzar la carpeta logicapy
+      dockerfile: Dockerfile
     ports:
       - "5000:5000"
     volumes:
       - ./LogicaPy:/app       # Esto sincroniza tus cambios de código sin reiniciar
     environment:
+      - TZ=America/Mexico_City
       - DB_HOST=db            # Para que Flask sepa a dónde conectarse
       - DB_USER=root
       - DB_PASSWORD=cbtis149

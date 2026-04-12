@@ -1,0 +1,6 @@
+1: Instalas docker
+2: Instalas todas las pequeñas cosas que pida
+3: Te metes a la bios 
+3.1: Para meterte a la bios, reinicias tu equipo de computo y le picas a DEL, F12 o F2.
+3.2: Activas la opcion de virtualizacion (Investigar como, dependiendo de la PC o laptop)
+4: Ejecutas en la terminal (O CMD, click derecho y ejecutar como administrador) el siguiente comando: docker-compose up --build 

@@ -1,7 +1,13 @@
-FROM python:3.12-slim
+FROM python:3.9-slim
+
 WORKDIR /app
+
+# Copiamos los requerimientos desde la carpeta logicapy
 COPY LogicaPy/requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
-COPY . .
-EXPOSE 5000
-CMD ["python", "LogicaPy/main.py"]
+
+# Copiamos TODO el contenido de logicapy a la carpeta de trabajo /app
+COPY LogicaPy/ .
+
+# Ejecutamos app.py (que ahora está en la raíz de /app dentro del contenedor)
+CMD ["python", "app.py"]

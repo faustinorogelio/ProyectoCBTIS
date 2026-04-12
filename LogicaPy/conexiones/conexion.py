@@ -1,5 +1,17 @@
-import pymysql
+import mysql.connector
+import os
 
 def obtener_conexion():
-    return pymysql.connect(host= "localhost", user="root", password="", db = "cbtis149",cursorclass=pymysql.cursors.DictCursor)
+
+    host_db = os.getenv('DB_HOST', 'db')
+    return mysql.connector.connect(
+        
+        host=host_db, 
+        user='root',
+        password='cbtis149',
+        database='cbtis149',
+        port=3306
+        
+   
+    )
     

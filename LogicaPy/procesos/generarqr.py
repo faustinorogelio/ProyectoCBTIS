@@ -11,15 +11,20 @@ import os
 
 
 
-def generar_qr(control,ipUs):
     
+    
+def generar_qr(control, ipUs):
     numeroAl = random.randint(1,256) + int(control) 
-    url = f"http://{ipUs}{numeroAl}"
+   
+    url = f"http://{ipUs}/registrar/{control}"
 
     img = qrcode.make(url)
-    img.save("Prueba.png")
-    print(ipUs)
-    return os.startfile("Prueba.png")
+    
+    # Guardamos en memoria (BytesIO) para no llenar el disco de archivos .png
+    buf = BytesIO()
+    img.save(buf)
+    buf.seek(0)
+    return buf
 
 
 

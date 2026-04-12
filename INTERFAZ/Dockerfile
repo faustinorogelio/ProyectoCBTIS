@@ -1,21 +1,18 @@
-# Usamos Node 20 o superior por React 19
 FROM node:20-alpine
 
 WORKDIR /app
 
-# Instalamos la utilidad de Expo globalmente
-RUN npm install -g expo-cli
-
-# Copiamos los archivos de dependencias
+# Copiamos solo los archivos de dependencias
 COPY package*.json ./
 
-# Instalamos todo (incluyendo las types de TS y devDependencies)
+# Instalamos todo (esto creará node_modules dentro del contenedor)
 RUN npm install
 
-# Copiamos el resto del código del equipo de UI
+# Copiamos el resto de los archivos
 COPY . .
 
-# Puertos que Expo necesita para comunicarse con el celular (Expo Go)
+# Exponemos el puerto de Metro
 EXPOSE 8081
 
+# Ejecutamos expo usando npx (la versión moderna) y forzamos a que escuche en todas las redes
 CMD ["npx", "expo", "start", "--host", "lan"]

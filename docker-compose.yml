@@ -9,6 +9,7 @@ services:
       - ./LogicaPy:/app       # Esto sincroniza tus cambios de código sin reiniciar
     environment:
       - TZ=America/Mexico_City
+      - DB_PORT=3306
       - DB_HOST=db            # Para que Flask sepa a dónde conectarse
       - DB_USER=root
       - DB_PASSWORD=cbtis149
@@ -22,6 +23,9 @@ services:
       - "8081:8081"  # Cambia a 5173:5173 si usan Vite
     environment:
       - EXPO_DEVTOOLS_LISTEN_ADDRESS=0.0.0.0
+      - DB_PORT=3306
+      - DB_HOST=db  
+      - DB_USER=root
     volumes:
       - ./INTERFAZ:/app  # Esto permite ver cambios en tiempo real
       - /app/node_modules

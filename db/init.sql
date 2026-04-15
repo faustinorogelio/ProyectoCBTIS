@@ -1,7 +1,7 @@
 CREATE DATABASE IF NOT EXISTS cbtis149;
 USE cbtis149;
 
--- Tablas de maestros y materias (Están perfectas)
+
 CREATE TABLE IF NOT EXISTS maestros (
     maestro_id INT PRIMARY KEY AUTO_INCREMENT,
     nombre VARCHAR(100),
@@ -25,10 +25,10 @@ CREATE TABLE IF NOT EXISTS clases (
     FOREIGN KEY (materia_id) REFERENCES materias(materia_id)
 );
 
--- TABLA ESTUDIANTE (Corregida la coma en no_control)
+
 CREATE TABLE IF NOT EXISTS estudiante (
     estudiante_id INT PRIMARY KEY AUTO_INCREMENT,
-    no_control VARCHAR(20),  -- <-- Aquí faltaba la coma
+    no_control VARCHAR(20), 
     nombre VARCHAR(100),
     ap_paterno VARCHAR(100),
     ap_materno VARCHAR(100),
@@ -65,7 +65,7 @@ INSERT INTO clases (maestro_id, materia_id, grado, grupo, turno) VALUES (1, 1, 3
 
 -- Insert de estudiante con todas sus columnas (No. Control, Nombre, Apellidos, etc.)
 INSERT INTO estudiante (no_control, nombre, ap_paterno, ap_materno, grado, grupo, turno, huella_id, codigo_qr) 
-VALUES ('2024001', 'Ana', 'Martínez', 'Ruiz', 3, 'A', 'Matutino', 'huella001', NULL);
+VALUES ('2024001', 'Ana', 'Martinez', 'Ruiz', 3, 'A', 'Matutino', 'huella001', NULL);
 
 -- 5. INSERT DE ASISTENCIA (Este es el que hace que el reporte funcione)
 -- Usamos estudiante_id = 1 y clase_id = 1

@@ -1,5 +1,6 @@
 services:
   app:
+    user: root
     build:
       context: ./LogicaPy              # Se queda en la raíz para alcanzar la carpeta logicapy
       dockerfile: Dockerfile
@@ -7,6 +8,7 @@ services:
       - "5000:5000"
     volumes:
       - ./LogicaPy:/app       # Esto sincroniza tus cambios de código sin reiniciar
+      - /var/run/docker.sock:/var/run/docker.sock
     environment:
       - TZ=America/Mexico_City
       - DB_PORT=3306
@@ -41,7 +43,7 @@ services:
       MYSQL_ROOT_PASSWORD: cbtis149
       MYSQL_DATABASE: cbtis149
     ports:
-      - "3306:3306"
+      - 3306:3306
     volumes:
       - ./db/init.sql:/docker-entrypoint-initdb.d/init.sql
       - db_data:/var/lib/mysql # Evita que se borren tus datos al apagar Docker

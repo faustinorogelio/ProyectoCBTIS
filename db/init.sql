@@ -67,7 +67,3 @@ INSERT INTO clases (maestro_id, materia_id, grado, grupo, turno) VALUES (1, 1, 3
 INSERT INTO estudiante (no_control, nombre, ap_paterno, ap_materno, grado, grupo, turno, huella_id, codigo_qr) 
 VALUES ('2024001', 'Ana', 'Martinez', 'Ruiz', 3, 'A', 'Matutino', 'huella001', NULL);
 
--- 5. INSERT DE ASISTENCIA (Este es el que hace que el reporte funcione)
--- Usamos estudiante_id = 1 y clase_id = 1
-INSERT INTO asistencia_clase (estudiante_id, clase_id, fecha, presente) 
-VALUES (1, 1, NOW(), 1);

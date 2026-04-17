@@ -21,7 +21,7 @@ import {
 
 const { width } = Dimensions.get("window");
 
-const API_URL = "https://tu-proyecto-production.up.railway.app";
+const API_URL = "https://proyectocbtis-production.up.railway.app.up.railway.app";
 
 export default function App() {
   const isDarkMode = Appearance.getColorScheme() === "dark";

@@ -26,7 +26,9 @@ def ver_qr(control,ipS = ip):
     
     return send_file(qr_buffer, mimetype='image/png')   """
 
-
+@app.route('/')
+def index():
+    return render_template('index.html') 
 
 @app.route('/api/asistencia/<id_alumno>', methods=['GET', 'POST'])
 def registrar_asistencia(id_alumno):

@@ -31,11 +31,15 @@ def ver_qr(control,ipS = ip):
     
     return send_file(qr_buffer, mimetype='image/png')   """
 
+
+"""
 @app.route('/')
 def serve_index():
     print(f"DEBUG: Buscando index en {dist_folder}") # Esto aparecerá en el log de Railway
-    return send_from_directory(app.static_folder, 'index.html')
-
+    return send_from_directory(app.static_folder, 'index.html')"""
+@app.route('/')
+def hello():
+    return "Servidor CBTis 149 - Prueba de conexión exitosa"
 
 @app.route('/<path:path>')
 def send_static(path):

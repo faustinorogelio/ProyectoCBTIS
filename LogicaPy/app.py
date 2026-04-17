@@ -7,9 +7,13 @@ from datetime import datetime
 from flask_cors import CORS
 import os
 
+# Localizar la carpeta dist
+base_dir = os.path.dirname(os.path.abspath(__file__))
+# Si app.py está en logicapy/, subimos un nivel para ir a INTERFAZ/dist
+dist_folder = os.path.abspath(os.path.join(base_dir, "..", "INTERFAZ", "dist"))
 
-app = Flask(__name__,static_folder='../INTERFAZ/dist', 
-            static_url_path='')
+app = Flask(__name__, static_folder=dist_folder, static_url_path='')
+
 CORS(app)  # Habilita CORS para todas las rutas
 
 
@@ -29,6 +33,7 @@ def ver_qr(control,ipS = ip):
 
 @app.route('/')
 def serve_index():
+    print(f"DEBUG: Buscando index en {dist_folder}") # Esto aparecerá en el log de Railway
     return send_from_directory(app.static_folder, 'index.html')
 
 

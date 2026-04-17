@@ -1,4 +1,4 @@
-from flask import Flask, render_template,jsonify
+from flask import Flask, render_template,jsonify,send_from_directory
 from procesos.generarqr import *
 from conexiones.conexion import obtener_conexion
 from datetime import datetime
@@ -8,7 +8,8 @@ from flask_cors import CORS
 import os
 
 
-app = Flask(__name__)
+app = Flask(__name__,static_folder='../INTERFAZ/dist', 
+            static_url_path='')
 CORS(app)  # Habilita CORS para todas las rutas
 
 
@@ -27,8 +28,13 @@ def ver_qr(control,ipS = ip):
     return send_file(qr_buffer, mimetype='image/png')   """
 
 @app.route('/')
-def index():
-    return render_template('index.html') 
+def serve_index():
+    return send_from_directory(app.static_folder, 'index.html')
+
+
+@app.route('/<path:path>')
+def send_static(path):
+    return send_from_directory(app.static_folder, path)
 
 @app.route('/api/asistencia/<id_alumno>', methods=['GET', 'POST'])
 def registrar_asistencia(id_alumno):

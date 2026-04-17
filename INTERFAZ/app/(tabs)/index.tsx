@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
+import { API_HEADERS, API_URL } from "./IP";
 import {
   Animated,
   Dimensions,
@@ -58,7 +59,7 @@ export default function App() {
         return;
     }
     try {
-      const response = await fetch(`http://192.168.100.12:5000/api/login_alumno/${numControl}`);
+      const response = await fetch(`${API_URL}/api/login_alumno/${numControl}`);
       const datos = await response.json();
 
       if (response.ok) {
@@ -78,7 +79,7 @@ export default function App() {
 
   // --- FUNCIÓN ACTUALIZADA PARA ABRIR LA URL EN EL NAVEGADOR ---
   const registrarAsistencia = async () => {
-    const url = `http://192.168.100.12:5000/api/asistencia/${numControl}`;
+    const url = `${API_URL}/api/asistencia/${numControl}`;
     
     try {
       const supported = await Linking.canOpenURL(url);

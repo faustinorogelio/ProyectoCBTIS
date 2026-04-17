@@ -3,15 +3,12 @@ import os
 
 def obtener_conexion():
 
-    host_db = os.getenv('DB_HOST', 'db')
-    return mysql.connector.connect(
-        
-        host=os.getenv('DB_HOST'),
-        user=os.getenv('DB_USER'),
-        password=os.getenv('DB_PASSWORD'),
-        database=os.getenv('DB_NAME'),
-        port=int(os.getenv('DB_PORT'))
-        
-   
+    connection = mysql.connector.connect(
+        host=os.environ.get('MYSQLHOST'),
+        user=os.environ.get('MYSQLUSER'),
+        password=os.environ.get('MYSQLPASSWORD'),
+        database=os.environ.get('MYSQLDATABASE'),
+        port=os.environ.get('MYSQLPORT')
     )
+    return connection
     

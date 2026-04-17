@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
-import { API_HEADERS, API_URL } from "./IP";
+
 import {
   Animated,
   Dimensions,
@@ -20,6 +20,8 @@ import {
 // He optimizado el código para manejar la lógica de estado y UI.
 
 const { width } = Dimensions.get("window");
+
+const API_URL = "https://tu-proyecto-production.up.railway.app";
 
 export default function App() {
   const isDarkMode = Appearance.getColorScheme() === "dark";

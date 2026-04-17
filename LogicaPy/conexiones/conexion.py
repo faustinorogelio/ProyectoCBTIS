@@ -8,7 +8,7 @@ def obtener_conexion():
         user=os.environ.get('MYSQLUSER'),
         password=os.environ.get('MYSQLPASSWORD'),
         database=os.environ.get('MYSQLDATABASE'),
-        port=os.environ.get('MYSQLPORT')
+        port=os.environ.get('MYSQLPORT',3306)
     )
     return connection
     

@@ -58,7 +58,7 @@ export default function App() {
         return;
     }
     try {
-      const response = await fetch(`http://192.168.1.7:5000/api/login_alumno/${numControl}`);
+      const response = await fetch(`http://192.168.100.12:5000/api/login_alumno/${numControl}`);
       const datos = await response.json();
 
       if (response.ok) {
@@ -72,13 +72,13 @@ export default function App() {
         Alert.alert("Error", datos.mensaje || "Número de control no encontrado.");
       }
     } catch (error) {
-      Alert.alert("Error de conexión", "Asegúrate de que el servidor Flask esté corriendo en la IP 192.168.1.7:5000");
+      Alert.alert("Error de conexión", "error");
     }
   };
 
   // --- FUNCIÓN ACTUALIZADA PARA ABRIR LA URL EN EL NAVEGADOR ---
   const registrarAsistencia = async () => {
-    const url = `http://192.168.1.7:5000/api/asistencia/${numControl}`;
+    const url = `http://192.168.100.12:5000/api/asistencia/${numControl}`;
     
     try {
       const supported = await Linking.canOpenURL(url);

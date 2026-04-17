@@ -4,6 +4,7 @@ services:
     build:
       context: ./LogicaPy              # Se queda en la raíz para alcanzar la carpeta logicapy
       dockerfile: Dockerfile
+    command: python app.py
     ports:
       - "5000:5000"
     volumes:

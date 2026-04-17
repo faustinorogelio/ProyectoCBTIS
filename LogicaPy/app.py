@@ -4,18 +4,17 @@ from conexiones.conexion import obtener_conexion
 from datetime import datetime
 #from procesos.NoControlDelDB import Hora
 #from procesos.textoprueba import texto
-from procesos.ip import *
 from flask_cors import CORS
+import os
 
 
-ip = get_local_ip()
 app = Flask(__name__)
 CORS(app)  # Habilita CORS para todas las rutas
 
 
 
 
-@app.route('/ver_qr/<control>') 
+"""@app.route('/ver_qr/<control>') 
 
 
 
@@ -25,7 +24,7 @@ def ver_qr(control,ipS = ip):
     
     qr_buffer = generar_qr(control, ipS)
     
-    return send_file(qr_buffer, mimetype='image/png')
+    return send_file(qr_buffer, mimetype='image/png')   """
 
 
 

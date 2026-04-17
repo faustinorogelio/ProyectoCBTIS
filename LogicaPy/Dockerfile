@@ -2,12 +2,13 @@ FROM python:3.9-slim
 
 WORKDIR /app
 
-# Como el contexto será la carpeta LogicaPy, 
-# el archivo ya está "ahí mismo".
+# Instalamos dependencias primero para aprovechar el cache de Docker
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
-# Copiamos todo lo que hay en LogicaPy al contenedor
+# Copiamos el resto del código
 COPY . .
 
-CMD ["python", "app.py"]
+# CAMBIO CLAVE: Usamos Gunicorn en lugar de "python app.py"
+# Railway ignora el puerto 5000 y asigna uno dinámico en la variable $PORT
+CMD ["gunicorn", "--bind", "0.0.0.0:8080", "app:app"]

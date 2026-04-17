@@ -3,5 +3,5 @@ flask-cors==6.0.2
 mysql-connector-python>=8.0.30
 qrcode[pil]==8.2
 mysql-connector==2.2.9
-
+gunicorn
 python-dotenv

@@ -127,7 +127,7 @@ const [errorMsg, setErrorMsg] = useState("");
     console.log("3. Respuesta recibida. Status:", response.status);
 
     if (response.status === 404) {
-      console.log("4. Error 404 detectado.");
+      console.log("4. Error 404 hojhoidhwnoidanw detectado.");
       setErrorMsg("El número de control no existe.");
       setErrorRegistro(true);
       return;

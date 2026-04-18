@@ -59,35 +59,59 @@ export default function App() {
 
 const [errorMsg, setErrorMsg] = useState("");
 
-  // FUNCIÓN: Iniciar Sesión
   const iniciarSesion = async () => {
-    setErrorMsg(""); // Limpiamos errores previos
-    if (!numControl) {
-      setErrorMsg("Por favor ingresa un número de control");
+  console.log("1. Botón presionado. NumControl:", numControl);
+  setErrorMsg(""); 
+
+  if (!numControl) {
+    setErrorMsg("Por favor ingresa un número de control");
+    return;
+  }
+
+  try {
+    console.log("2. Iniciando petición a:", `${API_URL}/api/login_alumno/${numControl}`);
+    
+    // Añadimos un timeout para que no se quede colgado eternamente
+    const controller = new AbortController();
+    const id = setTimeout(() => controller.abort(), 8000); // 8 segundos de espera
+
+    const response = await fetch(`${API_URL}/api/login_alumno/${numControl}`, {
+      signal: controller.signal
+    });
+    clearTimeout(id);
+
+    console.log("3. Respuesta recibida. Status:", response.status);
+
+    if (response.status === 404) {
+      console.log("4. Error 404 detectado.");
+      setErrorMsg("El número de control no existe.");
       return;
     }
 
-    try {
-      const response = await fetch(`${API_URL}/api/login_alumno/${numControl}`);
-      
-      if (response.status === 404) {
-        setErrorMsg("El número de control no existe.");
-        return;
-      }
-
-      if (!response.ok) throw new Error();
-
-      const datos = await response.json();
-      setNombre(datos.n);
-      setApellidoP(datos.ap);
-      setApellidoM(datos.am);
-      setGrupo(datos.g);
-      setTurno(datos.t);
-      setIsRegistered(true);
-    } catch (error) {
-      setErrorMsg("Error de conexión con el servidor.");
+    if (!response.ok) {
+      console.log("4. Error distinto al 404:", response.status);
+      throw new Error("Error en el servidor");
     }
-  };
+
+    const datos = await response.json();
+    console.log("5. Datos convertidos a JSON:", datos);
+
+    setNombre(datos.n);
+    setApellidoP(datos.ap);
+    setApellidoM(datos.am);
+    setGrupo(datos.g);
+    setTurno(datos.t);
+    setIsRegistered(true);
+
+  } catch (error) {
+    console.log("❌ ERROR CAPTURADO:", (error as Error).message);
+    if ((error as Error).name === 'AbortError') {
+      setErrorMsg("El servidor tardó mucho en responder.");
+    } else {
+      setErrorMsg("No se pudo conectar con el servidor.");
+    }
+  }
+};
 
   // FUNCIÓN: Registrar Asistencia (La que faltaba)
   const registrarAsistencia = async () => {

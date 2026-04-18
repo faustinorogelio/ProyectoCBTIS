@@ -35,13 +35,13 @@ def ver_qr(control,ipS = ip):
 
 @app.route('/')
 def serve_index():
-    print(f"DEBUG: Buscando index en {dist_folder}") # Esto aparecerá en el log de Railway
     return send_from_directory(app.static_folder, 'index.html')
 
 
 @app.route('/<path:path>')
 def send_static(path):
-    return send_from_directory(app.static_folder, path)
+    return send_from_directory(os.path.join(app.static_folder, '_expo'), path)
+
 
 @app.route('/api/asistencia/<id_alumno>', methods=['GET', 'POST'])
 def registrar_asistencia(id_alumno):

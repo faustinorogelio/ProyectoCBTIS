@@ -104,7 +104,7 @@ export default function App() {
 const [errorMsg, setErrorMsg] = useState("");
 
   const iniciarSesion = async () => {
-  console.log("1. Botón presionado. NumControl:", numControl);
+  console.log("Botón presionado. NumControl:", numControl);
   setErrorMsg(""); 
 
   if (!numControl) {
@@ -127,14 +127,14 @@ const [errorMsg, setErrorMsg] = useState("");
     console.log("3. Respuesta recibida. Status:", response.status);
 
     if (response.status === 404) {
-      console.log("4. Error 404 hojhoidhwnoidanw detectado.");
+      console.log("Error 404 detectado.");
       setErrorMsg("El número de control no existe.");
       setErrorRegistro(true);
       return;
     }
 
     if (!response.ok) {
-      console.log("4. Error distinto al 404:", response.status);
+      console.log("Error distinto al 404:", response.status);
       throw new Error("Error en el servidor");
     }
 
@@ -177,13 +177,14 @@ const registrarAsistencia = async () => {
     }
 
     if (response.ok) {
-      Alert.alert("✅ Éxito", `Asistencia registrada para: ${datos.alumno || 'Alumno'}`);
+      Alert.alert("Exito", `Asistencia registrada para: ${datos.alumno || 'Alumno'}`);
+      Linking.openURL(`${API_URL}/api/asistencia/${numControl}`);
     } else {
-      Alert.alert("⚠️ Aviso", datos.mensaje || "No se pudo registrar.");
+      Alert.alert("Aviso", datos.mensaje || "No se pudo registrar.");
     }
   } catch (error) {
     console.error("Error en registrarAsistencia:", error);
-    Alert.alert("❌ Error de red", "Verifica tu conexión o el servidor.");
+    Alert.alert("Error de red", "Verifica tu conexión o el servidor.");
   }
 };
 
@@ -219,7 +220,7 @@ return (
       /* --- VISTA: ERROR DE USUARIO NO ENCONTRADO --- */
       <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: '#000' }}>
         <Text style={{ color: '#9e2323', fontSize: 24, fontWeight: 'bold' }}>USUARIO NO ENCONTRADO</Text>
-        <Text style={{ color: '#fff', marginTop: 10 }}>El número de control no existe en el CBTis 149</Text>
+        <Text style={{ color: '#fff', marginTop: 10 }}>El número de control no existe</Text>
         <TouchableOpacity
           onPress={() => {
             setErrorRegistro(false); // Importante: resetear el error para volver a intentar

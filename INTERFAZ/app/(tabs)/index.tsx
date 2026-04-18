@@ -54,30 +54,41 @@ export default function App() {
       ),
     ]).start();
   }, []);
-
+  
   const iniciarSesion = async () => {
     if (!numControl) {
-        Alert.alert("Error", "Por favor ingresa un número de control");
+        Alert.alert("Atención", "Por favor ingresa un número de control");
         return;
     }
-    try {
-      const response = await fetch(`${API_URL}/api/login_alumno/${numControl}`);
-      const datos = await response.json();
 
-      if (response.ok) {
+    try {
+        const response = await fetch(`${API_URL}/api/login_alumno/${numControl}`);
+        
+        // Aquí está el truco:
+        if (response.status === 404) {
+            Alert.alert("Usuario no encontrado", "El número de control no existe en el sistema.");
+            return;
+        }
+
+        if (!response.ok) {
+            throw new Error("Error en el servidor");
+        }
+
+        const datos = await response.json();
+        
+        // Si todo salió bien, guardamos los datos
         setNombre(datos.n);
         setApellidoP(datos.ap);
         setApellidoM(datos.am);
         setGrupo(datos.g);
         setTurno(datos.t);
         setIsRegistered(true);
-      } else {
-        Alert.alert("Error", datos.mensaje || "Número de control no encontrado.");
-      }
+
     } catch (error) {
-      Alert.alert("Error de conexión", "error");
+        console.error(error);
+        Alert.alert("Error", "No se pudo conectar con el servidor. Revisa tu internet.");
     }
-  };
+};
 
   // --- FUNCIÓN ACTUALIZADA PARA ABRIR LA URL EN EL NAVEGADOR ---
   const registrarAsistencia = async () => {

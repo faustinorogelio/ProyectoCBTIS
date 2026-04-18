@@ -45,11 +45,11 @@ export default function App() {
     cargarSesionMock();
 
     Animated.parallel([
-      Animated.timing(fadeAnim, { toValue: 1, duration: 800, useNativeDriver: true }),
+      Animated.timing(fadeAnim, { toValue: 1, duration: 800, useNativeDriver: false }),
       Animated.loop(
         Animated.sequence([
-          Animated.timing(floatAnim, { toValue: 1, duration: 6000, useNativeDriver: true }),
-          Animated.timing(floatAnim, { toValue: 0, duration: 6000, useNativeDriver: true }),
+          Animated.timing(floatAnim, { toValue: 1, duration: 6000, useNativeDriver: false }),
+          Animated.timing(floatAnim, { toValue: 0, duration: 6000, useNativeDriver: false }),
         ]),
       ),
     ]).start();

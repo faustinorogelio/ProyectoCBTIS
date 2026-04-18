@@ -24,9 +24,52 @@ const { width } = Dimensions.get("window");
 const API_URL = "https://proyectocbtis-production.up.railway.app";
 
 export default function App() {
+
+  const styles = StyleSheet.create({
+  scroll: { padding: 25, paddingTop: 70 },
+  glow: { position: "absolute", width: 300, height: 300, borderRadius: 150, opacity: 0.2 },
+  header: { alignItems: "center", marginBottom: 35 },
+  mainTitle: { fontSize: 40, fontWeight: "900" },
+  glassCard: { borderRadius: 35, padding: 25, borderWidth: 1, borderColor: "rgba(136, 132, 132, 0.2)" },
+  formLabel: { color: "#9e2323", fontWeight: "900", textAlign: "center", marginBottom: 20, letterSpacing: 1 },
+  input: { padding: 16, borderRadius: 15, marginBottom: 12, fontSize: 16 },
+  btnAction: { padding: 18, borderRadius: 15, alignItems: "center", marginTop: 8 },
+  btnText: { color: "white", fontWeight: "bold", fontSize: 16 },
+  userName: { fontSize: 20, fontWeight: "bold", marginTop: 15, textAlign: 'center' },
+  qrPlaceholder: {
+    width: 180,
+    height: 180,
+    backgroundColor: '#fff',
+    borderRadius: 20,
+    justifyContent: 'center',
+    alignItems: 'center',
+    borderWidth: 2,
+    borderColor: '#eee'
+  },
+  btnAsistencia: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: 25,
+    paddingVertical: 12,
+    paddingHorizontal: 20,
+    borderRadius: 15,
+    borderWidth: 2,
+    width: '100%',
+    borderStyle: 'dashed'
+  },
+  btnAsistenciaText: {
+    fontWeight: 'bold',
+    fontSize: 14
+    }
+  });
+
+
+
   const router = useRouter();
   const isDarkMode = Appearance.getColorScheme() === "dark";
   const [isRegistered, setIsRegistered] = useState(false);
+  const [ErrorRegistro, setErrorRegistro] = useState(false);
   const [numControl, setNumControl] = useState(""); 
   
   const [nombre, setNombre] = useState("");
@@ -86,6 +129,7 @@ const [errorMsg, setErrorMsg] = useState("");
     if (response.status === 404) {
       console.log("4. Error 404 detectado.");
       setErrorMsg("El número de control no existe.");
+      setErrorRegistro(true);
       return;
     }
 
@@ -152,48 +196,11 @@ const [errorMsg, setErrorMsg] = useState("");
   
 
 
-const styles = StyleSheet.create({
-  scroll: { padding: 25, paddingTop: 70 },
-  glow: { position: "absolute", width: 300, height: 300, borderRadius: 150, opacity: 0.2 },
-  header: { alignItems: "center", marginBottom: 35 },
-  mainTitle: { fontSize: 40, fontWeight: "900" },
-  glassCard: { borderRadius: 35, padding: 25, borderWidth: 1, borderColor: "rgba(136, 132, 132, 0.2)" },
-  formLabel: { color: "#9e2323", fontWeight: "900", textAlign: "center", marginBottom: 20, letterSpacing: 1 },
-  input: { padding: 16, borderRadius: 15, marginBottom: 12, fontSize: 16 },
-  btnAction: { padding: 18, borderRadius: 15, alignItems: "center", marginTop: 8 },
-  btnText: { color: "white", fontWeight: "bold", fontSize: 16 },
-  userName: { fontSize: 20, fontWeight: "bold", marginTop: 15, textAlign: 'center' },
-  qrPlaceholder: {
-    width: 180,
-    height: 180,
-    backgroundColor: '#fff',
-    borderRadius: 20,
-    justifyContent: 'center',
-    alignItems: 'center',
-    borderWidth: 2,
-    borderColor: '#eee'
-  },
-  btnAsistencia: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginTop: 25,
-    paddingVertical: 12,
-    paddingHorizontal: 20,
-    borderRadius: 15,
-    borderWidth: 2,
-    width: '100%',
-    borderStyle: 'dashed'
-  },
-  btnAsistenciaText: {
-    fontWeight: 'bold',
-    fontSize: 14
-  }
-});
+
 
 return (
   <View style={{ flex: 1, backgroundColor: theme.fondo }}>
-    {!isRegistered ? (
+    {ErrorRegistro ? (
       // USUARIO NO ENCONTRADO
       <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: '#000' }}>
         <Text style={{ color: '#9e2323', fontSize: 24, fontWeight: 'bold' }}>
@@ -329,5 +336,4 @@ return (
       </>
     )}
   </View>
-);
-}
+);}

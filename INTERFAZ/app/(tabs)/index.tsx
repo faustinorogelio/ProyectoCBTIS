@@ -66,6 +66,7 @@ export default function App() {
         
         // Aquí está el truco:
         if (response.status === 404) {
+            console.log("¡DEBUG: Entró al error 404!"); // Si ves esto en F12, el código es el nuevo
             Alert.alert("Usuario no encontrado", "El número de control no existe en el sistema.");
             return;
         }

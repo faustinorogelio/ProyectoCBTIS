@@ -159,19 +159,33 @@ const [errorMsg, setErrorMsg] = useState("");
 };
 
   // FUNCIÓN: Registrar Asistencia (La que faltaba)
-  const registrarAsistencia = async () => {
+const registrarAsistencia = async () => {
+  console.log("Intentando registrar asistencia para:", numControl);
+  
+  try {
+    // Usamos el numControl que ya tenemos en el estado
+    const response = await fetch(`${API_URL}/api/asistencia/${numControl}`);
+    const textoRespuesta = await response.text(); // Primero leemos como texto para evitar errores de JSON
+    
+    console.log("Respuesta del servidor:", textoRespuesta);
+
+    let datos;
     try {
-      const response = await fetch(`${API_URL}/api/asistencia/${numControl}`);
-      const datos = await response.json();
-      if (response.ok) {
-        Alert.alert("Éxito", `Asistencia registrada para ${datos.alumno}`);
-      } else {
-        Alert.alert("Error", datos.mensaje);
-      }
-    } catch (error) {
-      Alert.alert("Error", "No se pudo registrar la asistencia.");
+      datos = JSON.parse(textoRespuesta);
+    } catch (e) {
+      throw new Error("La respuesta del servidor no es un JSON válido");
     }
-  };
+
+    if (response.ok) {
+      Alert.alert("✅ Éxito", `Asistencia registrada para: ${datos.alumno || 'Alumno'}`);
+    } else {
+      Alert.alert("⚠️ Aviso", datos.mensaje || "No se pudo registrar.");
+    }
+  } catch (error) {
+    console.error("Error en registrarAsistencia:", error);
+    Alert.alert("❌ Error de red", "Verifica tu conexión o el servidor.");
+  }
+};
 
   const cerrarSesion = () => {
     setIsRegistered(false);
@@ -274,6 +288,7 @@ return (
                     <TouchableOpacity
                       style={[styles.btnAsistencia, { borderColor: theme.guinda }]}
                       onPress={registrarAsistencia}
+                      activeOpacity={0.7}
                     >
                       <Text style={[styles.btnAsistenciaText, { color: theme.guinda }]}>REGISTRAR ASISTENCIA PRUEBA</Text>
                     </TouchableOpacity>

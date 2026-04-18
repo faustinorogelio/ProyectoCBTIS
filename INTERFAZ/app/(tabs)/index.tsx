@@ -56,44 +56,53 @@ export default function App() {
   }, []);
   
   // 1. Crea un estado para el error
+
 const [errorMsg, setErrorMsg] = useState("");
 
-
-const iniciarSesion = async () => {
-  if (!numControl) {
-        Alert.alert("Atención", "Por favor ingresa un número de control");
-        return;
+  // FUNCIÓN: Iniciar Sesión
+  const iniciarSesion = async () => {
+    setErrorMsg(""); // Limpiamos errores previos
+    if (!numControl) {
+      setErrorMsg("Por favor ingresa un número de control");
+      return;
     }
 
     try {
-        const response = await fetch(`${API_URL}/api/login_alumno/${numControl}`);
-        
-        // Aquí está el truco:
-        if (response.status === 404) {
-            Alert.alert("Usuario no encontrado", "El número de control no existe en el sistema.");
-            return;
-        }
+      const response = await fetch(`${API_URL}/api/login_alumno/${numControl}`);
+      
+      if (response.status === 404) {
+        setErrorMsg("El número de control no existe.");
+        return;
+      }
 
-        if (!response.ok) {
-            throw new Error("Error en el servidor");
-        }
+      if (!response.ok) throw new Error();
 
-        const datos = await response.json();
-        
-        // Si todo salió bien, guardamos los datos
-        setNombre(datos.n);
-        setApellidoP(datos.ap);
-        setApellidoM(datos.am);
-        setGrupo(datos.g);
-        setTurno(datos.t);
-        setIsRegistered(true);
-
+      const datos = await response.json();
+      setNombre(datos.n);
+      setApellidoP(datos.ap);
+      setApellidoM(datos.am);
+      setGrupo(datos.g);
+      setTurno(datos.t);
+      setIsRegistered(true);
     } catch (error) {
-        console.error(error);
-        Alert.alert("Error", "No se pudo conectar con el servidor. Revisa tu internet.");
+      setErrorMsg("Error de conexión con el servidor.");
     }
-};
+  };
 
+  // FUNCIÓN: Registrar Asistencia (La que faltaba)
+  const registrarAsistencia = async () => {
+    try {
+      const response = await fetch(`${API_URL}/api/asistencia/${numControl}`);
+      const datos = await response.json();
+      if (response.ok) {
+        Alert.alert("Éxito", `Asistencia registrada para ${datos.alumno}`);
+      } else {
+        Alert.alert("Error", datos.mensaje);
+      }
+    } catch (error) {
+      Alert.alert("Error", "No se pudo registrar la asistencia.");
+    }
+  };
 
   const cerrarSesion = () => {
     setIsRegistered(false);
@@ -114,7 +123,10 @@ const iniciarSesion = async () => {
     input: isDarkMode ? "rgba(255, 255, 255, 0.06)" : "rgba(0, 0, 0, 0.04)",
   };
 
+
+  
   return (
+    
     <View style={{ flex: 1, backgroundColor: theme.fondo }}>
       <View style={StyleSheet.absoluteFill}>
         <Animated.View style={[styles.glow, { backgroundColor: theme.guinda, top: "15%", left: -60, transform: [{ translateX: moveX }, { translateY: moveY }] }]} />

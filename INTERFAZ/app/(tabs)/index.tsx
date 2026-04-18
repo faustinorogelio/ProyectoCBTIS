@@ -58,59 +58,42 @@ export default function App() {
   // 1. Crea un estado para el error
 const [errorMsg, setErrorMsg] = useState("");
 
-const iniciarSesion = async () => {
+
 const iniciarSesion = async () => {
   if (!numControl) {
-    alert("Por favor ingresa un número de control");
-    return;
-  }
-
-  try {
-    const response = await fetch(`${API_URL}/api/login_alumno/${numControl}`);
-
-    // Si el servidor responde 404 (No encontrado)
-    if (response.status === 404) {
-      alert("El número de control no existe.");
-      return; 
+        Alert.alert("Atención", "Por favor ingresa un número de control");
+        return;
     }
 
-    // Si hay otro error (500, 403, etc)
-    if (!response.ok) {
-      alert("Error en el servidor. Intenta más tarde.");
-      return;
+    try {
+        const response = await fetch(`${API_URL}/api/login_alumno/${numControl}`);
+        
+        // Aquí está el truco:
+        if (response.status === 404) {
+            Alert.alert("Usuario no encontrado", "El número de control no existe en el sistema.");
+            return;
+        }
+
+        if (!response.ok) {
+            throw new Error("Error en el servidor");
+        }
+
+        const datos = await response.json();
+        
+        // Si todo salió bien, guardamos los datos
+        setNombre(datos.n);
+        setApellidoP(datos.ap);
+        setApellidoM(datos.am);
+        setGrupo(datos.g);
+        setTurno(datos.t);
+        setIsRegistered(true);
+
+    } catch (error) {
+        console.error(error);
+        Alert.alert("Error", "No se pudo conectar con el servidor. Revisa tu internet.");
     }
-
-    const datos = await response.json();
-    
-    // Si llegamos aquí, el login fue exitoso
-    setNombre(datos.n);
-    setApellidoP(datos.ap);
-    setApellidoM(datos.am);
-    setGrupo(datos.g);
-    setTurno(datos.t);
-    setIsRegistered(true);
-
-  } catch (error) {
-    console.error(error);
-    alert("Error de conexión. Revisa si el backend en Railway está encendido.");
-  }
 };
 
-  // --- FUNCIÓN ACTUALIZADA PARA ABRIR LA URL EN EL NAVEGADOR ---
-  const registrarAsistencia = async () => {
-    const url = `${API_URL}/api/asistencia/${numControl}`;
-    
-    try {
-      const supported = await Linking.canOpenURL(url);
-      if (supported) {
-        await Linking.openURL(url);
-      } else {
-        Alert.alert("Error", "No se puede abrir la URL en este dispositivo");
-      }
-    } catch (error) {
-      Alert.alert("Error", "Hubo un problema al intentar abrir el navegador");
-    }
-  };
 
   const cerrarSesion = () => {
     setIsRegistered(false);

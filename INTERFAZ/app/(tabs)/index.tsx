@@ -59,23 +59,42 @@ export default function App() {
 const [errorMsg, setErrorMsg] = useState("");
 
 const iniciarSesion = async () => {
-    setErrorMsg(""); // Limpiamos errores previos
-    // ... tu validación de numControl ...
+const iniciarSesion = async () => {
+  if (!numControl) {
+    alert("Por favor ingresa un número de control");
+    return;
+  }
 
-    try {
-        const response = await fetch(`${API_URL}/api/login_alumno/${numControl}`);
-        
-        if (response.status === 404) {
-            // En lugar de Alert, usamos el estado
-            setErrorMsg("El número de control no existe.");
-            return;
-        }
-        
-        // ... resto del código ...
-    } catch (error) {
-        setErrorMsg("Error de conexión al servidor.");
+  try {
+    const response = await fetch(`${API_URL}/api/login_alumno/${numControl}`);
+
+    // Si el servidor responde 404 (No encontrado)
+    if (response.status === 404) {
+      alert("El número de control no existe.");
+      return; 
     }
-  };
+
+    // Si hay otro error (500, 403, etc)
+    if (!response.ok) {
+      alert("Error en el servidor. Intenta más tarde.");
+      return;
+    }
+
+    const datos = await response.json();
+    
+    // Si llegamos aquí, el login fue exitoso
+    setNombre(datos.n);
+    setApellidoP(datos.ap);
+    setApellidoM(datos.am);
+    setGrupo(datos.g);
+    setTurno(datos.t);
+    setIsRegistered(true);
+
+  } catch (error) {
+    console.error(error);
+    alert("Error de conexión. Revisa si el backend en Railway está encendido.");
+  }
+};
 
   // --- FUNCIÓN ACTUALIZADA PARA ABRIR LA URL EN EL NAVEGADOR ---
   const registrarAsistencia = async () => {
@@ -163,13 +182,22 @@ const iniciarSesion = async () => {
                   <TouchableOpacity onPress={cerrarSesion} style={{ marginTop: 30 }}>
                     <Text style={{ color: theme.guinda, fontWeight: 'bold', fontSize: 14 }}>Cerrar Sesión</Text>
                   </TouchableOpacity>
+
+                {errorMsg ? (
+                    <Text style={{ color: 'red', textAlign: 'center', marginBottom: 10, fontWeight: 'bold' }}>
+                        {errorMsg}
+                    </Text>
+                ) : null}
                 </View>
+
+
               )}
             </View>
           </Animated.View>
         </ScrollView>
       </KeyboardAvoidingView>
     </View>
+
   );
 }
 

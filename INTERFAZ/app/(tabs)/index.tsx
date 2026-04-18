@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
-
+import { useRouter } from 'expo-router';
 import {
   Animated,
   Dimensions,
@@ -24,6 +24,7 @@ const { width } = Dimensions.get("window");
 const API_URL = "https://proyectocbtis-production.up.railway.app";
 
 export default function App() {
+  const router = useRouter();
   const isDarkMode = Appearance.getColorScheme() === "dark";
   const [isRegistered, setIsRegistered] = useState(false);
   const [numControl, setNumControl] = useState(""); 
@@ -190,73 +191,143 @@ const styles = StyleSheet.create({
   }
 });
 
-  return (
-    
-    <View style={{ flex: 1, backgroundColor: theme.fondo }}>
-      <View style={StyleSheet.absoluteFill}>
-        <Animated.View style={[styles.glow, { backgroundColor: theme.guinda, top: "15%", left: -60, transform: [{ translateX: moveX }, { translateY: moveY }] }]} />
-        <Animated.View style={[styles.glow, { backgroundColor: "#0f0c0c", bottom: "20%", right: -80, transform: [{ translateX: moveY }, { translateY: moveX }] }]} />
+return (
+  <View style={{ flex: 1, backgroundColor: theme.fondo }}>
+    {!isRegistered ? (
+      // USUARIO NO ENCONTRADO
+      <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: '#000' }}>
+        <Text style={{ color: '#9e2323', fontSize: 24, fontWeight: 'bold' }}>
+          USUARIO NO ENCONTRADO
+        </Text>
+        <Text style={{ color: '#fff', marginTop: 10 }}>
+          El número de control no existe en el CBTis 149
+        </Text>
+        <TouchableOpacity
+          onPress={() => {
+            Linking.openURL('https://proyectocbtis-production.up.railway.app');
+          }}
+          style={{ marginTop: 20, padding: 15, backgroundColor: '#9e2323', borderRadius: 10 }}
+        >
+          <Text style={{ color: '#fff' }}>REINTENTAR</Text>
+        </TouchableOpacity>
       </View>
+    ) : (
+      // APP NORMAL
+      <>
+        <View style={StyleSheet.absoluteFill}>
+          <Animated.View
+            style={[
+              styles.glow,
+              {
+                backgroundColor: theme.guinda,
+                top: "15%",
+                left: -60,
+                transform: [{ translateX: moveX }, { translateY: moveY }],
+              },
+            ]}
+          />
+          <Animated.View
+            style={[
+              styles.glow,
+              {
+                backgroundColor: "#0f0c0c",
+                bottom: "20%",
+                right: -80,
+                transform: [{ translateX: moveY }, { translateY: moveX }],
+              },
+            ]}
+          />
+        </View>
 
-      <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
-        <ScrollView contentContainerStyle={styles.scroll}>
-          <View style={styles.header}>
-            <Text style={[styles.mainTitle, { color: theme.texto }]}>-CBTis 149-</Text>
-          </View>
-
-          <Animated.View style={{ opacity: fadeAnim }}>
-            <View style={[styles.glassCard, { backgroundColor: theme.glass }]}>
-              {!isRegistered ? (
-                <>
-                  <Text style={styles.formLabel}>INICIO DE SESIÓN</Text>
-                  <TextInput
-                    style={[styles.input, { backgroundColor: theme.input, color: theme.texto, textAlign: 'center' }]}
-                    placeholder="NÚMERO DE CONTROL"
-                    placeholderTextColor="#999"
-                    keyboardType="numeric"
-                    onChangeText={setNumControl}
-                    value={numControl}
-                  />
-                  <TouchableOpacity style={[styles.btnAction, { backgroundColor: theme.guinda }]} onPress={iniciarSesion}>
-                    <Text style={styles.btnText}>ENTRAR</Text>
-                  </TouchableOpacity>
-                </>
-              ) : (
-                <View style={{ alignItems: "center" }}>
-                  <View style={styles.qrPlaceholder}>
-                    <Text style={{color: theme.guinda, fontWeight: 'bold'}}>QR ACTIVO</Text>
-                    <Text style={{fontSize: 10, color: '#666'}}>{numControl}</Text>
-                  </View>
-                  
-                  <Text style={[styles.userName, { color: theme.texto }]}>{nombre}</Text>
-                  <Text style={[styles.userName, { color: theme.texto, marginTop: 2 }]}>{apellidoP} {apellidoM}</Text>
-                  <Text style={{ color: "#666", marginTop: 5 }}>{grupo} | {turno}</Text>
-                  
-                  <TouchableOpacity 
-                    style={[styles.btnAsistencia, { borderColor: theme.guinda }]} 
-                    onPress={registrarAsistencia}
-                  >
-                    <Text style={[styles.btnAsistenciaText, { color: theme.guinda }]}>REGISTRAR ASISTENCIA PRUEBA</Text>
-                  </TouchableOpacity>
-
-                  <TouchableOpacity onPress={cerrarSesion} style={{ marginTop: 30 }}>
-                    <Text style={{ color: theme.guinda, fontWeight: 'bold', fontSize: 14 }}>Cerrar Sesión</Text>
-                  </TouchableOpacity>
-
-                {errorMsg ? (
-                    <Text style={{ color: 'red', textAlign: 'center', marginBottom: 10, fontWeight: 'bold' }}>
-                        {errorMsg}
-                    </Text>
-                ) : null}
-                </View>
-
-
-              )}
+        <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
+          <ScrollView contentContainerStyle={styles.scroll}>
+            <View style={styles.header}>
+              <Text style={[styles.mainTitle, { color: theme.texto }]}>
+                -CBTis 149-
+              </Text>
             </View>
-          </Animated.View>
-        </ScrollView>
-      </KeyboardAvoidingView>
-    </View>
 
-  );
+            <Animated.View style={{ opacity: 1 }}>
+              <View style={[styles.glassCard, { backgroundColor: theme.glass }]}>
+                
+                {/* LOGIN */}
+                {!numControl ? (
+                  <>
+                    <Text style={styles.formLabel}>INICIO DE SESIÓN</Text>
+
+                    <TextInput
+                      style={[
+                        styles.input,
+                        {
+                          backgroundColor: theme.input,
+                          color: theme.texto,
+                          textAlign: 'center',
+                        },
+                      ]}
+                      placeholder="NÚMERO DE CONTROL"
+                      placeholderTextColor="#999"
+                      keyboardType="numeric"
+                      onChangeText={setNumControl}
+                      value={numControl}
+                    />
+
+                    <TouchableOpacity
+                      style={[styles.btnAction, { backgroundColor: theme.guinda }]}
+                      onPress={iniciarSesion}
+                    >
+                      <Text style={styles.btnText}>ENTRAR</Text>
+                    </TouchableOpacity>
+                  </>
+                ) : (
+                  // USUARIO LOGUEADO
+                  <View style={{ alignItems: "center" }}>
+                    <View style={styles.qrPlaceholder}>
+                      <Text style={{ color: theme.guinda, fontWeight: 'bold' }}>
+                        QR ACTIVO
+                      </Text>
+                      <Text style={{ fontSize: 10, color: '#666' }}>
+                        {numControl}
+                      </Text>
+                    </View>
+
+                    <Text style={[styles.userName, { color: theme.texto }]}>
+                      {nombre}
+                    </Text>
+                    <Text style={[styles.userName, { color: theme.texto, marginTop: 2 }]}>
+                      {apellidoP} {apellidoM}
+                    </Text>
+                    <Text style={{ color: "#666", marginTop: 5 }}>
+                      {grupo} | {turno}
+                    </Text>
+
+                    <TouchableOpacity
+                      style={[styles.btnAsistencia, { borderColor: theme.guinda }]}
+                      onPress={registrarAsistencia}
+                    >
+                      <Text style={[styles.btnAsistenciaText, { color: theme.guinda }]}>
+                        REGISTRAR ASISTENCIA PRUEBA
+                      </Text>
+                    </TouchableOpacity>
+
+                    <TouchableOpacity onPress={cerrarSesion} style={{ marginTop: 30 }}>
+                      <Text style={{ color: theme.guinda, fontWeight: 'bold', fontSize: 14 }}>
+                        Cerrar Sesión
+                      </Text>
+                    </TouchableOpacity>
+
+                    {errorMsg && (
+                      <Text style={{ color: 'red', textAlign: 'center', marginTop: 10, fontWeight: 'bold' }}>
+                        {errorMsg}
+                      </Text>
+                    )}
+                  </View>
+                )}
+              </View>
+            </Animated.View>
+          </ScrollView>
+        </KeyboardAvoidingView>
+      </>
+    )}
+  </View>
+);
 }

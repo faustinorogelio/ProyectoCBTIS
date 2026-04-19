@@ -8,11 +8,12 @@ import {
   StyleSheet,
   Text,
   TextInput,
-  TouchableOpacity,
+  Touchable,
   Appearance,
   View,
   Alert,
-  Linking
+  Linking,
+  Pressable
 } from "react-native";
 
 // Nota: En este entorno de previsualización, algunas librerías externas como 
@@ -258,7 +259,7 @@ return (
       <View style={styles.selectionContainer}>
         <Text style={[styles.selectionTitle, { color: theme.texto }]}>IDENTIFÍCATE</Text>
         
-        <TouchableOpacity 
+        <Pressable
           style={[styles.roleCard, { backgroundColor: theme.glass, borderColor: theme.border }]}
           onPress={() => setFlow("login")}
         >
@@ -267,9 +268,9 @@ return (
             <Text style={[styles.roleSubtext, { color: theme.texto }]}>Acceso a consultas y asistencia</Text>
           </View>
 
-        </TouchableOpacity>
+        </Pressable>
 
-        <TouchableOpacity 
+        <Pressable 
           style={[styles.roleCard, { backgroundColor: theme.glass, borderColor: theme.border }]}
           onPress={() => Alert.alert("Aviso", "Módulo para personal en desarrollo")}
         >
@@ -278,14 +279,14 @@ return (
             <Text style={[styles.roleSubtext, { color: theme.texto }]}>Gestión administrativa</Text>
           </View>
 
-        </TouchableOpacity>
+        </Pressable>
       </View>
     ) : ErrorRegistro ? (
       /* --- 2. VISTA: ERROR DE USUARIO NO ENCONTRADO --- */
       <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center' }}>
         <Text style={{ color: '#9e2323', fontSize: 24, fontWeight: 'bold' }}>USUARIO NO ENCONTRADO</Text>
         <Text style={{ color: theme.texto, marginTop: 10 }}>El número de control no existe</Text>
-        <TouchableOpacity
+        <Pressable
           onPress={() => {
             setErrorRegistro(false);
             setNumControl("");
@@ -293,16 +294,16 @@ return (
           style={{ marginTop: 20, padding: 15, backgroundColor: '#9e2323', borderRadius: 10 }}
         >
           <Text style={{ color: '#fff', fontWeight: 'bold' }}>REINTENTAR</Text>
-        </TouchableOpacity>
+        </Pressable>
       </View>
     ) : (
       /* --- 3. VISTA: FLUJO NORMAL (LOGIN O PERFIL) --- */
       <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
         <ScrollView contentContainerStyle={styles.scroll}>
           
-          <TouchableOpacity onPress={() => setFlow("selection")} style={{marginBottom: 20}}>
+          <Pressable onPress={() => setFlow("selection")} style={{marginBottom: 20}}>
             <Text style={{color: theme.guinda, fontWeight: 'bold'}}>← Volver al inicio</Text>
-          </TouchableOpacity>
+          </Pressable>
 
           <View style={styles.header}>
             <Text style={[styles.mainTitle, { color: theme.texto }]}>-CBTis 149-</Text>
@@ -326,12 +327,12 @@ return (
                   <Text style={{ color: 'red', textAlign: 'center', marginBottom: 10, fontWeight: 'bold' }}>{errorMsg}</Text>
                 ) : null}
 
-                <TouchableOpacity
+                <Pressable
                   style={[styles.btnAction, { backgroundColor: theme.guinda }]}
                   onPress={iniciarSesion}
                 >
                   <Text style={styles.btnText}>ENTRAR</Text>
-                </TouchableOpacity>
+                </Pressable>
               </>
             ) : (
               /* SUB-VISTA: PERFIL / QR */
@@ -345,16 +346,16 @@ return (
                 <Text style={[styles.userName, { color: theme.texto, fontSize: 18, marginTop: 2 }]}>{apellidoP} {apellidoM}</Text>
                 <Text style={{ color: "#666", marginTop: 5 }}>{grupo} | {turno}</Text>
 
-                <TouchableOpacity
+                <Pressable
                   style={[styles.btnAsistencia, { borderColor: theme.guinda }]}
                   onPress={registrarAsistencia}
                 >
                   <Text style={[styles.btnAsistenciaText, { color: theme.guinda }]}>REGISTRAR ASISTENCIA</Text>
-                </TouchableOpacity>
+                </Pressable>
 
-                <TouchableOpacity onPress={cerrarSesion} style={{ marginTop: 30 }}>
+                <Pressable onPress={cerrarSesion} style={{ marginTop: 30 }}>
                   <Text style={{ color: theme.guinda, fontWeight: 'bold', fontSize: 14 }}>Cerrar Sesión</Text>
-                </TouchableOpacity>
+                </Pressable>
               </View>
             )}
           </View>

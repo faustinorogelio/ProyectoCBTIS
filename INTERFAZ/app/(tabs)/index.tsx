@@ -259,19 +259,19 @@ return (
       <View style={styles.selectionContainer}>
         <Text style={[styles.selectionTitle, { color: theme.texto }]}>IDENTIFÍCATE</Text>
         
-        <Pressable
-        
-          style={({ pressed }) => [
-              styles.roleCard, 
-              { 
-                backgroundColor: theme.glass, 
-                borderColor: theme.border,
-                opacity: pressed ? 0.9 : 1 // Un cambio casi imperceptible
-              }
-            ]}
-
-          onPress={() => setFlow("login")}
-        >
+       <Pressable 
+                  onPress={() => setFlow("login")}
+                  android_ripple={null} // Elimina el destello blanco en Android
+                  style={({ pressed }) => [
+                    styles.roleCard,
+                { 
+                  // Si está presionado, se oscurece un poco en lugar de blanquearse
+                  backgroundColor: pressed ? 'rgba(0,0,0,0.1)' : theme.glass,
+                  borderColor: theme.border,
+                  opacity: 1 // Forzamos a que siempre sea opaco
+                }
+              ]}
+            >
           <View>
             <Text style={[styles.roleText, { color: theme.texto }]}>Alumno o Padre</Text>
             <Text style={[styles.roleSubtext, { color: theme.texto }]}>Acceso a consultas y asistencia</Text>

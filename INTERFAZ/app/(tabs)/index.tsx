@@ -61,7 +61,40 @@ export default function App() {
   btnAsistenciaText: {
     fontWeight: 'bold',
     fontSize: 14
-    }
+    },
+
+  selectionContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 20,
+  },
+  selectionTitle: {
+    fontSize: 28,
+    fontWeight: '900',
+    textAlign: 'center',
+    marginBottom: 40,
+    letterSpacing: 1,
+  },
+  roleCard: {
+    width: '100%',
+    padding: 25,
+    borderRadius: 25,
+    borderWidth: 1,
+    marginBottom: 20,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  roleText: {
+    fontSize: 18,
+    fontWeight: '800',
+  },
+  roleSubtext: {
+    fontSize: 12,
+    opacity: 0.6,
+    marginTop: 4,
+  }
   });
 
 
@@ -80,7 +113,8 @@ export default function App() {
 
   const fadeAnim = useRef(new Animated.Value(0)).current;
   const floatAnim = useRef(new Animated.Value(0)).current;
-
+  const [flow, setFlow] = useState("selection");
+  
   useEffect(() => {
     // Simulación de carga de sesión
     const cargarSesionMock = async () => {
@@ -201,6 +235,7 @@ const registrarAsistencia = async () => {
     glass: isDarkMode ? "rgba(255, 255, 255, 0.08)" : "rgba(255, 255, 255, 0.5)",
     texto: isDarkMode ? "#FFF" : "#1C1C1E",
     input: isDarkMode ? "rgba(255, 255, 255, 0.06)" : "rgba(0, 0, 0, 0.04)",
+    border: isDarkMode ? "rgba(255, 255, 255, 0.1)" : "rgba(0, 0, 0, 0.1)",
   };
 
 
@@ -212,93 +247,119 @@ const registrarAsistencia = async () => {
 
 return (
   <View style={{ flex: 1, backgroundColor: theme.fondo }}>
-    {ErrorRegistro ? (
-      /* --- VISTA: ERROR DE USUARIO NO ENCONTRADO --- */
-      <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: '#000' }}>
+    {/* FONDO ANIMADO SIEMPRE PRESENTE */}
+    <View style={StyleSheet.absoluteFill}>
+      <Animated.View style={[styles.glow, { backgroundColor: theme.guinda, top: "15%", left: -60, transform: [{ translateX: moveX }, { translateY: moveY }] }]} />
+      <Animated.View style={[styles.glow, { backgroundColor: "#0f0c0c", bottom: "20%", right: -80, transform: [{ translateX: moveY }, { translateY: moveX }] }]} />
+    </View>
+
+    {flow === "selection" ? (
+      /* --- 1. PANTALLA DE SELECCIÓN INICIAL --- */
+      <View style={styles.selectionContainer}>
+        <Text style={[styles.selectionTitle, { color: theme.texto }]}>IDENTIFÍCATE</Text>
+        
+        <TouchableOpacity 
+          style={[styles.roleCard, { backgroundColor: theme.glass, borderColor: theme.border }]}
+          onPress={() => setFlow("login")}
+        >
+          <View>
+            <Text style={[styles.roleText, { color: theme.texto }]}>Alumno o Padre</Text>
+            <Text style={[styles.roleSubtext, { color: theme.texto }]}>Acceso a consultas y asistencia</Text>
+          </View>
+
+        </TouchableOpacity>
+
+        <TouchableOpacity 
+          style={[styles.roleCard, { backgroundColor: theme.glass, borderColor: theme.border }]}
+          onPress={() => Alert.alert("Aviso", "Módulo para personal en desarrollo")}
+        >
+          <View>
+            <Text style={[styles.roleText, { color: theme.texto }]}>Directivo o Maestro</Text>
+            <Text style={[styles.roleSubtext, { color: theme.texto }]}>Gestión administrativa</Text>
+          </View>
+
+        </TouchableOpacity>
+      </View>
+    ) : ErrorRegistro ? (
+      /* --- 2. VISTA: ERROR DE USUARIO NO ENCONTRADO --- */
+      <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center' }}>
         <Text style={{ color: '#9e2323', fontSize: 24, fontWeight: 'bold' }}>USUARIO NO ENCONTRADO</Text>
-        <Text style={{ color: '#fff', marginTop: 10 }}>El número de control no existe</Text>
+        <Text style={{ color: theme.texto, marginTop: 10 }}>El número de control no existe</Text>
         <TouchableOpacity
           onPress={() => {
-            setErrorRegistro(false); // Importante: resetear el error para volver a intentar
+            setErrorRegistro(false);
             setNumControl("");
           }}
           style={{ marginTop: 20, padding: 15, backgroundColor: '#9e2323', borderRadius: 10 }}
         >
-          <Text style={{ color: '#fff' }}>REINTENTAR</Text>
+          <Text style={{ color: '#fff', fontWeight: 'bold' }}>REINTENTAR</Text>
         </TouchableOpacity>
       </View>
     ) : (
-      /* --- VISTA: APLICACIÓN NORMAL (LOGIN O PERFIL) --- */
-      <>
-        <View style={StyleSheet.absoluteFill}>
-          <Animated.View style={[styles.glow, { backgroundColor: theme.guinda, top: "15%", left: -60, transform: [{ translateX: moveX }, { translateY: moveY }] }]} />
-          <Animated.View style={[styles.glow, { backgroundColor: "#0f0c0c", bottom: "20%", right: -80, transform: [{ translateX: moveY }, { translateY: moveX }] }]} />
-        </View>
+      /* --- 3. VISTA: FLUJO NORMAL (LOGIN O PERFIL) --- */
+      <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
+        <ScrollView contentContainerStyle={styles.scroll}>
+          
+          <TouchableOpacity onPress={() => setFlow("selection")} style={{marginBottom: 20}}>
+            <Text style={{color: theme.guinda, fontWeight: 'bold'}}>← Volver al inicio</Text>
+          </TouchableOpacity>
 
-        <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
-          <ScrollView contentContainerStyle={styles.scroll}>
-            <View style={styles.header}>
-              <Text style={[styles.mainTitle, { color: theme.texto }]}>-CBTis 149-</Text>
-            </View>
+          <View style={styles.header}>
+            <Text style={[styles.mainTitle, { color: theme.texto }]}>-CBTis 149-</Text>
+          </View>
 
-            <Animated.View style={{ opacity: 1 }}>
-              <View style={[styles.glassCard, { backgroundColor: theme.glass }]}>
+          <View style={[styles.glassCard, { backgroundColor: theme.glass, borderColor: theme.border }]}>
+            {!isRegistered ? (
+              /* SUB-VISTA: LOGIN */
+              <>
+                <Text style={styles.formLabel}>INICIO DE SESIÓN</Text>
+                <TextInput
+                  style={[styles.input, { backgroundColor: theme.input, color: theme.texto, textAlign: 'center', borderWidth: 1, borderColor: theme.border }]}
+                  placeholder="NÚMERO DE CONTROL"
+                  placeholderTextColor="#999"
+                  keyboardType="numeric"
+                  onChangeText={setNumControl}
+                  value={numControl}
+                />
                 
-                {!isRegistered ? (
-                  <>
-                    <Text style={styles.formLabel}>INICIO DE SESIÓN</Text>
-                    <TextInput
-                      style={[styles.input, { backgroundColor: theme.input, color: theme.texto, textAlign: 'center' }]}
-                      placeholder="NÚMERO DE CONTROL"
-                      placeholderTextColor="#999"
-                      keyboardType="numeric"
-                      onChangeText={setNumControl}
-                      value={numControl}
-                    />
-                    
-                    {errorMsg ? (
-                      <Text style={{ color: 'red', textAlign: 'center', marginBottom: 10, fontWeight: 'bold' }}>
-                        {errorMsg}
-                      </Text>
-                    ) : null}
+                {errorMsg ? (
+                  <Text style={{ color: 'red', textAlign: 'center', marginBottom: 10, fontWeight: 'bold' }}>{errorMsg}</Text>
+                ) : null}
 
-                    <TouchableOpacity
-                      style={[styles.btnAction, { backgroundColor: theme.guinda }]}
-                      onPress={iniciarSesion}
-                    >
-                      <Text style={styles.btnText}>ENTRAR</Text>
-                    </TouchableOpacity>
-                  </>
-                ) : (
-                  /* --- VISTA: USUARIO LOGUEADO (PERFIL/QR) --- */
-                  <View style={{ alignItems: "center" }}>
-                    <View style={styles.qrPlaceholder}>
-                      <Text style={{ color: theme.guinda, fontWeight: 'bold' }}>QR ACTIVO</Text>
-                      <Text style={{ fontSize: 10, color: '#666' }}>{numControl}</Text>
-                    </View>
+                <TouchableOpacity
+                  style={[styles.btnAction, { backgroundColor: theme.guinda }]}
+                  onPress={iniciarSesion}
+                >
+                  <Text style={styles.btnText}>ENTRAR</Text>
+                </TouchableOpacity>
+              </>
+            ) : (
+              /* SUB-VISTA: PERFIL / QR */
+              <View style={{ alignItems: "center" }}>
+                <View style={[styles.qrPlaceholder, {borderColor: theme.border}]}>
+                  <Text style={{ color: theme.guinda, fontWeight: 'bold' }}>QR ACTIVO</Text>
+                  <Text style={{ fontSize: 10, color: '#666' }}>{numControl}</Text>
+                </View>
 
-                    <Text style={[styles.userName, { color: theme.texto }]}>{nombre}</Text>
-                    <Text style={[styles.userName, { color: theme.texto, marginTop: 2 }]}>{apellidoP} {apellidoM}</Text>
-                    <Text style={{ color: "#666", marginTop: 5 }}>{grupo} | {turno}</Text>
+                <Text style={[styles.userName, { color: theme.texto }]}>{nombre}</Text>
+                <Text style={[styles.userName, { color: theme.texto, fontSize: 18, marginTop: 2 }]}>{apellidoP} {apellidoM}</Text>
+                <Text style={{ color: "#666", marginTop: 5 }}>{grupo} | {turno}</Text>
 
-                    <TouchableOpacity
-                      style={[styles.btnAsistencia, { borderColor: theme.guinda }]}
-                      onPress={registrarAsistencia}
-                      activeOpacity={0.7}
-                    >
-                      <Text style={[styles.btnAsistenciaText, { color: theme.guinda }]}>REGISTRAR ASISTENCIA PRUEBA</Text>
-                    </TouchableOpacity>
+                <TouchableOpacity
+                  style={[styles.btnAsistencia, { borderColor: theme.guinda }]}
+                  onPress={registrarAsistencia}
+                >
+                  <Text style={[styles.btnAsistenciaText, { color: theme.guinda }]}>REGISTRAR ASISTENCIA</Text>
+                </TouchableOpacity>
 
-                    <TouchableOpacity onPress={cerrarSesion} style={{ marginTop: 30 }}>
-                      <Text style={{ color: theme.guinda, fontWeight: 'bold', fontSize: 14 }}>Cerrar Sesión</Text>
-                    </TouchableOpacity>
-                  </View>
-                )}
+                <TouchableOpacity onPress={cerrarSesion} style={{ marginTop: 30 }}>
+                  <Text style={{ color: theme.guinda, fontWeight: 'bold', fontSize: 14 }}>Cerrar Sesión</Text>
+                </TouchableOpacity>
               </View>
-            </Animated.View>
-          </ScrollView>
-        </KeyboardAvoidingView>
-      </>
+            )}
+          </View>
+        </ScrollView>
+      </KeyboardAvoidingView>
     )}
   </View>
 );}

@@ -115,6 +115,9 @@ export default function App() {
   const fadeAnim = useRef(new Animated.Value(0)).current;
   const floatAnim = useRef(new Animated.Value(0)).current;
   const [flow, setFlow] = useState("selection");
+  const [isAdminRegistered, setIsAdminRegistered] = useState(false);
+  const [adminUser, setAdminUser] = useState("");
+  const [adminPass, setAdminPass] = useState("");
   
   useEffect(() => {
     // Simulación de carga de sesión
@@ -281,7 +284,7 @@ return (
 
         <Pressable 
           style={[styles.roleCard, { backgroundColor: theme.glass, borderColor: theme.border }]}
-          onPress={() => Alert.alert("Aviso", "Módulo para personal en desarrollo")}
+          onPress={() => setFlow("admin")}
         >
           <View>
             <Text style={[styles.roleText, { color: theme.texto }]}>Directivo o Maestro</Text>
@@ -290,7 +293,54 @@ return (
 
         </Pressable>
       </View>
-    ) : ErrorRegistro ? (
+    ) : 
+    
+    flow === "admin" ? (
+  /* --- NUEVA PANTALLA: LOGIN DIRECTIVOS --- */
+  <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
+    <ScrollView contentContainerStyle={styles.scroll}>
+      
+      <Pressable onPress={() => setFlow("selection")} style={{marginBottom: 20}}>
+        <Text style={{color: theme.guinda, fontWeight: 'bold'}}>← Volver</Text>
+      </Pressable>
+
+      <View style={styles.header}>
+        <Text style={[styles.mainTitle, { color: theme.texto }]}>PERSONAL</Text>
+      </View>
+
+      <View style={[styles.glassCard, { backgroundColor: theme.glass, borderColor: theme.border }]}>
+        <Text style={styles.formLabel}>ACCESO ADMINISTRATIVO</Text>
+        
+        <TextInput
+          style={[styles.input, { backgroundColor: theme.input, color: theme.texto }]}
+          placeholder="Usuario / Correo"
+          placeholderTextColor="#999"
+          onChangeText={setAdminUser}
+          value={adminUser}
+        />
+
+        <TextInput
+          style={[styles.input, { backgroundColor: theme.input, color: theme.texto }]}
+          placeholder="Contraseña"
+          placeholderTextColor="#999"
+          secureTextEntry={true} // Para ocultar la clave
+          onChangeText={setAdminPass}
+          value={adminPass}
+        />
+
+        <Pressable
+          style={[styles.btnAction, { backgroundColor: theme.guinda }]}
+          onPress={() => Alert.alert("Módulo", "Validando credenciales...")}
+        >
+          <Text style={styles.btnText}>INGRESAR AL SISTEMA</Text>
+        </Pressable>
+      </View>
+    </ScrollView>
+  </KeyboardAvoidingView>
+
+) :
+    
+    ErrorRegistro ? (
       /* --- 2. VISTA: ERROR DE USUARIO NO ENCONTRADO --- */
       <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center' }}>
         <Text style={{ color: '#9e2323', fontSize: 24, fontWeight: 'bold' }}>USUARIO NO ENCONTRADO</Text>

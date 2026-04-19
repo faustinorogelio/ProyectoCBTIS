@@ -34,7 +34,7 @@ export default function App() {
   glassCard: { borderRadius: 35, padding: 25, borderWidth: 1, borderColor: "rgba(136, 132, 132, 0.2)" },
   formLabel: { color: "#9e2323", fontWeight: "900", textAlign: "center", marginBottom: 20, letterSpacing: 1 },
   input: { padding: 18, borderRadius: 18, marginBottom: 15, fontSize: 16,fontWeight: "700"},
-  btnAction: { padding: 18, borderRadius: 15, alignItems: "center", marginTop: 8 },
+  btnAction: { padding: 18, borderRadius: 15, alignItems: "center", marginTop: 8 ,backgroundColor: '#9e2323'},
   btnText: { color: "white", fontWeight: "bold", fontSize: 16 },
   userName: { fontSize: 26, fontWeight: "900", marginTop: 15, textAlign: 'center', color: "#666"},
   qrPlaceholder: {
@@ -260,7 +260,16 @@ return (
         <Text style={[styles.selectionTitle, { color: theme.texto }]}>IDENTIFÍCATE</Text>
         
         <Pressable
-          style={[styles.roleCard, { backgroundColor: theme.glass, borderColor: theme.border }]}
+        
+          style={({ pressed }) => [
+              styles.roleCard, 
+              { 
+                backgroundColor: theme.glass, 
+                borderColor: theme.border,
+                opacity: pressed ? 0.9 : 1 // Un cambio casi imperceptible
+              }
+            ]}
+
           onPress={() => setFlow("login")}
         >
           <View>

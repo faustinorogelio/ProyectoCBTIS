@@ -32,10 +32,10 @@ export default function App() {
   mainTitle: { fontSize: 40, fontWeight: "900" },
   glassCard: { borderRadius: 35, padding: 25, borderWidth: 1, borderColor: "rgba(136, 132, 132, 0.2)" },
   formLabel: { color: "#9e2323", fontWeight: "900", textAlign: "center", marginBottom: 20, letterSpacing: 1 },
-  input: { padding: 16, borderRadius: 15, marginBottom: 12, fontSize: 16 },
+  input: { padding: 18, borderRadius: 18, marginBottom: 15, fontSize: 16,fontWeight: "700"},
   btnAction: { padding: 18, borderRadius: 15, alignItems: "center", marginTop: 8 },
   btnText: { color: "white", fontWeight: "bold", fontSize: 16 },
-  userName: { fontSize: 20, fontWeight: "bold", marginTop: 15, textAlign: 'center' },
+  userName: { fontSize: 26, fontWeight: "900", marginTop: 15, textAlign: 'center', color: "#666"},
   qrPlaceholder: {
     width: 180,
     height: 180,
@@ -104,7 +104,6 @@ export default function App() {
 const [errorMsg, setErrorMsg] = useState("");
 
   const iniciarSesion = async () => {
-  console.log("Botón presionado. NumControl:", numControl);
   setErrorMsg(""); 
 
   if (!numControl) {
@@ -113,7 +112,6 @@ const [errorMsg, setErrorMsg] = useState("");
   }
 
   try {
-    console.log("2. Iniciando petición a:", `${API_URL}/api/login_alumno/${numControl}`);
     
     // Añadimos un timeout para que no se quede colgado eternamente
     const controller = new AbortController();
@@ -139,7 +137,6 @@ const [errorMsg, setErrorMsg] = useState("");
     }
 
     const datos = await response.json();
-    console.log("5. Datos convertidos a JSON:", datos);
 
     setNombre(datos.n);
     setApellidoP(datos.ap);
@@ -149,7 +146,7 @@ const [errorMsg, setErrorMsg] = useState("");
     setIsRegistered(true);
 
   } catch (error) {
-    console.log("❌ ERROR CAPTURADO:", (error as Error).message);
+
     if ((error as Error).name === 'AbortError') {
       setErrorMsg("El servidor tardó mucho en responder.");
     } else {
@@ -160,7 +157,6 @@ const [errorMsg, setErrorMsg] = useState("");
 
   // FUNCIÓN: Registrar Asistencia (La que faltaba)
 const registrarAsistencia = async () => {
-  console.log("Intentando registrar asistencia para:", numControl);
   
   try {
     // Usamos el numControl que ya tenemos en el estado
@@ -248,7 +244,6 @@ return (
             <Animated.View style={{ opacity: 1 }}>
               <View style={[styles.glassCard, { backgroundColor: theme.glass }]}>
                 
-                {/* CAMBIO CLAVE: Usamos isRegistered, NO numControl */}
                 {!isRegistered ? (
                   <>
                     <Text style={styles.formLabel}>INICIO DE SESIÓN</Text>

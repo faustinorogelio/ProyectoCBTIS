@@ -13,7 +13,7 @@ services:
     environment:
       - TZ=America/Mexico_City
       - DB_PORT=3306
-      - DB_HOST=db            # Para que Flask sepa a dónde conectarse
+      - DB_HOST=db                                #Para que flask sepa a donde conectarse
       - DB_USER=root
       - DB_PASSWORD=cbtis149
       - DB_NAME=cbtis149

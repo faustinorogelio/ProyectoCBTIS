@@ -5,3 +5,5 @@ qrcode[pil]==8.2
 mysql-connector==2.2.9
 gunicorn
 python-dotenv
+flask-bcrypt
+PyJWT

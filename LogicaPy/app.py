@@ -1,4 +1,4 @@
-from flask import Flask, render_template,jsonify,send_from_directory
+from flask import Flask, render_template,jsonify,send_from_directory, request
 from procesos.generarqr import *
 from conexiones.conexion import obtener_conexion
 from datetime import datetime
@@ -6,7 +6,7 @@ from datetime import datetime
 #from procesos.textoprueba import texto
 from flask_cors import CORS
 import os
-
+from functools import wraps 
 # Localizar la carpeta dist
 base_dir = os.path.dirname(os.path.abspath(__file__))
 # Si app.py está en logicapy/, subimos un nivel para ir a INTERFAZ/dist
@@ -17,6 +17,18 @@ app = Flask(__name__, static_folder=dist_folder, static_url_path='')
 CORS(app)  # Habilita CORS para todas las rutas
 
 
+
+
+def requiere_rol(*roles_permitidos):
+    def decorador(f):
+        @wraps(f)
+        def wrapper(*args, **kwargs):
+            rol = request.headers.get('X-Rol')
+            if not rol or int(rol) not in roles_permitidos:
+                return jsonify({"status": "error", "mensaje": "Acceso denegado"}), 403
+            return f(*args, **kwargs)
+        return wrapper
+    return decorador
 
 
 """@app.route('/ver_qr/<control>') 
@@ -112,6 +124,36 @@ def login_alumno(no_control):
     finally:
         conexion.close()
 
+@app.route('/api/login_personal', methods=['POST'])
+def login_personal():
+    data = request.get_json()
+    no_maestro = data.get('usuario')
+    contrasena = data.get('contrasena')
+
+    conexion = obtener_conexion()
+    try:
+        with conexion.cursor() as cursor:
+            cursor.execute(
+                "SELECT maestro_id, nombre, esAdmin FROM maestros WHERE no_maestro = %s AND contrasena = %s",
+                (no_maestro, contrasena)
+            )
+            maestro = cursor.fetchone()
+
+            if maestro:
+                return jsonify({
+                    "status": "ok",
+                    "nombre": maestro[1],
+                    "esAdmin": maestro[2]
+                }), 200
+            else:
+                return jsonify({
+                    "status": "error",
+                    "mensaje": "Usuario no encontrado"
+                }), 401
+    except Exception as e:
+        return jsonify({"status": "error", "mensaje": str(e)}), 500
+    finally:
+        conexion.close()
 
 if __name__ == "__main__":
     

@@ -1,4 +1,4 @@
-from flask import Flask, render_template,jsonify,send_from_directory
+from flask import Flask, render_template,jsonify,send_from_directory, request
 from procesos.generarqr import *
 from conexiones.conexion import obtener_conexion
 from datetime import datetime
@@ -6,7 +6,7 @@ from datetime import datetime
 #from procesos.textoprueba import texto
 from flask_cors import CORS
 import os
-
+from functools import wraps 
 # Localizar la carpeta dist
 base_dir = os.path.dirname(os.path.abspath(__file__))
 # Si app.py está en logicapy/, subimos un nivel para ir a INTERFAZ/dist
@@ -15,6 +15,33 @@ dist_folder = os.path.abspath(os.path.join(base_dir, "..", "INTERFAZ", "dist"))
 app = Flask(__name__, static_folder=dist_folder, static_url_path='')
 
 CORS(app)  # Habilita CORS para todas las rutas
+
+
+
+
+def requiere_rol(*roles_permitidos):
+    def decorador(f):
+        @wraps(f)
+        def wrapper(*args, **kwargs):
+            rol = request.headers.get('X-Rol')
+            if not rol or int(rol) not in roles_permitidos:
+                return jsonify({"status": "error", "mensaje": "Acceso denegado"}), 403
+            return f(*args, **kwargs)
+        return wrapper
+    return decorador
+
+
+"""@app.route('/ver_qr/<control>') 
+
+
+
+def ver_qr(control,ipS = ip):
+
+    
+    
+    qr_buffer = generar_qr(control, ipS)
+    
+    return send_file(qr_buffer, mimetype='image/png')   """
 
 
 
@@ -134,6 +161,71 @@ def registrar_asistencia(no_control):
                     "status": "error",
                     "mensaje": "Alumno no encontrado"
                 }), 404
+    except Exception as e:
+        return jsonify({"status": "error", "mensaje": str(e)}), 500
+    finally:
+        conexion.close()
+
+
+@app.route('/api/login_alumno/<no_control>', methods=['GET'])
+def login_alumno(no_control):
+    # Evitamos basura del navegador
+    if no_control == "favicon.ico":
+        return "", 204
+
+    conexion = obtener_conexion()
+    try:
+        with conexion.cursor() as cursor:
+            # Buscamos si el alumno existe en la tabla que ya tienes
+            cursor.execute("SELECT nombre, ap_paterno, ap_materno, grupo, turno FROM estudiante WHERE no_control = %s", (no_control,))
+            alumno = cursor.fetchone()
+            
+            if alumno:
+                # Si existe, mandamos sus datos para que el frontend los use
+                return jsonify({
+                    "n": alumno[0],  # Nombre
+                    "ap": alumno[1], # Apellido Paterno (Lo que pide el frontend)
+                    "am": alumno[2], # Apellido Materno
+                    "g": alumno[3],  # Grupo
+                    "t": alumno[4]   # Turno
+                    
+                }), 200
+            else:
+                return jsonify({
+                    "status": "error", 
+                    "mensaje": "Número de control no registrado"
+                }), 404
+    except Exception as e:
+        return jsonify({"status": "error", "mensaje": str(e)}), 500
+    finally:
+        conexion.close()
+
+@app.route('/api/login_personal', methods=['POST'])
+def login_personal():
+    data = request.get_json()
+    no_maestro = data.get('usuario')
+    contrasena = data.get('contrasena')
+
+    conexion = obtener_conexion()
+    try:
+        with conexion.cursor() as cursor:
+            cursor.execute(
+                "SELECT maestro_id, nombre, esAdmin FROM maestros WHERE no_maestro = %s AND contrasena = %s",
+                (no_maestro, contrasena)
+            )
+            maestro = cursor.fetchone()
+
+            if maestro:
+                return jsonify({
+                    "status": "ok",
+                    "nombre": maestro[1],
+                    "esAdmin": maestro[2]
+                }), 200
+            else:
+                return jsonify({
+                    "status": "error",
+                    "mensaje": "Usuario no encontrado"
+                }), 401
     except Exception as e:
         return jsonify({"status": "error", "mensaje": str(e)}), 500
     finally:

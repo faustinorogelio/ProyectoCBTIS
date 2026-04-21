@@ -6,7 +6,7 @@ import {
 import { useLocalSearchParams, useRouter } from 'expo-router';
 
 
-const API_URL = "https://proyectocbtis-production.up.railway.app/"; 
+const API_URL = "https://proyectocbtis-production.up.railway.app"; 
 
 export default function LoginScreen() {
   const { rol } = useLocalSearchParams(); // Recibe 'alumno' o 'maestro'

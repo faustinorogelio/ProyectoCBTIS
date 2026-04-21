@@ -47,6 +47,57 @@ def send_static(path):
     return send_from_directory(os.path.join(app.static_folder, '_expo'), path)
 
 
+
+@app.route('/api/login_alumno/<no_control>', methods=['GET'])
+def login_alumno(no_control):
+    conexion = obtener_conexion()
+    try:
+        with conexion.cursor() as cursor:
+            # Solo hacemos el SELECT
+            cursor.execute("SELECT nombre, ap_paterno, grupo FROM estudiante WHERE no_control = %s", (no_control,))
+            alumno = cursor.fetchone()
+            
+            if alumno:
+                return jsonify({
+                    "n": alumno[0],
+                    "ap": alumno[1],
+                    "g": alumno[2],
+                    "mensaje": "Sesión iniciada"
+                }), 200
+            return jsonify({"mensaje": "Alumno no encontrado"}), 404
+    finally:
+        conexion.close()
+
+
+@app.route('/api/login/<numero_Maestro>', methods=['GET', 'POST'])
+def ingresarMaestro(numero_Maestro):
+
+    conexion = obtener_conexion()
+    try:
+        with conexion.cursor() as cursor:
+            cursor.execute("SELECT nombre,ap_paterno,ap_materno FROM maestros WHERE no_maestro= %s", (numero_Maestro,))
+            maestro = cursor.fetchone()
+            if maestro is not None:
+                return jsonify({
+                    "nombreProfesor": maestro[0],
+                    "ap_pat":maestro[1],
+                    "ap_mat":maestro[2],
+                    "mensaje": "Profesor encontrado"
+                }),200
+            else:
+                return jsonify({
+                    "status": "error",
+                    "mensaje": "Profesor no encontrado"
+                }), 404
+            
+    except Exception as e:
+        return jsonify({"status": "error", "mensaje": str(e)}), 500
+    finally:
+        conexion.close()
+
+
+
+
 @app.route('/api/asistencia/<no_control>', methods=['GET', 'POST'])
 def registrar_asistencia(no_control):
     conexion = obtener_conexion()
@@ -81,34 +132,6 @@ def registrar_asistencia(no_control):
         return jsonify({"status": "error", "mensaje": str(e)}), 500
     finally:
         conexion.close()
-
-
-@app.route('/api/asistencia/<numero_Maestro>', methods=['GET', 'POST'])
-def ingresarMaestro(numero_Maestro):
-
-    conexion = obtener_conexion()
-    try:
-        with conexion.cursor() as cursor:
-            cursor.execute("SELECT nombre,ap_paterno,ap_materno FROM maestros WHERE no_maestro= %s", (numero_Maestro,))
-            maestro = cursor.fetchone()
-            if maestro is not None:
-                return jsonify({
-                    "nombreProfesor": maestro[0],
-                    "ap_pat":maestro[1],
-                    "ap_mat":maestro[2],
-                    "mensaje": "Profesor encontrado"
-                }),200
-            else:
-                return jsonify({
-                    "status": "error",
-                    "mensaje": "Profesor no encontrado"
-                }), 404
-            
-    except Exception as e:
-        return jsonify({"status": "error", "mensaje": str(e)}), 500
-    finally:
-        conexion.close()
-
 
 if __name__ == "__main__":
     

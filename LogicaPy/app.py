@@ -60,27 +60,7 @@ def send_static(path):
 
 
 
-@app.route('/api/login_alumno/<no_control>', methods=['GET'])
-def login_alumno(no_control):
-    conexion = obtener_conexion()
-    try:
-        with conexion.cursor() as cursor:
-            # Solo hacemos el SELECT
-            cursor.execute("SELECT nombre, ap_paterno, grupo FROM estudiante WHERE no_control = %s", (no_control,))
-            alumno = cursor.fetchone()
-            
-            if alumno:
-                return jsonify({
-                    "n": alumno[0],
-                    "ap": alumno[1],
-                    "g": alumno[2],
-                    "mensaje": "Sesión iniciada"
-                }), 200
-            return jsonify({"mensaje": "Alumno no encontrado"}), 404
-    except Exception as e:
-        return jsonify({"status": "error", "mensaje": str(e)}), 500
-    finally:
-        conexion.close()
+
 
 # El nombre dentro de < > debe coincidir con el argumento de la función
 @app.route('/api/get_qr/<no_control>')

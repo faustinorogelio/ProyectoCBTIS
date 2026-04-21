@@ -37,19 +37,23 @@ def ver_qr(control,ipS = ip):
 def serve_index():
     return send_from_directory(app.static_folder, 'index.html')
 
+@app.route('/login')
+def serve_index():
+    return send_from_directory(app.static_folder, 'login.html')
+
 
 @app.route('/<path:path>')
 def send_static(path):
     return send_from_directory(os.path.join(app.static_folder, '_expo'), path)
 
 
-@app.route('/api/asistencia/<id_alumno>', methods=['GET', 'POST'])
-def registrar_asistencia(id_alumno):
+@app.route('/api/asistencia/<no_control>', methods=['GET', 'POST'])
+def registrar_asistencia(no_control):
     conexion = obtener_conexion()
     try:
         with conexion.cursor() as cursor:
             # 1. Buscamos al alumno
-            cursor.execute("SELECT estudiante_id, nombre FROM estudiante WHERE no_control = %s", (id_alumno,))
+            cursor.execute("SELECT estudiante_id, nombre FROM estudiante WHERE no_control = %s", (no_control))
             alumno = cursor.fetchone()
             
             if alumno is not None:
@@ -79,34 +83,27 @@ def registrar_asistencia(id_alumno):
         conexion.close()
 
 
-@app.route('/api/login_alumno/<no_control>', methods=['GET'])
-def login_alumno(no_control):
-    # Evitamos basura del navegador
-    if no_control == "favicon.ico":
-        return "", 204
+@app.route('/api/asistencia/<numero_Maestro>', methods=['GET', 'POST'])
+def ingresarMaestro(numero_Maestro):
 
     conexion = obtener_conexion()
     try:
         with conexion.cursor() as cursor:
-            # Buscamos si el alumno existe en la tabla que ya tienes
-            cursor.execute("SELECT nombre, ap_paterno, ap_materno, grupo, turno FROM estudiante WHERE no_control = %s", (no_control,))
-            alumno = cursor.fetchone()
-            
-            if alumno:
-                # Si existe, mandamos sus datos para que el frontend los use
+            cursor.execute("SELECT nombre,ap_paterno,ap_materno FROM maestros WHERE no_maestro= %s", (numero_Maestro,))
+            maestro = cursor.fetchone()
+            if maestro is not None:
                 return jsonify({
-                    "n": alumno[0],  # Nombre
-                    "ap": alumno[1], # Apellido Paterno (Lo que pide el frontend)
-                    "am": alumno[2], # Apellido Materno
-                    "g": alumno[3],  # Grupo
-                    "t": alumno[4]   # Turno
-                    
-                }), 200
+                    "nombreProfesor": maestro[0],
+                    "ap_pat":maestro[1],
+                    "ap_mat":maestro[2],
+                    "mensaje": "Profesor encontrado"
+                }),200
             else:
                 return jsonify({
-                    "status": "error", 
-                    "mensaje": "Número de control no registrado"
+                    "status": "error",
+                    "mensaje": "Profesor no encontrado"
                 }), 404
+            
     except Exception as e:
         return jsonify({"status": "error", "mensaje": str(e)}), 500
     finally:

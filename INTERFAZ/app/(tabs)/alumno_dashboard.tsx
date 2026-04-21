@@ -9,9 +9,10 @@ export default function DashboardAlumno() {
     const [hasMounted, setHasMounted] = useState(false);
     const params = useLocalSearchParams();
     const numControl = Array.isArray(params.numControl) ? params.numControl[0] : params.numControl;
-    const n = Array.isArray(params.n) ? params.n[0] : params.n;
-    const ap = Array.isArray(params.ap) ? params.ap[0] : params.ap;
-    const g = Array.isArray(params.g) ? params.g[0] : params.g;
+    const n = Array.isArray(params.nombre) ? params.nombre[0] : params.nombre; // Antes era params.n
+    const g = Array.isArray(params.grupo) ? params.grupo[0] : params.grupo;   // Antes era params.g
+    const ap = Array.isArray(params.apellido) ? params.apellido[0] : params.apellido; // El nuevo que agregaste
+    
     const router = useRouter();
 
 

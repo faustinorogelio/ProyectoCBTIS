@@ -70,6 +70,7 @@ export default function LoginScreen() {
           params: { 
             nombre: datos.n, 
             grupo: datos.g, 
+            apellido: datos.ap,
             numControl: usuarioID 
           }
         });

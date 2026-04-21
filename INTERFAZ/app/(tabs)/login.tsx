@@ -5,8 +5,8 @@ import {
 } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 
-// Asegúrate de que esta IP sea la de tu compu en la red local
-const API_URL = "http://192.168.1.XX:5000"; 
+
+const API_URL = "https://proyectocbtis-production.up.railway.app/"; 
 
 export default function LoginScreen() {
   const { rol } = useLocalSearchParams(); // Recibe 'alumno' o 'maestro'

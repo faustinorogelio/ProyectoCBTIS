@@ -18,21 +18,6 @@ CORS(app)  # Habilita CORS para todas las rutas
 
 
 
-
-"""@app.route('/ver_qr/<control>') 
-
-
-
-def ver_qr(control,ipS = ip):
-
-    
-    
-    qr_buffer = generar_qr(control, ipS)
-    
-    return send_file(qr_buffer, mimetype='image/png')   """
-
-
-
 @app.route('/')
 def serve_index():
     return send_from_directory(app.static_folder, 'index.html')
@@ -65,11 +50,32 @@ def login_alumno(no_control):
                     "mensaje": "Sesión iniciada"
                 }), 200
             return jsonify({"mensaje": "Alumno no encontrado"}), 404
+    except Exception as e:
+        return jsonify({"status": "error", "mensaje": str(e)}), 500
+    finally:
+        conexion.close()
+
+# El nombre dentro de < > debe coincidir con el argumento de la función
+@app.route('/api/get_qr/<no_control>')
+def manejar_qr(no_control):
+
+    try:
+        conexion = obtener_conexion()
+        with conexion.cursor() as cursor:
+            # Solo hacemos el SELECT
+            cursor.execute("SELECT no_control FROM estudiante WHERE no_control = %s", (no_control,))
+            id = cursor.fetchone()
+
+            if id:
+                return generar_qr(id[0])
+            return(jsonify({"Mensaje": "Error"}))
+    except Exception as e:
+        return jsonify({"status": "error", "mensaje": str(e)}), 500
     finally:
         conexion.close()
 
 
-@app.route('/api/login/<numero_Maestro>', methods=['GET', 'POST'])
+@app.route('/api/login_maestro/<numero_Maestro>', methods=['GET', 'POST'])
 def ingresarMaestro(numero_Maestro):
 
     conexion = obtener_conexion()

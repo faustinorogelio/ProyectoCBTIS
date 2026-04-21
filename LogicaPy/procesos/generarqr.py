@@ -13,10 +13,8 @@ import os
 
     
     
-def generar_qr(control, ipUs):
-    numeroAl = random.randint(1,256) + int(control) 
-   
-    url = f"http://{ipUs}/registrar/{control}"
+def generar_qr(control): 
+    url = f"/api/asistencia/{control}"
 
     img = qrcode.make(url)
     

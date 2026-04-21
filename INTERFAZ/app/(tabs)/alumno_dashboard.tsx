@@ -1,10 +1,12 @@
 import React from 'react';
 import { View, Text, Image, StyleSheet, TouchableOpacity, ScrollView } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useState, useEffect } from 'react';
 
 export default function DashboardAlumno() {
   // Recibimos los datos que pasamos desde el Login
   // Al principio de tu función DashboardAlumno
+    const [hasMounted, setHasMounted] = useState(false);
     const params = useLocalSearchParams();
     const numControl = Array.isArray(params.numControl) ? params.numControl[0] : params.numControl;
     const n = params.n;
@@ -12,6 +14,16 @@ export default function DashboardAlumno() {
     const g = params.g;
     const router = useRouter();
 
+
+    useEffect(() => {
+    setHasMounted(true);
+  }, []);
+
+
+  if (!hasMounted) {
+    return <View style={{ flex: 1, backgroundColor: '#000' }} />; 
+  }
+  
   // Esta es la ruta de tu servidor en Railway que genera la imagen
   const qrUrl = `https://proyectocbtis-production.up.railway.app/api/get_qr/${numControl}`;
 

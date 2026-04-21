@@ -57,16 +57,31 @@ export default function DashboardMaestro() {
   // Valor animado: inicia fuera de pantalla (izquierda)
   const drawerAnim = useRef(new Animated.Value(-DRAWER_WIDTH)).current;
 
-  // Lectura de parámetros (mismo patrón defensivo del alumno)
-  const params       = useLocalSearchParams();
-  const numEmpleado  = Array.isArray(params.numEmpleado)
-    ? params.numEmpleado[0] : params.numEmpleado;
-  const n            = Array.isArray(params.nombre)
-    ? params.nombre[0]  : params.nombre;
-  const ap           = Array.isArray(params.apellido)
-    ? params.apellido[0] : params.apellido;
-  const materia      = Array.isArray(params.materia)
-    ? params.materia[0]  : params.materia;
+  // ---------------------------------------------------------------
+  // Lectura de parámetros de ruta
+  // Se leen con fallbacks múltiples para no mostrar "undefined"
+  // aunque el Login envíe las claves con distinto nombre.
+  //
+  // Si tu pantalla de Login envía los params con claves distintas
+  // (ej: 'name' en vez de 'nombre') agrégalas aquí como fallback.
+  // ---------------------------------------------------------------
+  const params = useLocalSearchParams();
+
+  // Número de empleado: prueba 'numEmpleado', luego 'id_empleado'
+  const rawEmpleado = params.numEmpleado ?? params.id_empleado ?? params.id ?? '';
+  const numEmpleado = Array.isArray(rawEmpleado) ? rawEmpleado[0] : rawEmpleado;
+
+  // Nombre: prueba 'nombre', luego 'name', luego 'n'
+  const rawNombre = params.nombre ?? params.name ?? params.n ?? '';
+  const n = Array.isArray(rawNombre) ? rawNombre[0] : String(rawNombre);
+
+  // Apellido: prueba 'apellido', luego 'apellidos', luego 'ap'
+  const rawApellido = params.apellido ?? params.apellidos ?? params.ap ?? '';
+  const ap = Array.isArray(rawApellido) ? rawApellido[0] : String(rawApellido);
+
+  // Materia: prueba 'materia', luego 'asignatura'
+  const rawMateria = params.materia ?? params.asignatura ?? '';
+  const materia = Array.isArray(rawMateria) ? rawMateria[0] : String(rawMateria) || undefined;
 
   const router = useRouter();
 
@@ -332,7 +347,7 @@ export default function DashboardMaestro() {
               </View>
             </View>
 
-            {/* Indicadores rápidos */}
+            {/* Indicadores rápidos — solo Grupos y Alumnos */}
             <Text style={styles.sectionTitle}>Resumen del día</Text>
             <View style={styles.statsRow}>
               <View style={styles.statBox}>
@@ -342,10 +357,6 @@ export default function DashboardMaestro() {
               <View style={styles.statBox}>
                 <Text style={styles.statNum}>142</Text>
                 <Text style={styles.statLabel}>Alumnos</Text>
-              </View>
-              <View style={styles.statBox}>
-                <Text style={styles.statNum}>8.3</Text>
-                <Text style={styles.statLabel}>Prom. Gral.</Text>
               </View>
             </View>
           </>
@@ -439,12 +450,16 @@ export default function DashboardMaestro() {
       <Animated.View
         style={[styles.drawer, { transform: [{ translateX: drawerAnim }] }]}
       >
-        {/* Encabezado del drawer */}
+        {/* Encabezado del drawer — nombre completo + No. Empleado */}
         <View style={styles.drawerHeader}>
+          <Text style={styles.drawerRole}>👨‍🏫 Maestro</Text>
           <Text style={styles.drawerName}>{n} {ap}</Text>
-          <Text style={styles.drawerControl}>
-            Emp. {numEmpleado}  ·  {materia ?? '—'}
-          </Text>
+          <View style={styles.drawerBadge}>
+            <Text style={styles.drawerBadgeText}>Emp. {numEmpleado}</Text>
+          </View>
+          {materia ? (
+            <Text style={styles.drawerMateria}>{materia}</Text>
+          ) : null}
         </View>
 
         {/* Opciones del menú */}
@@ -692,15 +707,38 @@ const styles = StyleSheet.create({
     borderBottomColor: '#222',
     marginBottom: 10,
   },
+  drawerRole: {
+    color: '#9e2323',
+    fontSize: 11,
+    letterSpacing: 1.5,
+    textTransform: 'uppercase',
+    marginBottom: 6,
+  },
   drawerName: {
     color: '#fff',
     fontSize: 16,
     fontWeight: '700',
+    marginBottom: 8,
   },
-  drawerControl: {
+  drawerBadge: {
+    alignSelf: 'flex-start',
+    backgroundColor: '#1a1a1a',
+    borderWidth: 1,
+    borderColor: '#9e2323',
+    borderRadius: 20,
+    paddingHorizontal: 10,
+    paddingVertical: 3,
+    marginBottom: 6,
+  },
+  drawerBadgeText: {
+    color: '#9e2323',
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  drawerMateria: {
     color: '#666',
     fontSize: 12,
-    marginTop: 4,
+    marginTop: 2,
   },
   drawerItem: {
     paddingVertical: 16,

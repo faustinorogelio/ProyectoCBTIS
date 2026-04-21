@@ -110,7 +110,7 @@ def registrar_asistencia(no_control):
     try:
         with conexion.cursor() as cursor:
             # 1. Buscamos al alumno
-            cursor.execute("SELECT estudiante_id, nombre FROM estudiante WHERE no_control = %s", (no_control))
+            cursor.execute("SELECT estudiante_id, nombre FROM estudiante WHERE no_control = %s", (no_control,))
             alumno = cursor.fetchone()
             
             if alumno is not None:

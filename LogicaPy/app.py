@@ -38,7 +38,7 @@ def serve_index():
     return send_from_directory(app.static_folder, 'index.html')
 
 @app.route('/login')
-def serve_index():
+def login_page():
     return send_from_directory(app.static_folder, 'login.html')
 
 

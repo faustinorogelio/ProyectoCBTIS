@@ -80,6 +80,9 @@ export default function LoginScreen() {
       setErrorMsg("Error de conexión. Revisa el servidor.");
       console.error(error);
     }
+
+
+
   };
 
   return (

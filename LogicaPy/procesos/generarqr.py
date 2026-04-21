@@ -14,7 +14,7 @@ import os
     
     
 def generar_qr(control): 
-    url = f"/api/asistencia/{control}"
+    url = f"proyectocbtis-production.up.railway.app/api/asistencia/{control}"
 
     img = qrcode.make(url)
     

@@ -7,11 +7,14 @@ export default function DashboardAlumno() {
   // Recibimos los datos que pasamos desde el Login
   // Al principio de tu función DashboardAlumno
     const [hasMounted, setHasMounted] = useState(false);
+    const [aleatorio, setAleatorio] = useState('');
+
     const params = useLocalSearchParams();
+
     const numControl = Array.isArray(params.numControl) ? params.numControl[0] : params.numControl;
-    const n = Array.isArray(params.nombre) ? params.nombre[0] : params.nombre; // Antes era params.n
-    const g = Array.isArray(params.grupo) ? params.grupo[0] : params.grupo;   // Antes era params.g
-    const ap = Array.isArray(params.apellido) ? params.apellido[0] : params.apellido; // El nuevo que agregaste
+    const n = Array.isArray(params.nombre) ? params.nombre[0] : params.nombre;
+    const g = Array.isArray(params.grupo) ? params.grupo[0] : params.grupo;  
+    const ap = Array.isArray(params.apellido) ? params.apellido[0] : params.apellido; 
     
     const router = useRouter();
 
@@ -20,6 +23,9 @@ export default function DashboardAlumno() {
   
 
     useEffect(() => {
+    
+      const nuevoCodigo = Math.random().toString(36).substring(2,8).toUpperCase();
+      setAleatorio(nuevoCodigo);
     setHasMounted(true);
   }, []);
 
@@ -29,7 +35,7 @@ export default function DashboardAlumno() {
   }
   
   // Esta es la ruta de tu servidor en Railway que genera la imagen
-  const qrUrl = `https://proyectocbtis-production.up.railway.app/api/get_qr/${numControl}`;
+  const qrUrl = `https://proyectocbtis-production.up.railway.app/api/get_qr/${numControl}/${aleatorio}`;
 
   return (
     <ScrollView contentContainerStyle={styles.container}>

@@ -2,8 +2,6 @@ from flask import Flask, render_template,jsonify,send_from_directory, request
 from procesos.generarqr import *
 from conexiones.conexion import obtener_conexion
 from datetime import datetime
-#from procesos.NoControlDelDB import Hora
-#from procesos.textoprueba import texto
 from flask_cors import CORS
 import os
 from functools import wraps 
@@ -31,18 +29,6 @@ def requiere_rol(*roles_permitidos):
     return decorador
 
 
-"""@app.route('/ver_qr/<control>') 
-
-
-
-def ver_qr(control,ipS = ip):
-
-    
-    
-    qr_buffer = generar_qr(control, ipS)
-    
-    return send_file(qr_buffer, mimetype='image/png')   """
-
 
 
 @app.route('/')
@@ -63,8 +49,8 @@ def send_static(path):
 
 
 # El nombre dentro de < > debe coincidir con el argumento de la función
-@app.route('/api/get_qr/<no_control>')
-def manejar_qr(no_control):
+@app.route('/api/get_qr/<no_control>/<aleatorio>')
+def manejar_qr(no_control,aleatorio):
 
     try:
         conexion = obtener_conexion()
@@ -74,7 +60,7 @@ def manejar_qr(no_control):
             id = cursor.fetchone()
 
             if id:
-                return generar_qr(id[0])
+                return generar_qr(id[0],aleatorio)
             return(jsonify({"Mensaje": "Error"}))
     except Exception as e:
         return jsonify({"status": "error", "mensaje": str(e)}), 500
@@ -111,8 +97,8 @@ def ingresarMaestro(numero_Maestro):
 
 
 
-@app.route('/api/asistencia/<no_control>', methods=['GET', 'POST'])
-def registrar_asistencia(no_control):
+@app.route('/api/asistencia/<no_control>/<aleatorio>', methods=['GET', 'POST'])
+def registrar_asistencia(no_control,aleatorio):
     conexion = obtener_conexion()
     try:
         with conexion.cursor() as cursor:
@@ -180,36 +166,6 @@ def login_alumno(no_control):
     finally:
         conexion.close()
 
-@app.route('/api/login_personal', methods=['POST'])
-def login_personal():
-    data = request.get_json()
-    no_maestro = data.get('usuario')
-    contrasena = data.get('contrasena')
-
-    conexion = obtener_conexion()
-    try:
-        with conexion.cursor() as cursor:
-            cursor.execute(
-                "SELECT maestro_id, nombre, esAdmin FROM maestros WHERE no_maestro = %s AND contrasena = %s",
-                (no_maestro, contrasena)
-            )
-            maestro = cursor.fetchone()
-
-            if maestro:
-                return jsonify({
-                    "status": "ok",
-                    "nombre": maestro[1],
-                    "esAdmin": maestro[2]
-                }), 200
-            else:
-                return jsonify({
-                    "status": "error",
-                    "mensaje": "Usuario no encontrado"
-                }), 401
-    except Exception as e:
-        return jsonify({"status": "error", "mensaje": str(e)}), 500
-    finally:
-        conexion.close()
 
 if __name__ == "__main__":
     

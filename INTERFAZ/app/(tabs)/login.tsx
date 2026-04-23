@@ -19,9 +19,11 @@ export default function LoginScreen() {
   const [usuarioID, setUsuarioID] = useState(""); // Aquí guardamos Nómina o Control
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState("");
-  
+  const [password, setPassword] = useState(""); // Nuevo estado
+
   // Animación de entrada
   const fadeAnim = useRef(new Animated.Value(0)).current;
+  
 
   useEffect(() => {
     Animated.timing(fadeAnim, {
@@ -34,8 +36,8 @@ export default function LoginScreen() {
   const manejarLogin = async () => {
     setErrorMsg("");
     
-    if (!usuarioID) {
-      setErrorMsg(esMaestro ? "Ingresa tu número de maestro" : "Ingresa tu número de control");
+    if (!usuarioID || !password) {
+      setErrorMsg("Completa todos los campos.");
       return;
     }
 
@@ -43,9 +45,18 @@ export default function LoginScreen() {
 
     try {
       // 1. Elegimos la ruta de la API según el rol
-      const endpoint = esMaestro ? `/api/login_maestro/${usuarioID}` : `/api/login_alumno/${usuarioID}`;
+      const endpoint = esMaestro ? `/api/login_maestro/` : `/api/login_alumno/`;
       
-      const response = await fetch(`${API_URL}${endpoint}`);
+      const response = await fetch(`${API_URL}${endpoint}`,{
+        method: "POST",
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({
+          id:usuarioID,
+          password: password
+        })
+
+
+      });
       
       if (response.status === 404) {
         setErrorMsg(esMaestro ? "Número de maestro no encontrado" : "El alumno no existe");
@@ -92,8 +103,17 @@ export default function LoginScreen() {
       <Text style={styles.title}>CBTis 149</Text>
 
       <View style={styles.inputContainer}>
+        <Text style={styles.label}>Contraseña</Text>
+          <TextInput
+            style={styles.input}
+            placeholder="********"
+            placeholderTextColor="#666"
+            secureTextEntry={true} // Oculta los caracteres
+            value={password}
+            onChangeText={setPassword}
+          />
         <Text style={styles.label}>
-          {esMaestro ? "Número de Maestro (Nómina)" : "Número de Control"}
+          {esMaestro ? "Número de Maestro" : "Número de Control"}
         </Text>
         <TextInput
           style={styles.input}

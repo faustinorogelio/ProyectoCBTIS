@@ -7,12 +7,6 @@ export default function RoleSelector() {
   return (
     <View style={styles.container}>
 
-      {/* Logo oficial */}
-      <Image
-        source={require('./assets/logo-cbtis..png')}
-        style={styles.logo}
-      />
-
       {/* Etiqueta pequeña arriba */}
       <Text style={styles.tag}>Acceso institucional</Text>
 

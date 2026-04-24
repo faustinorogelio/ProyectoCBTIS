@@ -110,19 +110,23 @@ def login_alumno():
     try:
         with conexion.cursor() as cursor:
             # Buscamos si el alumno existe en la tabla que ya tienes
-            cursor.execute("SELECT nombre, ap_paterno, ap_materno, grupo,contrasena turno FROM estudiante WHERE no_control = %s", (no_control,))
+            cursor.execute("SELECT * FROM estudiante WHERE no_control = %s", (no_control,))
             alumno = cursor.fetchone()
             
             if alumno:
-                if alumno[4] == password_ingresada:
+                if alumno[8] == password_ingresada:
                 # Si existe, mandamos sus datos para que el frontend los use
                     return jsonify({
-                        "n": alumno[0],  # Nombre
-                        "ap": alumno[1], # Apellido Paterno (Lo que pide el frontend)
-                        "am": alumno[2], # Apellido Materno
-                        "g": alumno[3],  # Grupo
-                        "t": alumno[4]   # Turno
-                    
+
+                        "id": alumno[0],
+                        "no_control": alumno[1],
+                        "nombre": alumno[2], 
+                        "ap_pat": alumno[3], 
+                        "ap_mat": alumno[4],
+                        "grado": alumno[5], 
+                        "grupo": alumno[6], 
+                        "turno": alumno[7],
+                        "activo": alumno[9]
                 }), 200
             else:
                 return jsonify({

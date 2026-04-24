@@ -43,7 +43,7 @@ export default function DashboardAlumno() {
 
 
   const [activeTab, setActiveTab] = useState<
-    'dashboard' | 'boleta' | 'horario' | 'registros'
+    'dashboard' | 'boleta' | 'horario' | 'registros' | 'asistencia'
   >('dashboard');
   const [aleatorio, setAleatorio] = useState('');
 
@@ -54,13 +54,23 @@ export default function DashboardAlumno() {
   const numControl = Array.isArray(params.numControl)
     ? params.numControl[0]
     : params.numControl;
-  const n = Array.isArray(params.nombre) ? params.nombre[0] : params.nombre;
-  const g = Array.isArray(params.grupo) ? params.grupo[0] : params.grupo;
-  const ap = Array.isArray(params.apellido)
-    ? params.apellido[0]
-    : params.apellido;
+  const nombre = Array.isArray(params.nombre) ? params.nombre[0] : params.nombre;
+  
+  const grado = Array.isArray(params.grado) ? params.grado[0] : params.grado;
+  const turno = Array.isArray(params.turno) ? params.turno[0] : params.turno;
 
+  const grupo = Array.isArray(params.grupo) ? params.grupo[0] : params.grupo;
+  const apellido_paterno = Array.isArray(params.apellido_pat)
+    ? params.apellido_paterno[0]
+    : params.apellido_paterno;
+  
+  const apellido_materno = Array.isArray(params.apellido_mat)
+    ? params.apellido_mat[0]
+    : params.apellido_mat;
+  const [enPlantel, setenPlantel] = useState(params.activo === '0');
   const router = useRouter();
+
+  
 
 
   // ============================================================
@@ -112,10 +122,38 @@ export default function DashboardAlumno() {
   };
 
   const navigateTo = (
-    tab: 'dashboard' | 'boleta' | 'horario' | 'registros'
+    tab: 'dashboard' | 'boleta' | 'horario' | 'registros' | 'entrada'
   ) => {
-    setActiveTab(tab);
-    closeMenu();
+
+
+    if (tab === "entrada"){
+      // 1. Cerramos el menú antes de irnos
+      closeMenu();
+      
+      // 2. Navegamos al nuevo archivo (asumiendo que se llama asistencia.tsx)
+      // Pasamos los parámetros necesarios para que la nueva pantalla sepa quién es el alumno
+      router.push({
+        pathname: './logAsistencia',
+        params: { 
+          id: params.id,
+          nombre: nombre, 
+          apellido_paterno: apellido_paterno,
+          apellido_materno: apellido_materno,
+          grado: grado,
+          grupo: grupo,
+          numControl: numControl,
+          activo: enPlantel ? '1' : '0' 
+        }
+      });
+
+
+
+
+    } else {
+
+      setActiveTab(tab);
+      closeMenu();
+    }
   };
 
 
@@ -238,13 +276,13 @@ export default function DashboardAlumno() {
             <View style={styles.card}>
               <View style={styles.infoRow}>
                 <Text style={styles.label}>Grupo:</Text>
-                <Text style={styles.value}>{g}</Text>
+                <Text style={styles.value}>{grupo}</Text>
               </View>
               <View style={styles.infoRow}>
                 <Text style={styles.label}>No. Control:</Text>
                 <Text style={styles.value}>{numControl}</Text>
               </View>
-              <Text style={styles.fullName}>{n} {ap}</Text>
+              <Text style={styles.fullName}>{nombre} {apellido_paterno} {apellido_materno}</Text>
             </View>
 
             <View style={styles.qrSection}>
@@ -294,12 +332,14 @@ export default function DashboardAlumno() {
 
         <Text style={styles.topBarTitle} numberOfLines={1}>
           {activeTab === 'dashboard'
-            ? `¡Hola, ${n}!`
+            ? `¡Hola, ${nombre}!`
             : activeTab === 'boleta'
             ? 'Boleta'
             : activeTab === 'horario'
             ? 'Horario'
-            : 'Registros'}
+            : activeTab === 'registros'
+            ? 'Registros'
+            : 'Asistencia'}
         </Text>
 
         {/* Spacer para centrar el título */}
@@ -340,16 +380,17 @@ export default function DashboardAlumno() {
       >
         {/* Encabezado del drawer */}
         <View style={styles.drawerHeader}>
-          <Text style={styles.drawerName}>{n} {ap}</Text>
-          <Text style={styles.drawerControl}>{numControl} · {g}</Text>
+          <Text style={styles.drawerName}>{nombre} {apellido_paterno} {apellido_materno}</Text>
+          <Text style={styles.drawerControl}>{numControl} · {grupo}</Text>
         </View>
 
         {/* Opciones del menú */}
         {[
-          { label: '🏠   Inicio',    key: 'dashboard' },
-          { label: '📋   Boleta',    key: 'boleta'    },
-          { label: '🕐   Horario',   key: 'horario'   },
-          { label: '📅   Registros', key: 'registros' },
+          { label: '🏠   Inicio',      key: 'dashboard' },
+          { label: '📋   Boleta',      key: 'boleta'    },
+          { label: '🕐   Horario',     key: 'horario'   },
+          { label: '📅   Registros',   key: 'registros' },
+          { label: '✅   Asistencia',  key: 'asistencia' },
         ].map((item) => (
           <TouchableOpacity
             key={item.key}
@@ -359,7 +400,7 @@ export default function DashboardAlumno() {
             ]}
             onPress={() =>
               navigateTo(
-                item.key as 'dashboard' | 'boleta' | 'horario' | 'registros'
+                item.key as any
               )
             }
           >

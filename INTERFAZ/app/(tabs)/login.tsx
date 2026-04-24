@@ -26,6 +26,9 @@ export default function LoginScreen() {
   
 
   useEffect(() => {
+    
+
+
     Animated.timing(fadeAnim, {
       toValue: 1,
       duration: 600,
@@ -79,9 +82,12 @@ export default function LoginScreen() {
         router.replace({
           pathname: "./alumno_dashboard",
           params: { 
-            nombre: datos.n, 
-            grupo: datos.g, 
-            apellido: datos.ap,
+            id: datos.id,
+            nombre: datos.nombre, 
+            apellido_paterno: datos.ap_pat,
+            apellido_materno: datos.ap_mat,
+            grado: datos.grado,
+            grupo: datos.grupo,
             numControl: usuarioID 
           }
         });

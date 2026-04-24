@@ -121,41 +121,33 @@ export default function DashboardAlumno() {
     }).start(() => setMenuOpen(false));
   };
 
-  const navigateTo = (
-    tab: 'dashboard' | 'boleta' | 'horario' | 'registros' | 'entrada'
-  ) => {
+  const navigateTo = (tab: string) => {
+    closeMenu(); // Cerramos el menú siempre
 
+    // Mapeo de rutas para archivos externos
+    const rutasExternas: Record<string, any> = {
+      'boleta': '/opcionesAlumno/Boleta',
+      'horario': '/opcionesAlumno/Horario',
+      'registros': '/opcionesAlumno/registrosAsistencia',
+      'entrada': '/opcionesAlumno/logRegistro', // Nuevo nombre del archivo
+    };
 
-    if (tab === "entrada"){
-      // 1. Cerramos el menú antes de irnos
-      closeMenu();
-      
-      // 2. Navegamos al nuevo archivo (asumiendo que se llama asistencia.tsx)
-      // Pasamos los parámetros necesarios para que la nueva pantalla sepa quién es el alumno
+    if (rutasExternas[tab]) {
       router.push({
-        pathname: '/logAsistencia',
+        pathname: rutasExternas[tab],
         params: { 
           id: params.id,
-          nombre: nombre, 
-          apellido_paterno: apellido_paterno,
-          apellido_materno: apellido_materno,
-          grado: grado,
-          grupo: grupo,
-          numControl: numControl,
-          activo: enPlantel ? '1' : '0' 
+          nombre, 
+          apellido_paterno,
+          numControl,
+          grado,
+          grupo
         }
       });
-
-
-
-
     } else {
-
       setActiveTab(tab as any);
-      closeMenu();
     }
   };
-
 
   // ============================================================
   // BLOQUE 5: CONTENIDO DE CADA PESTAÑA (renderContent)
@@ -170,138 +162,33 @@ export default function DashboardAlumno() {
   //
   // Todos tienen una nota al pie aclarando que son datos de ejemplo.
   // ============================================================
-  const renderContent = () => {
-    switch (activeTab) {
-
-      // ---------- BOLETA ----------
-      case 'boleta':
-        return (
-          <View style={styles.tabContent}>
-            <Text style={styles.tabTitle}>📋  Boleta de Calificaciones</Text>
-            <View style={styles.table}>
-              <View style={[styles.tableRow, styles.tableHeader]}>
-                <Text style={[styles.tableCell, styles.tableHeaderText]}>Materia</Text>
-                <Text style={[styles.tableCell, styles.tableHeaderText]}>Calificación</Text>
-              </View>
-              {[
-                { materia: 'Matemáticas', cal: '9.5' },
-                { materia: 'Física', cal: '8.8' },
-                { materia: 'Programación', cal: '10.0' },
-                { materia: 'Inglés', cal: '9.2' },
-                { materia: 'Historia', cal: '8.5' },
-              ].map((item, i) => (
-                <View
-                  key={i}
-                  style={[styles.tableRow, i % 2 === 0 && styles.tableRowAlt]}
-                >
-                  <Text style={styles.tableCell}>{item.materia}</Text>
-                  <Text style={[styles.tableCell, styles.calText]}>
-                    {item.cal}
-                  </Text>
-                </View>
-              ))}
+    const renderContent = () => {
+    if (activeTab === 'dashboard') {
+      return (
+        <>
+          <View style={styles.card}>
+            <View style={styles.infoRow}>
+              <Text style={styles.label}>Grupo:</Text>
+              <Text style={styles.value}>{grupo}</Text>
             </View>
-            <Text style={styles.tabNote}>
-              * Datos de ejemplo. Próximamente conectado al sistema.
-            </Text>
-          </View>
-        );
-
-      // ---------- HORARIO ----------
-      case 'horario':
-        return (
-          <View style={styles.tabContent}>
-            <Text style={styles.tabTitle}>🕐  Horario de Clases</Text>
-            {[
-              { dia: 'Lunes',     clases: ['Matemáticas  7:00–9:00', 'Física  9:00–11:00'] },
-              { dia: 'Martes',    clases: ['Programación  7:00–9:00', 'Inglés  11:00–13:00'] },
-              { dia: 'Miércoles', clases: ['Historia  8:00–10:00', 'Matemáticas  10:00–12:00'] },
-              { dia: 'Jueves',    clases: ['Física  7:00–9:00', 'Programación  9:00–11:00'] },
-              { dia: 'Viernes',   clases: ['Inglés  7:00–9:00', 'Historia  9:00–11:00'] },
-            ].map((item, i) => (
-              <View key={i} style={styles.scheduleItem}>
-                <Text style={styles.scheduleDay}>{item.dia}</Text>
-                <View>
-                  {item.clases.map((c, j) => (
-                    <Text key={j} style={styles.scheduleClass}>• {c}</Text>
-                  ))}
-                </View>
-              </View>
-            ))}
-            <Text style={styles.tabNote}>
-              * Horario de ejemplo. Próximamente conectado al sistema.
-            </Text>
-          </View>
-        );
-
-      // ---------- REGISTROS ----------
-      case 'registros':
-        return (
-          <View style={styles.tabContent}>
-            <Text style={styles.tabTitle}>📅  Registros de Asistencia</Text>
-            {[
-              { fecha: '14 Abr 2026', estado: 'Presente',  hora: '7:02 AM' },
-              { fecha: '13 Abr 2026', estado: 'Presente',  hora: '7:15 AM' },
-              { fecha: '10 Abr 2026', estado: 'Ausente',   hora: '---'     },
-              { fecha: '09 Abr 2026', estado: 'Presente',  hora: '6:58 AM' },
-              { fecha: '08 Abr 2026', estado: 'Tardanza',  hora: '7:45 AM' },
-            ].map((item, i) => (
-              <View key={i} style={styles.recordItem}>
-                <Text style={styles.recordDate}>{item.fecha}</Text>
-                <Text
-                  style={[
-                    styles.recordStatus,
-                    item.estado === 'Presente'
-                      ? styles.statusPresent
-                      : item.estado === 'Ausente'
-                      ? styles.statusAbsent
-                      : styles.statusLate,
-                  ]}
-                >
-                  {item.estado}
-                </Text>
-                <Text style={styles.recordTime}>{item.hora}</Text>
-              </View>
-            ))}
-            <Text style={styles.tabNote}>
-              * Registros de ejemplo. Próximamente conectado al sistema.
-            </Text>
-          </View>
-        );
-
-      // ---------- DASHBOARD (pantalla principal original) ----------
-      default:
-        return (
-          <>
-            <View style={styles.card}>
-              <View style={styles.infoRow}>
-                <Text style={styles.label}>Grupo:</Text>
-                <Text style={styles.value}>{grupo}</Text>
-              </View>
-              <View style={styles.infoRow}>
-                <Text style={styles.label}>No. Control:</Text>
-                <Text style={styles.value}>{numControl}</Text>
-              </View>
-              <Text style={styles.fullName}>{nombre} {apellido_paterno} {apellido_materno}</Text>
+            <View style={styles.infoRow}>
+              <Text style={styles.label}>No. Control:</Text>
+              <Text style={styles.value}>{numControl}</Text>
             </View>
+            <Text style={styles.fullName}>{nombre} {apellido_paterno} {apellido_materno}</Text>
+          </View>
 
-            <View style={styles.qrSection}>
-              <Text style={styles.qrInstruction}>
-                Presenta este código para tu asistencia
-              </Text>
-              <View style={styles.qrWrapper}>
-                <Image
-                  source={{ uri: qrUrl }}
-                  style={styles.qrImage}
-                  key={numControl}
-                />
-              </View>
+          <View style={styles.qrSection}>
+            <Text style={styles.qrInstruction}>Presenta este código para tu asistencia</Text>
+            <View style={styles.qrWrapper}>
+              <Image source={{ uri: qrUrl }} style={styles.qrImage} key={numControl} />
             </View>
-          </>
-        );
+          </View>
+        </>
+      );
     }
+    return null; 
   };
-
 
   // ============================================================
   // BLOQUE 6: JSX PRINCIPAL — ESTRUCTURA DE LA PANTALLA

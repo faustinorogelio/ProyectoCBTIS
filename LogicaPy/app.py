@@ -189,7 +189,7 @@ def obtener_historial(no_control):
                     DATE_FORMAT(h.hora_entrada, '%%d/%%m/%%Y') as fecha, 
                     DATE_FORMAT(h.hora_entrada, '%%H:%%i') as entrada,
                     DATE_FORMAT(h.hora_salida, '%%H:%%i') as salida
-                FROM asistencia_huella h
+                FROM entrada_huella h
                 INNER JOIN estudiante e ON h.estudiante_id = e.estudiante_id
                 WHERE e.no_control = %s 
                 ORDER BY h.hora_entrada DESC

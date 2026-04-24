@@ -129,7 +129,7 @@ export default function DashboardAlumno() {
       'boleta': '/opcionesAlumno/Boleta',
       'horario': '/opcionesAlumno/Horario',
       'registros': '/opcionesAlumno/registrosAsistencia',
-      'entrada': '/opcionesAlumno/logRegistro', // Nuevo nombre del archivo
+      'entrada': '/opcionesAlumno/logAsistencia', // Nuevo nombre del archivo (Pendiente)
     };
 
     if (rutasExternas[tab]) {

@@ -88,6 +88,11 @@ def ingresarMaestro():
                         "ap_mat":maestro[2],
                         "mensaje": "Profesor encontrado"
                     }),200
+                else:
+                    return jsonify({
+                    "status": "error",
+                    "mensaje": "Contraseña incorrecta"
+                }), 401
             else:
                 return jsonify({
                     "status": "error",

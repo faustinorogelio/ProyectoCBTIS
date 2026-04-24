@@ -182,13 +182,13 @@ def obtener_historial(no_control):
     conexion = obtener_conexion()
     try:
         with conexion.cursor() as cursor:
-            # Seleccionamos el par entrada/salida basándonos en tu estructura de 4 campos
+            # Tu consulta SELECT (está perfecta)
             sql_query = """
                 SELECT 
                     h.entrada_id, 
-                    DATE_FORMAT(h.hora_entrada, '%%d/%%m/%%Y') as fecha, 
-                    DATE_FORMAT(h.hora_entrada, '%%H:%%i') as entrada,
-                    DATE_FORMAT(h.hora_salida, '%%H:%%i') as salida
+                    DATE_FORMAT(h.hora_entrada, '%%d/%%m/%%Y'), 
+                    DATE_FORMAT(h.hora_entrada, '%%H:%%i'), 
+                    DATE_FORMAT(h.hora_salida, '%%H:%%i')
                 FROM entrada_huella h
                 INNER JOIN estudiante e ON h.estudiante_id = e.estudiante_id
                 WHERE e.no_control = %s 
@@ -196,18 +196,16 @@ def obtener_historial(no_control):
             """
             cursor.execute(sql_query, (no_control,))
             registros = cursor.fetchall()
-            if registros is None:
-                return jsonify([]), 200 # Retorna lista vacía en lugar de error
+
             historial = []
             for reg in registros:
-                # Si la hora_salida es NULL en la DB, enviamos "--:--"
-                salida_valor = reg[3] if reg[3] else "--:--"
-                
+                # IMPORTANTE: reg[0] es entrada_id, reg[1] es la fecha, etc.
+                # NO pongas '%%d/%%m/%%Y' aquí, usa la variable reg[x]
                 historial.append({
                     "id": reg[0],
-                    "fecha": reg[1],
-                    "entrada": reg[2],
-                    "salida": salida_valor
+                    "fecha": reg[1],   # <--- El resultado de DATE_FORMAT ya formateado
+                    "entrada": reg[2], # <--- La hora de entrada ya formateada
+                    "salida": reg[3] if reg[3] else "--:--"
                 })
 
             return jsonify(historial), 200
@@ -216,7 +214,6 @@ def obtener_historial(no_control):
         return jsonify({"status": "error", "mensaje": str(e)}), 500
     finally:
         conexion.close()
-
 
 if __name__ == "__main__":
     

@@ -5,7 +5,7 @@ import { View, Text, StyleSheet, FlatList, ActivityIndicator, TouchableOpacity }
 import { useLocalSearchParams, useRouter } from 'expo-router';
 
 // Definimos la interfaz basada en los 4 campos de tu DB
-interface Asistencia {
+interface Registro {
   id: number;
   fecha: string;
   entrada: string;
@@ -15,11 +15,11 @@ interface Asistencia {
 export default function LogAsistencia() {
   const params = useLocalSearchParams();
   const router = useRouter();
-  const [logs, setLogs] = useState<Asistencia[]>([]);
+  const [logs, setLogs] = useState<Registro[]>([]);
   const [loading, setLoading] = useState(true);
 
   // Usamos el id o numControl que viene de los params
-  const { nombre, apellido_paterno, numControl } = params;
+  const { nombre, apellido_paterno, apellido_materno, numControl } = params;
 
   useEffect(() => {
     obtenerHistorial();
@@ -42,14 +42,11 @@ export default function LogAsistencia() {
     }
   };
 
-  const renderItem = ({ item }: { item: Asistencia }) => (
+  const renderItem = ({ item }: { item: Registro }) => (
     
     <View style={styles.logCard}>
       <View style={styles.logHeader}>
         <Text style={styles.logFecha}>{item.fecha}</Text>
-        <View style={styles.statusBadge}>
-           <Text style={styles.statusText}>COMPLETO</Text>
-        </View>
       </View>
 
       <View style={styles.row}>
@@ -77,7 +74,7 @@ export default function LogAsistencia() {
           <Text style={styles.backText}>← Volver</Text>
         </TouchableOpacity>
         <Text style={styles.title}>Historial Escolar</Text>
-        <Text style={styles.studentName}>{nombre} {apellido_paterno}</Text>
+        <Text style={styles.studentName}>{nombre} {apellido_paterno} {apellido_materno} </Text>
       </View>
 
       {loading ? (

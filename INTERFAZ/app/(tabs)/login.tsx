@@ -67,6 +67,12 @@ export default function LoginScreen() {
         return;
       }
 
+      if (response.status === 401) {
+        setErrorMsg("Contraseña incorrecta. Inténtalo de nuevo.");
+        setLoading(false);
+        return;
+      }
+      
       if (!response.ok) throw new Error("Error en el servidor");
 
       const datos = await response.json();

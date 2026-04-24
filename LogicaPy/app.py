@@ -128,6 +128,14 @@ def login_alumno():
                         "turno": alumno[7],
                         "activo": alumno[9]
                 }), 200
+                
+                else:
+                    return jsonify({
+                        "status":"error",
+                        "mensaje": "Contraseña incorrecta"
+                        
+                    }), 401
+
             else:
                 return jsonify({
                     "status": "error", 

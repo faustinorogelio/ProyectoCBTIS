@@ -182,13 +182,12 @@ def obtener_historial(no_control):
     conexion = obtener_conexion()
     try:
         with conexion.cursor() as cursor:
-            # Tu consulta SELECT (está perfecta)
+            # Traemos las columnas tal cual, sin DATE_FORMAT de SQL
             sql_query = """
                 SELECT 
                     h.entrada_id, 
-                    DATE_FORMAT(h.hora_entrada, '%%d/%%m/%%Y'), 
-                    DATE_FORMAT(h.hora_entrada, '%%H:%%i'), 
-                    DATE_FORMAT(h.hora_salida, '%%H:%%i')
+                    h.hora_entrada, 
+                    h.hora_salida
                 FROM entrada_huella h
                 INNER JOIN estudiante e ON h.estudiante_id = e.estudiante_id
                 WHERE e.no_control = %s 
@@ -199,18 +198,24 @@ def obtener_historial(no_control):
 
             historial = []
             for reg in registros:
-                # IMPORTANTE: reg[0] es entrada_id, reg[1] es la fecha, etc.
-                # NO pongas '%%d/%%m/%%Y' aquí, usa la variable reg[x]
+                # reg[1] es hora_entrada (objeto datetime)
+                # reg[2] es hora_salida (objeto datetime o None)
+                
+                fecha_str = reg[1].strftime('%d/%m/%Y') if reg[1] else "--/--/--"
+                entrada_str = reg[1].strftime('%H:%M') if reg[1] else "--:--"
+                salida_str = reg[2].strftime('%H:%M') if reg[2] else "--:--"
+
                 historial.append({
                     "id": reg[0],
-                    "fecha": reg[1],   # <--- El resultado de DATE_FORMAT ya formateado
-                    "entrada": reg[2], # <--- La hora de entrada ya formateada
-                    "salida": reg[3] if reg[3] else "--:--"
+                    "fecha": fecha_str,
+                    "entrada": entrada_str,
+                    "salida": salida_str
                 })
 
             return jsonify(historial), 200
 
     except Exception as e:
+        print(f"Error detectado: {e}")
         return jsonify({"status": "error", "mensaje": str(e)}), 500
     finally:
         conexion.close()

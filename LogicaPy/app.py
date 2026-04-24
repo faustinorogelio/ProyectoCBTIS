@@ -177,7 +177,44 @@ def registrar_asistencia(no_control,aleatorio):
         conexion.close()
 
 
+@app.route('/api/historial/<no_control>', methods=['GET'])
+def obtener_historial(no_control):
+    conexion = obtener_conexion()
+    try:
+        with conexion.cursor() as cursor:
+            # Seleccionamos el par entrada/salida basándonos en tu estructura de 4 campos
+            sql_query = """
+                SELECT 
+                    h.entrada_id, 
+                    DATE_FORMAT(h.hora_entrada, '%%d/%%m/%%Y') as fecha, 
+                    DATE_FORMAT(h.hora_entrada, '%%H:%%i') as entrada,
+                    DATE_FORMAT(h.hora_salida, '%%H:%%i') as salida
+                FROM asistencia_huella h
+                INNER JOIN estudiante e ON h.estudiante_id = e.estudiante_id
+                WHERE e.no_control = %s 
+                ORDER BY h.hora_entrada DESC
+            """
+            cursor.execute(sql_query, (no_control,))
+            registros = cursor.fetchall()
 
+            historial = []
+            for reg in registros:
+                # Si la hora_salida es NULL en la DB, enviamos "--:--"
+                salida_valor = reg[3] if reg[3] else "--:--"
+                
+                historial.append({
+                    "id": reg[0],
+                    "fecha": reg[1],
+                    "entrada": reg[2],
+                    "salida": salida_valor
+                })
+
+            return jsonify(historial), 200
+
+    except Exception as e:
+        return jsonify({"status": "error", "mensaje": str(e)}), 500
+    finally:
+        conexion.close()
 
 
 if __name__ == "__main__":

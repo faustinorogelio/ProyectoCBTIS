@@ -189,14 +189,15 @@ def obtener_historial(no_control):
                     DATE_FORMAT(h.hora_entrada, '%%d/%%m/%%Y') as fecha, 
                     DATE_FORMAT(h.hora_entrada, '%%H:%%i') as entrada,
                     DATE_FORMAT(h.hora_salida, '%%H:%%i') as salida
-                FROM asistencia_huella h
+                FROM entrada_huella h
                 INNER JOIN estudiante e ON h.estudiante_id = e.estudiante_id
                 WHERE e.no_control = %s 
                 ORDER BY h.hora_entrada DESC
             """
             cursor.execute(sql_query, (no_control,))
             registros = cursor.fetchall()
-
+            if registros is None:
+                return jsonify([]), 200 # Retorna lista vacía en lugar de error
             historial = []
             for reg in registros:
                 # Si la hora_salida es NULL en la DB, enviamos "--:--"

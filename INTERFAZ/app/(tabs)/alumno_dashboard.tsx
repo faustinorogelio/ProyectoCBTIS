@@ -151,7 +151,7 @@ export default function DashboardAlumno() {
 
     } else {
 
-      setActiveTab(tab);
+      setActiveTab(tab as any);
       closeMenu();
     }
   };
@@ -380,7 +380,7 @@ export default function DashboardAlumno() {
       >
         {/* Encabezado del drawer */}
         <View style={styles.drawerHeader}>
-          <Text style={styles.drawerName}>{nombre} {apellido_paterno} {apellido_materno}</Text>
+          <Text style={styles.drawerName}>{nombre}</Text>
           <Text style={styles.drawerControl}>{numControl} · {grupo}</Text>
         </View>
 
@@ -390,7 +390,7 @@ export default function DashboardAlumno() {
           { label: '📋   Boleta',      key: 'boleta'    },
           { label: '🕐   Horario',     key: 'horario'   },
           { label: '📅   Registros',   key: 'registros' },
-          { label: '✅   Asistencia',  key: 'asistencia' },
+          { label: '✅   Entrada',  key: 'entrada' },
         ].map((item) => (
           <TouchableOpacity
             key={item.key}
@@ -493,6 +493,7 @@ const styles = StyleSheet.create({
     color: '#fff',
     fontSize: 18,
     marginTop: 10,
+    flexWrap: 'wrap',
     fontWeight: '600',
   },
   qrSection: {

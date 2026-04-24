@@ -26,7 +26,7 @@ export default function LoginScreen() {
   
 
   useEffect(() => {
-    
+
 
 
     Animated.timing(fadeAnim, {
@@ -80,7 +80,7 @@ export default function LoginScreen() {
         });
       } else {
         router.replace({
-          pathname: "./alumno_dashboard",
+          pathname: "/alumno_dashboard" as any,
           params: { 
             id: datos.id,
             nombre: datos.nombre, 

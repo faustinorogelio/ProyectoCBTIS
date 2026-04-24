@@ -80,7 +80,7 @@ export default function LoginScreen() {
         });
       } else {
         router.replace({
-          pathname: "/alumno_dashboard" as any,
+          pathname: "/(tabs)/alumno_dashboard",
           params: { 
             id: datos.id,
             nombre: datos.nombre, 

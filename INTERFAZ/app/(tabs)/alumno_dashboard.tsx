@@ -133,7 +133,7 @@ export default function DashboardAlumno() {
       // 2. Navegamos al nuevo archivo (asumiendo que se llama asistencia.tsx)
       // Pasamos los parámetros necesarios para que la nueva pantalla sepa quién es el alumno
       router.push({
-        pathname: '/logAsistencia' as any,
+        pathname: '/logAsistencia',
         params: { 
           id: params.id,
           nombre: nombre, 

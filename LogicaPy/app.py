@@ -237,3 +237,120 @@ if __name__ == "__main__":
     
     port = int(os.environ.get("PORT", 8080))
     app.run(host='0.0.0.0', port=port)
+    
+
+    # --- NUEVAS RUTAS PARA GESTIÓN DE CALIFICACIONES (MAESTRO) ---
+
+@app.route('/api/maestro/calificaciones/<no_maestro>', methods=['GET'])
+def obtener_alumnos_maestro(no_maestro):
+    """Obtiene la lista de alumnos y sus notas para un maestro específico."""
+    conexion = obtener_conexion()
+    try:
+        with conexion.cursor() as cursor:
+            # Esta consulta agrupa las notas por alumno para mostrarlas en una sola fila (P1, P2, P3)
+            sql_query = """
+                SELECT 
+                    e.no_control, 
+                    e.nombre, 
+                    e.ap_pat, 
+                    MAX(CASE WHEN c.parcial = 1 THEN c.nota END) as p1,
+                    MAX(CASE WHEN c.parcial = 2 THEN c.nota END) as p2,
+                    MAX(CASE WHEN c.parcial = 3 THEN c.nota END) as p3
+                FROM estudiante e
+                JOIN calificaciones c ON e.estudiante_id = c.estudiante_id
+                JOIN clases cl ON c.clase_id = cl.clase_id
+                WHERE cl.no_maestro = %s
+                GROUP BY e.no_control, e.nombre, e.ap_pat
+                ORDER BY e.ap_pat ASC
+            """
+            cursor.execute(sql_query, (no_maestro,))
+            resultados = cursor.fetchall()
+
+            lista_alumnos = []
+            for r in resultados:
+                lista_alumnos.append({
+                    "no_control": r[0],
+                    "nombre": f"{r[2]} {r[1]}", # Apellido Paterno + Nombre
+                    "p1": float(r[3]) if r[3] is not None else 0.0,
+                    "p2": float(r[4]) if r[4] is not None else 0.0,
+                    "p3": float(r[5]) if r[5] is not None else 0.0
+                })
+
+            return jsonify(lista_alumnos), 200
+
+    except Exception as e:
+        print(f"Error en calificaciones maestro: {e}")
+        return jsonify({"status": "error", "mensaje": str(e)}), 500
+    finally:
+        conexion.close()
+
+
+@app.route('/api/maestro/actualizar_nota', methods=['POST'])
+def actualizar_nota():
+    """Recibe los cambios de la App y actualiza la BD."""
+    datos = request.json
+    no_control = datos.get('no_control')
+    
+    # Mapeo de parciales a sus nuevas notas
+    notas_nuevas = {
+        1: datos.get('p1'),
+        2: datos.get('p2'),
+        3: datos.get('p3')
+    }
+
+    conexion = obtener_conexion()
+    try:
+        with conexion.cursor() as cursor:
+            # 1. Obtenemos el ID interno del estudiante
+            cursor.execute("SELECT estudiante_id FROM estudiante WHERE no_control = %s", (no_control,))
+            resultado = cursor.fetchone()
+            
+            if not resultado:
+                return jsonify({"status": "error", "mensaje": "Alumno no encontrado"}), 404
+            
+            est_id = resultado[0]
+
+            # 2. Actualizamos cada parcial. 
+            # Nota: Esto asume que el registro ya existe en la tabla calificaciones.
+            for parcial, nota in notas_nuevas.items():
+                if nota is not None:
+                    sql_update = """
+                        UPDATE calificaciones 
+                        SET nota = %s 
+                        WHERE estudiante_id = %s AND parcial = %s
+                    """
+                    cursor.execute(sql_update, (nota, est_id, parcial))
+            
+            conexion.commit()
+            return jsonify({"status": "success", "mensaje": "Calificaciones guardadas"}), 200
+
+    except Exception as e:
+        print(f"Error al actualizar: {e}")
+        return jsonify({"status": "error", "mensaje": str(e)}), 500
+    finally:
+        conexion.close()
+
+# --- NUEVA RUTA PARA QUE EL ALUMNO VEA SU BOLETA ---
+
+@app.route('/api/boleta/<no_control>', methods=['GET'])
+def obtener_boleta_alumno(no_control):
+    conexion = obtener_conexion()
+    try:
+        with conexion.cursor() as cursor:
+            sql = """
+                SELECT cl.nombre_clase, c.parcial, c.nota 
+                FROM calificaciones c
+                JOIN estudiante e ON c.estudiante_id = e.estudiante_id
+                JOIN clases cl ON c.clase_id = cl.clase_id
+                WHERE e.no_control = %s
+                ORDER BY cl.nombre_clase, c.parcial
+            """
+            cursor.execute(sql, (no_control,))
+            rows = cursor.fetchall()
+            
+            boleta = [{"materia": r[0], "parcial": r[1], "nota": float(r[2])} for r in rows]
+            return jsonify(boleta), 200
+    except Exception as e:
+        return jsonify({"error": str(e)}), 500
+    finally:
+        conexion.close()

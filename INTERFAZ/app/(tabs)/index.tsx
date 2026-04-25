@@ -103,7 +103,7 @@ const styles = StyleSheet.create({
 
   // Título grande
   headline: {
-    fontSize: 52,
+    fontSize: 70,
     fontWeight: '900',
     color: '#ffffff',
     fontStyle: 'italic',
@@ -113,7 +113,7 @@ const styles = StyleSheet.create({
 
   // Subtítulo 1 — Bienvenido
   subtitle1: {
-    fontSize: 26,
+    fontSize: 35,
     color: '#cccccc',
     fontWeight: '400',
     letterSpacing: 1,
@@ -122,7 +122,7 @@ const styles = StyleSheet.create({
 
   // Subtítulo 2 — Escoge tu rol
   subtitle2: {
-    fontSize: 17,
+    fontSize: 25,
     color: '#666666',
     letterSpacing: 0.5,
   },
@@ -151,14 +151,14 @@ const styles = StyleSheet.create({
     paddingVertical: 17,
     backgroundColor: 'transparent',
     borderWidth: 1,
-    borderColor: '#2a2a2a',
+    borderColor: '#9e2323',
     borderRadius: 10,
     alignItems: 'center',
   },
 
   // Texto botón secundario
   btnSecondaryText: {
-    color: '#777777',
+    color: '#ffffff',
     fontSize: 12,
     fontWeight: '700',
     letterSpacing: 2,

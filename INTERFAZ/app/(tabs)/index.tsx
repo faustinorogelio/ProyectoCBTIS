@@ -15,13 +15,8 @@ export default function RoleSelector() {
         <Text style={styles.subtitle2}>Escoge tu rol para continuar</Text>
       </View>
 
-      {/* CENTRO — logo */}
-      <View style={styles.center}>
-        <Image
-          source={require('../assets/images/logo-cbtis..png')}
-          style={styles.logo}
-        />
-      </View>
+      {/* CENTRO — logo (falta agregarlo)*/}
+
 
       {/* DERECHA — botones */}
       <View style={styles.right}>

@@ -1,28 +1,44 @@
+// ─── IMPORTACIONES ───────────────────────────────────────────────────────────
+// React y hooks: useState guarda datos, useEffect ejecuta al cargar, useRef guarda la animación
 import React, { useState, useEffect, useRef } from 'react';
+// Componentes visuales de React Native
 import { 
   View, Text, TextInput, TouchableOpacity, StyleSheet, 
-  Animated, ActivityIndicator, Alert 
+  Animated, ActivityIndicator
 } from 'react-native';
+// useLocalSearchParams recibe parámetros de la pantalla anterior (rol)
+// useRouter permite navegar entre pantallas
 import { useLocalSearchParams, useRouter } from 'expo-router';
 
-
+// ─── URL DEL SERVIDOR ─────────────────────────────────────────────────────────
+// Dirección de tu servidor en Railway, se reutiliza en todas las peticiones
 const API_URL = "https://proyectocbtis-production.up.railway.app"; 
 
 export default function LoginScreen() {
-  const { rol } = useLocalSearchParams(); // Recibe 'alumno' o 'maestro'
+
+  // ─── PARÁMETROS Y NAVEGACIÓN ───────────────────────────────────────────────
+  // rol recibe 'alumno' o 'maestro' desde el index
+  const { rol } = useLocalSearchParams();
+  // router permite hacer push/replace para cambiar de pantalla
   const router = useRouter();
-  
-  // Determinamos el tipo de usuario de una vez
+  // true si es maestro, false si es alumno — se usa en todo el componente
   const esMaestro = rol === 'maestro';
-  
-  // Estados
-  const [usuarioID, setUsuarioID] = useState(""); // Aquí guardamos Nómina o Control
+
+  // ─── ESTADOS ──────────────────────────────────────────────────────────────
+  // Guarda el número de control o nómina que escribe el usuario
+  const [usuarioID, setUsuarioID] = useState("");
+  // Controla si mostrar el spinner de carga en el botón
   const [loading, setLoading] = useState(false);
+  // Guarda el mensaje de error si algo falla
   const [errorMsg, setErrorMsg] = useState("");
-  
-  // Animación de entrada
+  // Guarda la contraseña que escribe el usuario
+  const [password, setPassword] = useState("");
+  // Animación que empieza en 0 (invisible) para hacer el fade de entrada
   const fadeAnim = useRef(new Animated.Value(0)).current;
 
+  // ─── ANIMACIÓN DE ENTRADA ─────────────────────────────────────────────────
+  // Se ejecuta una sola vez al abrir la pantalla (por el [])
+  // Anima de 0 a 1 en 600ms haciendo que la pantalla aparezca suavemente
   useEffect(() => {
     Animated.timing(fadeAnim, {
       toValue: 1,
@@ -31,34 +47,54 @@ export default function LoginScreen() {
     }).start();
   }, []);
 
+  // ─── FUNCIÓN DE LOGIN ─────────────────────────────────────────────────────
   const manejarLogin = async () => {
+
+    // Limpia errores anteriores
     setErrorMsg("");
     
-    if (!usuarioID) {
-      setErrorMsg(esMaestro ? "Ingresa tu número de maestro" : "Ingresa tu número de control");
+    // Valida que ambos campos estén llenos antes de mandar al servidor
+    if (!usuarioID || !password) {
+      setErrorMsg("Completa todos los campos.");
       return;
     }
 
+    // Activa el spinner y bloquea el botón
     setLoading(true);
 
     try {
-      // 1. Elegimos la ruta de la API según el rol
-      const endpoint = esMaestro ? `/api/login_maestro/${usuarioID}` : `/api/login_alumno/${usuarioID}`;
+      // Elige la ruta del servidor según si es maestro o alumno
+      const endpoint = esMaestro ? `/api/login_maestro/` : `/api/login_alumno/`;
       
-      const response = await fetch(`${API_URL}${endpoint}`);
-      
+      // Manda el número y contraseña al servidor en formato JSON
+      const response = await fetch(`${API_URL}${endpoint}`, {
+        method: "POST",
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({ id: usuarioID, password: password })
+      });
+
+      // 404 = el usuario no existe en la base de datos
       if (response.status === 404) {
         setErrorMsg(esMaestro ? "Número de maestro no encontrado" : "El alumno no existe");
         setLoading(false);
         return;
       }
 
+      // 401 = contraseña incorrecta
+      if (response.status === 401) {
+        setErrorMsg("Contraseña incorrecta. Inténtalo de nuevo.");
+        setLoading(false);
+        return;
+      }
+      
+      // Cualquier otro error del servidor
       if (!response.ok) throw new Error("Error en el servidor");
 
+      // Login exitoso — apaga el spinner
       const datos = await response.json();
       setLoading(false);
 
-      // 2. Redirección inteligente al Dashboard correspondiente
+      // Redirige al dashboard según el rol, pasando los datos del usuario
       if (esMaestro) {
         router.replace({
           pathname: "./maestro_dashboard",
@@ -66,52 +102,79 @@ export default function LoginScreen() {
         });
       } else {
         router.replace({
-          pathname: "./alumno_dashboard",
+          pathname: "/(tabs)/alumno_dashboard",
           params: { 
-            nombre: datos.n, 
-            grupo: datos.g, 
-            apellido: datos.ap,
+            id: datos.id,
+            nombre: datos.nombre, 
+            apellido_paterno: datos.ap_pat,
+            apellido_materno: datos.ap_mat,
+            grado: datos.grado,
+            grupo: datos.grupo,
             numControl: usuarioID 
           }
         });
       }
 
     } catch (error) {
+      // Error de red o del servidor inesperado
       setLoading(false);
       setErrorMsg("Error de conexión. Revisa el servidor.");
       console.error(error);
     }
-
-
-
   };
 
+  // ─── VISTA ────────────────────────────────────────────────────────────────
   return (
+    // Animated.View aplica el fadeAnim — toda la pantalla aparece con fade
     <Animated.View style={[styles.container, { opacity: fadeAnim }]}>
-      <Text style={styles.subtitle}>{esMaestro ? "PERSONAL DOCENTE" : "ESTUDIANTES"}</Text>
-      <Text style={styles.title}>CBTis 149</Text>
 
+      {/* Etiqueta pequeña roja — cambia según el rol */}
+      <Text style={styles.tag}>
+        {esMaestro ? "PERSONAL DOCENTE" : "ESTUDIANTES"}
+      </Text>
+
+      {/* Título principal */}
+      <Text style={styles.title}>CBTis 149.</Text>
+
+      {/* Contenedor de los inputs */}
       <View style={styles.inputContainer}>
+
+        {/* PRIMERO — Número según rol */}
         <Text style={styles.label}>
-          {esMaestro ? "Número de Maestro (Nómina)" : "Número de Control"}
+          {esMaestro ? "Número de Maestro" : "Número de Control"}
         </Text>
         <TextInput
           style={styles.input}
           placeholder="Ej. 123456"
-          placeholderTextColor="#666"
-          keyboardType="numeric"
+          placeholderTextColor="#444"
+          keyboardType="numeric"       // Abre teclado numérico en móvil
           value={usuarioID}
-          onChangeText={setUsuarioID}
+          onChangeText={setUsuarioID}  // Actualiza el estado al escribir
         />
+
+        {/* DESPUÉS — Contraseña */}
+        <Text style={styles.label}>Contraseña</Text>
+        <TextInput
+          style={styles.input}
+          placeholder="••••••••"
+          placeholderTextColor="#444"
+          secureTextEntry={true}      // Oculta los caracteres escritos
+          value={password}
+          onChangeText={setPassword}  // Actualiza el estado al escribir
+        />
+
       </View>
 
+      {/* Mensaje de error — solo aparece si errorMsg tiene texto */}
       {errorMsg ? <Text style={styles.errorText}>{errorMsg}</Text> : null}
 
-      <TouchableOpacity 
-        style={[styles.button, { backgroundColor: esMaestro ? '#2c3e50' : '#9e2323' }]} 
-        onPress={manejarLogin}
-        disabled={loading}
+      {/* Botón de login — guinda para alumno, azul oscuro para maestro */}
+      <TouchableOpacity
+        style={[styles.button, { backgroundColor: esMaestro ? '#2c3e50' : '#9e2323' }]}
+        onPress={manejarLogin}   // Llama a la función de login
+        disabled={loading}       // Se desactiva mientras carga para evitar doble envío
       >
+        {/* Muestra spinner mientras carga, texto cuando está listo */}
         {loading ? (
           <ActivityIndicator color="#fff" />
         ) : (
@@ -119,73 +182,122 @@ export default function LoginScreen() {
         )}
       </TouchableOpacity>
 
+      {/* Línea divisora decorativa */}
+      <View style={styles.divider} />
+
+      {/* Botón volver — regresa a la pantalla anterior sin necesitar ruta */}
       <TouchableOpacity onPress={() => router.back()} style={styles.backBtn}>
         <Text style={styles.backText}>← Volver</Text>
       </TouchableOpacity>
+
     </Animated.View>
   );
 }
 
+// ─── ESTILOS ──────────────────────────────────────────────────────────────────
 const styles = StyleSheet.create({
+
+  // Fondo negro, contenido alineado a la izquierda y centrado verticalmente
   container: {
     flex: 1,
-    backgroundColor: '#000',
-    alignItems: 'center',
+    backgroundColor: '#0d0d0d',
+    alignItems: 'flex-start',
     justifyContent: 'center',
-    padding: 20,
+    paddingHorizontal: 32,
+    paddingBottom: 48,
   },
+
+  // Etiqueta roja pequeña con letras separadas
+  tag: {
+    fontSize: 25,
+    letterSpacing: 4,
+    color: '#9e2323',
+    textTransform: 'uppercase',
+    marginBottom: 8,
+  },
+
+  // Título grande en itálica
   title: {
-    fontSize: 32,
-    fontWeight: 'bold',
-    color: '#fff',
-    marginBottom: 40,
+    fontSize: 60,
+    fontWeight: '900',
+    color: '#ffffff',
+    fontStyle: 'italic',
+    marginBottom: 36,
   },
-  subtitle: {
-    color: '#aaa',
-    fontSize: 14,
-    letterSpacing: 2,
-  },
+
+  // Contenedor que agrupa los dos inputs
   inputContainer: {
     width: '100%',
-    marginBottom: 20,
-  },
-  label: {
-    color: '#fff',
     marginBottom: 8,
-    fontSize: 14,
   },
+
+  // Label encima de cada input
+  label: {
+    fontSize: 15,
+    letterSpacing: 2,
+    color: '#666666',
+    textTransform: 'uppercase',
+    marginBottom: 8,
+    marginTop: 16,
+  },
+
+  // Campo de texto oscuro con borde sutil
   input: {
     width: '100%',
-    height: 55,
-    backgroundColor: '#111',
-    borderRadius: 10,
-    paddingHorizontal: 15,
-    color: '#fff',
+    height: 52,
+    backgroundColor: '#111111',
+    borderRadius: 8,
+    paddingHorizontal: 16,
+    color: '#ffffff',
     borderWidth: 1,
-    borderColor: '#333',
+    borderColor: '#1e1e1e',
+    fontSize: 14,
   },
+
+  // Botón ancho con esquinas redondeadas (color cambia por rol)
   button: {
     width: '100%',
-    height: 55,
-    borderRadius: 10,
+    height: 52,
+    borderRadius: 8,
     justifyContent: 'center',
     alignItems: 'center',
-    marginTop: 10,
+    marginTop: 24,
   },
+
+  // Texto del botón en mayúsculas con espaciado
   buttonText: {
-    color: '#fff',
-    fontSize: 16,
-    fontWeight: 'bold',
+    color: '#ffffff',
+    fontSize: 12,
+    fontWeight: '700',
+    letterSpacing: 2,
   },
+
+  // Mensaje de error en rojo
   errorText: {
     color: '#ff4444',
-    marginBottom: 15,
-    textAlign: 'center',
+    fontSize: 12,
+    marginBottom: 8,
+    marginTop: 4,
   },
+
+  // Línea gris decorativa entre botón y volver
+  divider: {
+    width: '100%',
+    height: 1,
+    backgroundColor: '#1a1a1a',
+    marginTop: 24,
+    marginBottom: 20,
+  },
+
+  // Contenedor del botón volver
   backBtn: {
-    marginTop: 30,
+    alignSelf: 'flex-start',
   },
+
+  // Texto volver en gris discreto
   backText: {
-    color: '#666',
-  }
+    color: '#444444',
+    fontSize: 25,
+    letterSpacing: 1,
+  },
 });

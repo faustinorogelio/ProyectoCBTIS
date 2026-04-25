@@ -2,8 +2,6 @@ from flask import Flask, render_template,jsonify,send_from_directory, request
 from procesos.generarqr import *
 from conexiones.conexion import obtener_conexion
 from datetime import datetime
-#from procesos.NoControlDelDB import Hora
-#from procesos.textoprueba import texto
 from flask_cors import CORS
 import os
 from functools import wraps 
@@ -31,18 +29,6 @@ def requiere_rol(*roles_permitidos):
     return decorador
 
 
-"""@app.route('/ver_qr/<control>') 
-
-
-
-def ver_qr(control,ipS = ip):
-
-    
-    
-    qr_buffer = generar_qr(control, ipS)
-    
-    return send_file(qr_buffer, mimetype='image/png')   """
-
 
 
 @app.route('/')
@@ -63,8 +49,8 @@ def send_static(path):
 
 
 # El nombre dentro de < > debe coincidir con el argumento de la función
-@app.route('/api/get_qr/<no_control>')
-def manejar_qr(no_control):
+@app.route('/api/get_qr/<no_control>/<aleatorio>')
+def manejar_qr(no_control,aleatorio):
 
     try:
         conexion = obtener_conexion()
@@ -74,29 +60,39 @@ def manejar_qr(no_control):
             id = cursor.fetchone()
 
             if id:
-                return generar_qr(id[0])
+                return generar_qr(id[0],aleatorio)
             return(jsonify({"Mensaje": "Error"}))
     except Exception as e:
         return jsonify({"status": "error", "mensaje": str(e)}), 500
     finally:
         conexion.close()
 
-
-@app.route('/api/login_maestro/<numero_Maestro>', methods=['GET', 'POST'])
-def ingresarMaestro(numero_Maestro):
+#Login Alumno
+@app.route('/api/login_maestro/', methods=['POST'])
+def ingresarMaestro():
+    datos = request.json
+    numero_Maestro = datos.get("id")
+    password_ingresada = datos.get('password')
 
     conexion = obtener_conexion()
     try:
         with conexion.cursor() as cursor:
-            cursor.execute("SELECT nombre,ap_paterno,ap_materno FROM maestros WHERE no_maestro= %s", (numero_Maestro,))
+            cursor.execute("SELECT nombre,ap_paterno,ap_materno,contrasena FROM maestros WHERE no_maestro= %s", (numero_Maestro,))
             maestro = cursor.fetchone()
             if maestro is not None:
-                return jsonify({
-                    "nombreProfesor": maestro[0],
-                    "ap_pat":maestro[1],
-                    "ap_mat":maestro[2],
-                    "mensaje": "Profesor encontrado"
-                }),200
+                if maestro[3] == password_ingresada:
+
+                    return jsonify({
+                        "nombreProfesor": maestro[0],
+                        "ap_pat":maestro[1],
+                        "ap_mat":maestro[2],
+                        "mensaje": "Profesor encontrado"
+                    }),200
+                else:
+                    return jsonify({
+                    "status": "error",
+                    "mensaje": "Contraseña incorrecta"
+                }), 401
             else:
                 return jsonify({
                     "status": "error",
@@ -109,10 +105,57 @@ def ingresarMaestro(numero_Maestro):
         conexion.close()
 
 
+#Login alumno
+@app.route('/api/login_alumno/', methods=['POST'])
+def login_alumno():
+    datos = request.json
+    no_control = datos.get("id")
+    password_ingresada = datos.get("password")
+    conexion = obtener_conexion()
+    try:
+        with conexion.cursor() as cursor:
+            # Buscamos si el alumno existe en la tabla que ya tienes
+            cursor.execute("SELECT * FROM estudiante WHERE no_control = %s", (no_control,))
+            alumno = cursor.fetchone()
+            
+            if alumno:
+                if alumno[8] == password_ingresada:
+                # Si existe, mandamos sus datos para que el frontend los use
+                    return jsonify({
+
+                        "id": alumno[0],
+                        "no_control": alumno[1],
+                        "nombre": alumno[2], 
+                        "ap_pat": alumno[3], 
+                        "ap_mat": alumno[4],
+                        "grado": alumno[5], 
+                        "grupo": alumno[6], 
+                        "turno": alumno[7],
+                        "activo": alumno[9]
+                }), 200
+                
+                else:
+                    return jsonify({
+                        "status":"error",
+                        "mensaje": "Contraseña incorrecta"
+                        
+                    }), 401
+
+            else:
+                return jsonify({
+                    "status": "error", 
+                    "mensaje": "Número de control no registrado"
+                }), 404
+    except Exception as e:
+        return jsonify({"status": "error", "mensaje": str(e)}), 500
+    finally:
+        conexion.close()
 
 
-@app.route('/api/asistencia/<no_control>', methods=['GET', 'POST'])
-def registrar_asistencia(no_control):
+
+
+@app.route('/api/asistencia/<no_control>/<aleatorio>', methods=['GET', 'POST'])
+def registrar_asistencia(no_control,aleatorio):
     conexion = obtener_conexion()
     try:
         with conexion.cursor() as cursor:
@@ -147,66 +190,45 @@ def registrar_asistencia(no_control):
         conexion.close()
 
 
-@app.route('/api/login_alumno/<no_control>', methods=['GET'])
-def login_alumno(no_control):
-    # Evitamos basura del navegador
-    if no_control == "favicon.ico":
-        return "", 204
-
+@app.route('/api/historial/<no_control>', methods=['GET'])
+def obtener_historial(no_control):
     conexion = obtener_conexion()
     try:
         with conexion.cursor() as cursor:
-            # Buscamos si el alumno existe en la tabla que ya tienes
-            cursor.execute("SELECT nombre, ap_paterno, ap_materno, grupo, turno FROM estudiante WHERE no_control = %s", (no_control,))
-            alumno = cursor.fetchone()
-            
-            if alumno:
-                # Si existe, mandamos sus datos para que el frontend los use
-                return jsonify({
-                    "n": alumno[0],  # Nombre
-                    "ap": alumno[1], # Apellido Paterno (Lo que pide el frontend)
-                    "am": alumno[2], # Apellido Materno
-                    "g": alumno[3],  # Grupo
-                    "t": alumno[4]   # Turno
-                    
-                }), 200
-            else:
-                return jsonify({
-                    "status": "error", 
-                    "mensaje": "Número de control no registrado"
-                }), 404
+            # Traemos las columnas tal cual, sin DATE_FORMAT de SQL
+            sql_query = """
+                SELECT 
+                    h.entrada_id, 
+                    h.hora_entrada, 
+                    h.hora_salida
+                FROM entrada_huella h
+                INNER JOIN estudiante e ON h.estudiante_id = e.estudiante_id
+                WHERE e.no_control = %s 
+                ORDER BY h.hora_entrada DESC
+            """
+            cursor.execute(sql_query, (no_control,))
+            registros = cursor.fetchall()
+
+            historial = []
+            for reg in registros:
+                # reg[1] es hora_entrada (objeto datetime)
+                # reg[2] es hora_salida (objeto datetime o None)
+                
+                fecha_str = reg[1].strftime('%d/%m/%Y') if reg[1] else "--/--/--"
+                entrada_str = reg[1].strftime('%H:%M') if reg[1] else "--:--"
+                salida_str = reg[2].strftime('%H:%M') if reg[2] else "--:--"
+
+                historial.append({
+                    "id": reg[0],
+                    "fecha": fecha_str,
+                    "entrada": entrada_str,
+                    "salida": salida_str
+                })
+
+            return jsonify(historial), 200
+
     except Exception as e:
-        return jsonify({"status": "error", "mensaje": str(e)}), 500
-    finally:
-        conexion.close()
-
-@app.route('/api/login_personal', methods=['POST'])
-def login_personal():
-    data = request.get_json()
-    no_maestro = data.get('usuario')
-    contrasena = data.get('contrasena')
-
-    conexion = obtener_conexion()
-    try:
-        with conexion.cursor() as cursor:
-            cursor.execute(
-                "SELECT maestro_id, nombre, esAdmin FROM maestros WHERE no_maestro = %s AND contrasena = %s",
-                (no_maestro, contrasena)
-            )
-            maestro = cursor.fetchone()
-
-            if maestro:
-                return jsonify({
-                    "status": "ok",
-                    "nombre": maestro[1],
-                    "esAdmin": maestro[2]
-                }), 200
-            else:
-                return jsonify({
-                    "status": "error",
-                    "mensaje": "Usuario no encontrado"
-                }), 401
-    except Exception as e:
+        print(f"Error detectado: {e}")
         return jsonify({"status": "error", "mensaje": str(e)}), 500
     finally:
         conexion.close()

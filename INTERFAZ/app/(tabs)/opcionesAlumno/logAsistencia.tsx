@@ -1,37 +1,82 @@
-// ============================================================
-// opcionesAlumno/logAsistencia.tsx   (antes: "Entrada")
-// ============================================================
-// Pantalla para registrar entrada del alumno.
-// Usa HamburgerAlumno para el menú lateral.
-// ============================================================
-
-import React from 'react';
+// app/(tabs)/opcionesAlumno/logAsistencia.tsx
+import React, { useEffect, useState } from 'react';
 import {
   View,
   Text,
   StyleSheet,
-  ScrollView,
-  TouchableOpacity,
+  FlatList,
+  ActivityIndicator,
 } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
 import HamburgerAlumno from '../../../components/HamburgerAlumno';
 
+// Interfaz basada en los 4 campos de la DB
+interface Registro {
+  id: number;
+  fecha: string;
+  entrada: string;
+  salida: string;
+}
+
 export default function LogAsistencia() {
   const params = useLocalSearchParams();
+  const [logs, setLogs] = useState<Registro[]>([]);
+  const [loading, setLoading] = useState(true);
 
+  // ---- Extraer parámetros ----
   const nombre = (Array.isArray(params.nombre) ? params.nombre[0] : params.nombre) || '';
   const apellido_paterno = (Array.isArray(params.apellido_paterno) ? params.apellido_paterno[0] : params.apellido_paterno) || '';
   const apellido_materno = (Array.isArray(params.apellido_materno) ? params.apellido_materno[0] : params.apellido_materno) || '';
   const numControl = (Array.isArray(params.numControl) ? params.numControl[0] : params.numControl) || '';
-  const grupo  = (Array.isArray(params.grupo)  ? params.grupo[0]  : params.grupo)  || '';
+  const grupo = (Array.isArray(params.grupo) ? params.grupo[0] : params.grupo) || '';
   const nombreCompleto = `${nombre} ${apellido_paterno} ${apellido_materno}`.trim();
 
   const flatParams = Object.fromEntries(
     Object.entries(params).map(([k, v]) => [k, Array.isArray(v) ? v[0] : v])
   ) as Record<string, string>;
 
-  // ── Aquí va tu lógica real de registro de entrada ──
-  // const registrarEntrada = async () => { fetch(...) }
+  // ---- Fetch del historial (lógica original intacta) ----
+  useEffect(() => {
+    obtenerHistorial();
+  }, []);
+
+  const obtenerHistorial = async () => {
+    try {
+      const response = await fetch(
+        `https://proyectocbtis-production.up.railway.app/api/historial/${numControl}`
+      );
+      const data = await response.json();
+      if (Array.isArray(data)) {
+        setLogs(data);
+      }
+    } catch (error) {
+      console.error('Error al obtener logs:', error);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // ---- Tarjeta de cada registro ----
+  const renderItem = ({ item }: { item: Registro }) => (
+    <View style={styles.logCard}>
+      <View style={styles.logHeader}>
+        <Text style={styles.logFecha}>{item.fecha}</Text>
+      </View>
+      <View style={styles.row}>
+        <View style={styles.timeContainer}>
+          <Text style={styles.timeLabel}>ENTRADA</Text>
+          <Text style={styles.timeValue}>{item.entrada}</Text>
+        </View>
+        <View style={styles.divider} />
+        <View style={styles.timeContainer}>
+          <Text style={styles.timeLabel}>SALIDA</Text>
+          <Text style={[styles.timeValue, item.salida === '--:--' && styles.pending]}>
+            {item.salida}
+          </Text>
+        </View>
+      </View>
+    </View>
+  );
 
   return (
     <HamburgerAlumno
@@ -41,98 +86,108 @@ export default function LogAsistencia() {
       grupo={grupo}
       params={flatParams}
     >
-      <ScrollView contentContainerStyle={styles.container}>
-
-        <Text style={styles.title}>Registrar Entrada</Text>
-        <Text style={styles.subtitle}>
-          Confirma tu asistencia de hoy
+      {/* Nombre del alumno debajo de la topBar */}
+      <View style={styles.subHeader}>
+        <Text style={styles.studentName}>
+          {nombreCompleto.toUpperCase()}
         </Text>
+      </View>
 
-        {/* ── BOTÓN / CONTENIDO DE ENTRADA ──
-            Reemplaza con tu lógica real del API */}
-        <View style={styles.card}>
-          <Text style={styles.cardLabel}>Alumno</Text>
-          <Text style={styles.cardValue}>{nombreCompleto}</Text>
-          <Text style={styles.cardLabel}>No. Control</Text>
-          <Text style={styles.cardValue}>{numControl}</Text>
-          <Text style={styles.cardLabel}>Grupo</Text>
-          <Text style={styles.cardValue}>{grupo}</Text>
-        </View>
-
-        <TouchableOpacity
-          style={styles.entradaButton}
-          onPress={() => {
-            // TODO: llamar al endpoint de registro de entrada
-            console.log('Registrando entrada de:', numControl);
-          }}
-        >
-          <Text style={styles.entradaButtonText}>✅  Registrar Entrada</Text>
-        </TouchableOpacity>
-
-        <Text style={styles.note}>* Conecta tu API en el onPress del botón</Text>
-
-      </ScrollView>
+      {loading ? (
+        <ActivityIndicator
+          size="large"
+          color="#9e2323"
+          style={{ marginTop: 50 }}
+        />
+      ) : (
+        <FlatList
+          data={logs}
+          keyExtractor={(item) => item.id.toString()}
+          renderItem={renderItem}
+          contentContainerStyle={styles.list}
+          ListEmptyComponent={
+            <View style={styles.emptyContainer}>
+              <Text style={styles.emptyText}>Sin registros de asistencia</Text>
+            </View>
+          }
+        />
+      )}
     </HamburgerAlumno>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flexGrow: 1,
-    backgroundColor: '#000',
+  subHeader: {
     paddingHorizontal: 20,
-    paddingTop: 20,
-    paddingBottom: 60,
+    paddingTop: 16,
+    paddingBottom: 8,
+  },
+  studentName: {
+    color: '#888',
+    fontSize: 13,
+    letterSpacing: 1,
+  },
+  list: {
+    paddingHorizontal: 20,
+    paddingBottom: 40,
+    paddingTop: 8,
+  },
+  logCard: {
+    backgroundColor: '#111',
+    borderRadius: 16,
+    padding: 18,
+    marginBottom: 15,
+    borderWidth: 1,
+    borderColor: '#222',
+  },
+  logHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 15,
+    borderBottomWidth: 1,
+    borderBottomColor: '#222',
+    paddingBottom: 10,
+  },
+  logFecha: {
+    color: '#fff',
+    fontSize: 16,
+    fontWeight: '600',
+  },
+  row: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
     alignItems: 'center',
   },
-  title: {
-    color: '#9e2323',
-    fontSize: 20,
-    fontWeight: '700',
-    marginBottom: 6,
-    alignSelf: 'flex-start',
+  timeContainer: {
+    flex: 1,
+    alignItems: 'center',
   },
-  subtitle: {
-    color: '#666',
-    fontSize: 13,
-    marginBottom: 24,
-    alignSelf: 'flex-start',
+  divider: {
+    width: 1,
+    height: 30,
+    backgroundColor: '#333',
   },
-  card: {
-    width: '100%',
-    backgroundColor: '#111',
-    borderRadius: 15,
-    padding: 20,
-    borderLeftWidth: 4,
-    borderLeftColor: '#9e2323',
-    marginBottom: 32,
-    gap: 6,
-  },
-  cardLabel: {
+  timeLabel: {
     color: '#555',
-    fontSize: 12,
-    fontWeight: '700',
-    marginTop: 8,
+    fontSize: 10,
+    fontWeight: 'bold',
+    marginBottom: 5,
   },
-  cardValue: {
+  timeValue: {
     color: '#fff',
-    fontSize: 15,
-  },
-  entradaButton: {
-    backgroundColor: '#9e2323',
-    paddingVertical: 16,
-    paddingHorizontal: 40,
-    borderRadius: 30,
-  },
-  entradaButtonText: {
-    color: '#fff',
+    fontSize: 18,
     fontWeight: '700',
-    fontSize: 16,
   },
-  note: {
+  pending: {
+    color: '#9e2323',
+  },
+  emptyContainer: {
+    marginTop: 100,
+    alignItems: 'center',
+  },
+  emptyText: {
     color: '#444',
-    fontSize: 11,
-    marginTop: 24,
-    textAlign: 'center',
+    fontSize: 16,
   },
 });

@@ -94,27 +94,34 @@ export default function LoginScreen() {
       const datos = await response.json();
       setLoading(false);
 
-      // Redirige al dashboard según el rol, pasando los datos del usuario
-      if (esMaestro) {
-        router.replace({
-          pathname: "./maestro_dashboard",
-          params: { nombre: datos.n, id: usuarioID }
-        });
-      } else {
-        router.replace({
-          pathname: "/(tabs)/alumno_dashboard",
-          params: { 
-            id: datos.id,
-            nombre: datos.nombre, 
-            apellido_paterno: datos.ap_pat,
-            apellido_materno: datos.ap_mat,
-            grado: datos.grado,
-            grupo: datos.grupo,
-            numControl: usuarioID 
-          }
-        });
-      }
+// ... dentro de manejarLogin, después de const datos = await response.json();
 
+// Redirige al dashboard según el rol, pasando los datos del usuario
+if (esMaestro) {
+  router.replace({
+    pathname: "./maestro_dashboard",
+    params: { 
+      // --- AJUSTE AQUÍ: Coincidir con lo que envía login_maestro en app.py ---
+      nombre: datos.nombreProfesor, 
+      apellido_paterno: datos.ap_pat,
+      apellido_materno: datos.ap_mat,
+      numEmpleado: usuarioID // Usamos el ID con el que se logueó
+    }
+  });
+} else {
+  router.replace({
+    pathname: "./alumno_dashboard",
+    params: { 
+      id: datos.id,
+      nombre: datos.nombre, 
+      apellido_paterno: datos.ap_pat,
+      apellido_materno: datos.ap_mat,
+      grado: datos.grado,
+      grupo: datos.grupo,
+      numControl: usuarioID 
+    }
+  });
+}
     } catch (error) {
       // Error de red o del servidor inesperado
       setLoading(false);

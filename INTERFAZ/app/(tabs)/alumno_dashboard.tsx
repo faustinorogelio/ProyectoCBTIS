@@ -54,23 +54,21 @@ export default function DashboardAlumno() {
   const numControl = Array.isArray(params.numControl)
     ? params.numControl[0]
     : params.numControl;
-  const nombre = Array.isArray(params.nombre) ? params.nombre[0] : params.nombre;
-  
+  const nombre = (Array.isArray(params.nombre) ? params.nombre[0] : params.nombre) || '';  
   const grado = Array.isArray(params.grado) ? params.grado[0] : params.grado;
   const turno = Array.isArray(params.turno) ? params.turno[0] : params.turno;
 
   const grupo = Array.isArray(params.grupo) ? params.grupo[0] : params.grupo;
-  const apellido_paterno = Array.isArray(params.apellido_pat)
-    ? params.apellido_paterno[0]
-    : params.apellido_paterno;
-  
-  const apellido_materno = Array.isArray(params.apellido_mat)
-    ? params.apellido_mat[0]
-    : params.apellido_mat;
+  const apellido_paterno = (Array.isArray(params.apellido_paterno) 
+    ? params.apellido_paterno[0] 
+    : params.apellido_paterno) || (Array.isArray(params.ap_pat) ? params.ap_pat[0] : params.ap_pat) || '';
+
+  const apellido_materno = (Array.isArray(params.apellido_materno) 
+    ? params.apellido_materno[0] 
+    : params.apellido_materno) || (Array.isArray(params.ap_mat) ? params.ap_mat[0] : params.ap_mat) || '';
   const [enPlantel, setenPlantel] = useState(params.activo === '0');
   const router = useRouter();
-  const nombreCompleto = `${nombre} ${apellido_paterno || ''} ${apellido_materno || ''}`.trim();
-  
+  const nombreCompleto = `${nombre} ${apellido_paterno} ${apellido_materno}`.trim();  
 
 
   // ============================================================

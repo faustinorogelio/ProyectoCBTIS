@@ -69,7 +69,7 @@ export default function DashboardAlumno() {
     : params.apellido_mat;
   const [enPlantel, setenPlantel] = useState(params.activo === '0');
   const router = useRouter();
-
+  const nombreCompleto = `${nombre} ${apellido_paterno || ''} ${apellido_materno || ''}`.trim();
   
 
 
@@ -175,7 +175,7 @@ export default function DashboardAlumno() {
               <Text style={styles.label}>No. Control:</Text>
               <Text style={styles.value}>{numControl}</Text>
             </View>
-            <Text style={styles.fullName}>{nombre} {apellido_paterno} {apellido_materno}</Text>
+            <Text style={styles.fullName}>{nombreCompleto}</Text>
           </View>
 
           <View style={styles.qrSection}>
@@ -267,7 +267,7 @@ export default function DashboardAlumno() {
       >
         {/* Encabezado del drawer */}
         <View style={styles.drawerHeader}>
-          <Text style={styles.drawerName}>{nombre}</Text>
+          <Text style={styles.drawerName}>{nombreCompleto}</Text>
           <Text style={styles.drawerControl}>{numControl} · {grupo}</Text>
         </View>
 
@@ -621,3 +621,6 @@ const styles = StyleSheet.create({
     textAlign: 'right',
   },
 });
+
+
+

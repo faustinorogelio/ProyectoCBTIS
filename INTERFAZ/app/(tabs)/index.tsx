@@ -149,7 +149,7 @@ const styles = StyleSheet.create({
   btnSecondary: {
     width: '100%',
     paddingVertical: 17,
-    backgroundColor: 'transparent',
+    backgroundColor: 'transparet',
     borderWidth: 1,
     borderColor: '#9e2323',
     borderRadius: 10,

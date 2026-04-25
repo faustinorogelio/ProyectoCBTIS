@@ -1,57 +1,141 @@
-import React from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, ScrollView } from 'react-native';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+// ============================================================
+// opcionesAlumno/Boleta.tsx
+// ============================================================
+// Pantalla de calificaciones del alumno.
+// Usa HamburgerAlumno para el menú lateral.
+// ============================================================
+
+import React, { useState, useEffect } from 'react';
+import {
+  View,
+  Text,
+  StyleSheet,
+  ScrollView,
+  ActivityIndicator,
+} from 'react-native';
+import { useLocalSearchParams } from 'expo-router';
+import HamburgerAlumno from '../../../components/HamburgerAlumno';
 
 export default function Boleta() {
-  const { nombre, apellido_paterno } = useLocalSearchParams();
-  const router = useRouter();
+  const params = useLocalSearchParams();
 
-  const calificaciones = [
-    { materia: 'Matemáticas', cal: '9.5' },
-    { materia: 'Física', cal: '8.8' },
-    { materia: 'Programación', cal: '10.0' },
-    { materia: 'Inglés', cal: '9.2' },
-    { materia: 'Historia', cal: '8.5' },
-  ];
+  const nombre = (Array.isArray(params.nombre) ? params.nombre[0] : params.nombre) || '';
+  const apellido_paterno = (Array.isArray(params.apellido_paterno) ? params.apellido_paterno[0] : params.apellido_paterno) || '';
+  const apellido_materno = (Array.isArray(params.apellido_materno) ? params.apellido_materno[0] : params.apellido_materno) || '';
+  const numControl = (Array.isArray(params.numControl) ? params.numControl[0] : params.numControl) || '';
+  const grupo  = (Array.isArray(params.grupo)  ? params.grupo[0]  : params.grupo)  || '';
+  const nombreCompleto = `${nombre} ${apellido_paterno} ${apellido_materno}`.trim();
+
+  const flatParams = Object.fromEntries(
+    Object.entries(params).map(([k, v]) => [k, Array.isArray(v) ? v[0] : v])
+  ) as Record<string, string>;
+
+  // ── Aquí va tu lógica real de fetch de calificaciones ──
+  // const [calificaciones, setCalificaciones] = useState([]);
+  // useEffect(() => { fetch(...).then(...) }, []);
 
   return (
-    <View style={styles.container}>
-      <TouchableOpacity onPress={() => router.back()} style={styles.backButton}>
-        <Text style={styles.backText}>← Volver al Dashboard</Text>
-      </TouchableOpacity>
+    <HamburgerAlumno
+      nombre={nombre}
+      nombreCompleto={nombreCompleto}
+      numControl={numControl}
+      grupo={grupo}
+      params={flatParams}
+    >
+      <ScrollView contentContainerStyle={styles.container}>
 
-      <Text style={styles.tabTitle}>📋 Boleta de Calificaciones</Text>
-      <Text style={styles.studentName}>{nombre} {apellido_paterno}</Text>
+        <Text style={styles.title}>Boleta de Calificaciones</Text>
 
-      <View style={styles.table}>
-        <View style={[styles.tableRow, styles.tableHeader]}>
-          <Text style={[styles.tableCell, styles.tableHeaderText]}>Materia</Text>
-          <Text style={[styles.tableCell, styles.tableHeaderText]}>Calificación</Text>
-        </View>
-        {calificaciones.map((item, i) => (
-          <View key={i} style={[styles.tableRow, i % 2 === 0 && styles.tableRowAlt]}>
-            <Text style={styles.tableCell}>{item.materia}</Text>
-            <Text style={[styles.tableCell, styles.calText]}>{item.cal}</Text>
+        {/* ── TABLA DE CALIFICACIONES ──
+            Reemplaza este ejemplo con tus datos reales del API */}
+        <View style={styles.table}>
+          {/* Encabezado */}
+          <View style={[styles.tableRow, styles.tableHeader]}>
+            <Text style={[styles.tableCell, styles.tableHeaderText]}>Materia</Text>
+            <Text style={[styles.tableCell, styles.tableHeaderText]}>P1</Text>
+            <Text style={[styles.tableCell, styles.tableHeaderText]}>P2</Text>
+            <Text style={[styles.tableCell, styles.tableHeaderText]}>P3</Text>
+            <Text style={[styles.tableCell, styles.tableHeaderText]}>Final</Text>
           </View>
-        ))}
-      </View>
-      <Text style={styles.tabNote}>* Datos de ejemplo. Próximamente conectado al sistema.</Text>
-    </View>
+
+          {/* Ejemplo de filas — reemplázalas con .map() de tus datos */}
+          {[
+            { materia: 'Matemáticas',    p1: 8, p2: 9, p3: 8, final: 8.3 },
+            { materia: 'Física',         p1: 7, p2: 8, p3: 9, final: 8.0 },
+            { materia: 'Programación',   p1: 9, p2: 9, p3: 10, final: 9.3 },
+            { materia: 'Inglés',         p1: 8, p2: 7, p3: 8, final: 7.7 },
+            { materia: 'Historia',       p1: 6, p2: 7, p3: 7, final: 6.7 },
+          ].map((row, i) => (
+            <View
+              key={i}
+              style={[styles.tableRow, i % 2 !== 0 && styles.tableRowAlt]}
+            >
+              <Text style={[styles.tableCell, { flex: 2 }]}>{row.materia}</Text>
+              <Text style={styles.tableCell}>{row.p1}</Text>
+              <Text style={styles.tableCell}>{row.p2}</Text>
+              <Text style={styles.tableCell}>{row.p3}</Text>
+              <Text style={[styles.tableCell, styles.calText]}>{row.final}</Text>
+            </View>
+          ))}
+        </View>
+
+        <Text style={styles.note}>* Datos de ejemplo — conecta tu API aquí</Text>
+
+      </ScrollView>
+    </HamburgerAlumno>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#000', paddingTop: 60, paddingHorizontal: 20 },
-  backButton: { marginBottom: 20 },
-  backText: { color: '#9e2323', fontSize: 16, fontWeight: 'bold' },
-  tabTitle: { color: '#9e2323', fontSize: 24, fontWeight: '800', marginBottom: 5 },
-  studentName: { color: '#666', fontSize: 14, marginBottom: 25, textTransform: 'uppercase' },
-  table: { width: '100%', borderRadius: 12, overflow: 'hidden', borderWidth: 1, borderColor: '#222' },
-  tableHeader: { backgroundColor: '#9e2323', paddingVertical: 12 },
-  tableHeaderText: { color: '#fff', fontWeight: '700', textAlign: 'center' },
-  tableRow: { flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 15, paddingHorizontal: 16 },
-  tableRowAlt: { backgroundColor: '#111' },
-  tableCell: { color: '#ccc', fontSize: 15, flex: 1, textAlign: 'center' },
-  calText: { color: '#4caf7d', fontWeight: 'bold' },
-  tabNote: { color: '#444', fontSize: 12, marginTop: 20, textAlign: 'center' },
+  container: {
+    flexGrow: 1,
+    backgroundColor: '#000',
+    paddingHorizontal: 20,
+    paddingTop: 20,
+    paddingBottom: 60,
+  },
+  title: {
+    color: '#9e2323',
+    fontSize: 20,
+    fontWeight: '700',
+    marginBottom: 20,
+  },
+  table: {
+    width: '100%',
+    borderRadius: 12,
+    overflow: 'hidden',
+    borderWidth: 1,
+    borderColor: '#222',
+  },
+  tableHeader: {
+    backgroundColor: '#9e2323',
+  },
+  tableHeaderText: {
+    color: '#fff',
+    fontWeight: '700',
+  },
+  tableRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    paddingVertical: 12,
+    paddingHorizontal: 16,
+  },
+  tableRowAlt: {
+    backgroundColor: '#1a1a1a',
+  },
+  tableCell: {
+    color: '#ccc',
+    fontSize: 13,
+    flex: 1,
+  },
+  calText: {
+    color: '#4caf7d',
+    fontWeight: '700',
+  },
+  note: {
+    color: '#444',
+    fontSize: 11,
+    marginTop: 18,
+    textAlign: 'center',
+  },
 });

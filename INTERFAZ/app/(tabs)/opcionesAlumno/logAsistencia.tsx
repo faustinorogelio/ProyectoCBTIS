@@ -1,138 +1,138 @@
-// app/asistencia.tsx
-// app/logAsistencia.tsx
-import React, { useEffect, useState } from 'react';
-import { View, Text, StyleSheet, FlatList, ActivityIndicator, TouchableOpacity } from 'react-native';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+// ============================================================
+// opcionesAlumno/logAsistencia.tsx   (antes: "Entrada")
+// ============================================================
+// Pantalla para registrar entrada del alumno.
+// Usa HamburgerAlumno para el menú lateral.
+// ============================================================
 
-// Definimos la interfaz basada en los 4 campos de tu DB
-interface Registro {
-  id: number;
-  fecha: string;
-  entrada: string;
-  salida: string;
-}
+import React from 'react';
+import {
+  View,
+  Text,
+  StyleSheet,
+  ScrollView,
+  TouchableOpacity,
+} from 'react-native';
+import { useLocalSearchParams } from 'expo-router';
+import HamburgerAlumno from '../../../components/HamburgerAlumno';
 
 export default function LogAsistencia() {
   const params = useLocalSearchParams();
-  const router = useRouter();
-  const [logs, setLogs] = useState<Registro[]>([]);
-  const [loading, setLoading] = useState(true);
 
-  // Usamos el id o numControl que viene de los params
-  const { nombre, apellido_paterno, apellido_materno, numControl } = params;
+  const nombre = (Array.isArray(params.nombre) ? params.nombre[0] : params.nombre) || '';
+  const apellido_paterno = (Array.isArray(params.apellido_paterno) ? params.apellido_paterno[0] : params.apellido_paterno) || '';
+  const apellido_materno = (Array.isArray(params.apellido_materno) ? params.apellido_materno[0] : params.apellido_materno) || '';
+  const numControl = (Array.isArray(params.numControl) ? params.numControl[0] : params.numControl) || '';
+  const grupo  = (Array.isArray(params.grupo)  ? params.grupo[0]  : params.grupo)  || '';
+  const nombreCompleto = `${nombre} ${apellido_paterno} ${apellido_materno}`.trim();
 
-  useEffect(() => {
-    obtenerHistorial();
-  }, []);
+  const flatParams = Object.fromEntries(
+    Object.entries(params).map(([k, v]) => [k, Array.isArray(v) ? v[0] : v])
+  ) as Record<string, string>;
 
-  const obtenerHistorial = async () => {
-    try {
-      // Llamamos a la nueva función optimizada en Railway
-      const response = await fetch(`https://proyectocbtis-production.up.railway.app/api/historial/${numControl}`);
-      const data = await response.json();
-      
-      // Si la respuesta es un array, lo guardamos
-      if (Array.isArray(data)) {
-        setLogs(data);
-      }
-    } catch (error) {
-      console.error("Error al obtener logs:", error);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const renderItem = ({ item }: { item: Registro }) => (
-    
-    <View style={styles.logCard}>
-      <View style={styles.logHeader}>
-        <Text style={styles.logFecha}>{item.fecha}</Text>
-      </View>
-
-      <View style={styles.row}>
-        <View style={styles.timeContainer}>
-          <Text style={styles.timeLabel}>ENTRADA</Text>
-          <Text style={styles.timeValue}>{item.entrada}</Text>
-        </View>
-
-        <View style={styles.divider} />
-
-        <View style={styles.timeContainer}>
-          <Text style={styles.timeLabel}>SALIDA</Text>
-          <Text style={[styles.timeValue, item.salida === "--:--" && styles.pending]}>
-            {item.salida}
-          </Text>
-        </View>
-      </View>
-    </View>
-  );
+  // ── Aquí va tu lógica real de registro de entrada ──
+  // const registrarEntrada = async () => { fetch(...) }
 
   return (
-    <View style={styles.container}>
-      <View style={styles.header}>
-        <TouchableOpacity onPress={() => router.back()} style={styles.backButton}>
-          <Text style={styles.backText}>← Volver</Text>
-        </TouchableOpacity>
-        <Text style={styles.title}>Historial Escolar</Text>
-        <Text style={styles.studentName}>{nombre} {apellido_paterno} {apellido_materno} </Text>
-      </View>
+    <HamburgerAlumno
+      nombre={nombre}
+      nombreCompleto={nombreCompleto}
+      numControl={numControl}
+      grupo={grupo}
+      params={flatParams}
+    >
+      <ScrollView contentContainerStyle={styles.container}>
 
-      {loading ? (
-        <ActivityIndicator size="large" color="#9e2323" style={{ marginTop: 50 }} />
-      ) : (
-        <FlatList
-          data={logs}
-          keyExtractor={(item) => item.id.toString()}
-          renderItem={renderItem}
-          contentContainerStyle={styles.list}
-          ListEmptyComponent={
-            <View style={styles.emptyContainer}>
-              <Text style={styles.emptyText}>Sin registros de asistencia</Text>
-            </View>
-          }
-        />
-      )}
-    </View>
+        <Text style={styles.title}>Registrar Entrada</Text>
+        <Text style={styles.subtitle}>
+          Confirma tu asistencia de hoy
+        </Text>
+
+        {/* ── BOTÓN / CONTENIDO DE ENTRADA ──
+            Reemplaza con tu lógica real del API */}
+        <View style={styles.card}>
+          <Text style={styles.cardLabel}>Alumno</Text>
+          <Text style={styles.cardValue}>{nombreCompleto}</Text>
+          <Text style={styles.cardLabel}>No. Control</Text>
+          <Text style={styles.cardValue}>{numControl}</Text>
+          <Text style={styles.cardLabel}>Grupo</Text>
+          <Text style={styles.cardValue}>{grupo}</Text>
+        </View>
+
+        <TouchableOpacity
+          style={styles.entradaButton}
+          onPress={() => {
+            // TODO: llamar al endpoint de registro de entrada
+            console.log('Registrando entrada de:', numControl);
+          }}
+        >
+          <Text style={styles.entradaButtonText}>✅  Registrar Entrada</Text>
+        </TouchableOpacity>
+
+        <Text style={styles.note}>* Conecta tu API en el onPress del botón</Text>
+
+      </ScrollView>
+    </HamburgerAlumno>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#000', paddingTop: 50 },
-  header: { paddingHorizontal: 20, marginBottom: 25 },
-  backButton: { marginBottom: 10 },
-  backText: { color: '#9e2323', fontSize: 16, fontWeight: 'bold' },
-  title: { color: '#fff', fontSize: 26, fontWeight: '800' },
-  studentName: { color: '#888', fontSize: 14, marginTop: 4, textTransform: 'uppercase', letterSpacing: 1 },
-  list: { paddingHorizontal: 20, paddingBottom: 40 },
-  
-  logCard: {
-    backgroundColor: '#111',
-    borderRadius: 16,
-    padding: 18,
-    marginBottom: 15,
-    borderWidth: 1,
-    borderColor: '#222',
-  },
-  logHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
+  container: {
+    flexGrow: 1,
+    backgroundColor: '#000',
+    paddingHorizontal: 20,
+    paddingTop: 20,
+    paddingBottom: 60,
     alignItems: 'center',
-    marginBottom: 15,
-    borderBottomWidth: 1,
-    borderBottomColor: '#222',
-    paddingBottom: 10,
   },
-  logFecha: { color: '#fff', fontSize: 16, fontWeight: '600' },
-  statusBadge: { backgroundColor: '#1a1a1a', paddingHorizontal: 8, paddingVertical: 4, borderRadius: 6 },
-  statusText: { color: '#4caf7d', fontSize: 10, fontWeight: 'bold' },
-  
-  row: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  timeContainer: { flex: 1, alignItems: 'center' },
-  divider: { width: 1, height: 30, backgroundColor: '#333' },
-  timeLabel: { color: '#555', fontSize: 10, fontWeight: 'bold', marginBottom: 5 },
-  timeValue: { color: '#fff', fontSize: 18, fontWeight: '700' },
-  pending: { color: '#9e2323' }, // Resalta en guinda si no ha salido
-  
-  emptyContainer: { marginTop: 100, alignItems: 'center' },
-  emptyText: { color: '#444', fontSize: 16 },
+  title: {
+    color: '#9e2323',
+    fontSize: 20,
+    fontWeight: '700',
+    marginBottom: 6,
+    alignSelf: 'flex-start',
+  },
+  subtitle: {
+    color: '#666',
+    fontSize: 13,
+    marginBottom: 24,
+    alignSelf: 'flex-start',
+  },
+  card: {
+    width: '100%',
+    backgroundColor: '#111',
+    borderRadius: 15,
+    padding: 20,
+    borderLeftWidth: 4,
+    borderLeftColor: '#9e2323',
+    marginBottom: 32,
+    gap: 6,
+  },
+  cardLabel: {
+    color: '#555',
+    fontSize: 12,
+    fontWeight: '700',
+    marginTop: 8,
+  },
+  cardValue: {
+    color: '#fff',
+    fontSize: 15,
+  },
+  entradaButton: {
+    backgroundColor: '#9e2323',
+    paddingVertical: 16,
+    paddingHorizontal: 40,
+    borderRadius: 30,
+  },
+  entradaButtonText: {
+    color: '#fff',
+    fontWeight: '700',
+    fontSize: 16,
+  },
+  note: {
+    color: '#444',
+    fontSize: 11,
+    marginTop: 24,
+    textAlign: 'center',
+  },
 });

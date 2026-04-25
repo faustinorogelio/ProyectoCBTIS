@@ -7,41 +7,47 @@ export default function RoleSelector() {
   return (
     <View style={styles.container}>
 
-      {/* Etiqueta pequeña arriba */}
-      <Text style={styles.tag}>Acceso institucional</Text>
+      {/* IZQUIERDA — texto */}
+      <View style={styles.left}>
+        <Text style={styles.tag}>Acceso institucional</Text>
+        <Text style={styles.headline}>CBTis{'\n'}149.</Text>
+        <Text style={styles.subtitle1}>Bienvenido</Text>
+        <Text style={styles.subtitle2}>Escoge tu rol para continuar</Text>
+      </View>
 
-      {/* Título grande */}
-      <Text style={styles.headline}>CBTis 149.</Text>
+      {/* CENTRO — logo */}
+      <View style={styles.center}>
+        <Image
+          source={require('../assets/images/logo-cbtis..png')}
+          style={styles.logo}
+        />
+      </View>
 
-      {/* Subtítulo 1 */}
-      <Text style={styles.subtitle1}>Bienvenido</Text>
+      {/* DERECHA — botones */}
+      <View style={styles.right}>
 
-      {/* Subtítulo 2 */}
-      <Text style={styles.subtitle2}>Escoge tu rol para continuar</Text>
+        {/* Botón alumno — redirige igual que antes */}
+        <TouchableOpacity
+          style={styles.btnPrimary}
+          onPress={() => router.push({ pathname: './login', params: { rol: 'alumno' } })}
+        >
+          <Text style={styles.btnPrimaryText}>SOY ALUMNO</Text>
+        </TouchableOpacity>
 
-      {/* Línea divisora */}
-      <View style={styles.divider} />
+        {/* Botón maestro — redirige igual que antes */}
+        <TouchableOpacity
+          style={styles.btnSecondary}
+          onPress={() => router.push({ pathname: './login', params: { rol: 'maestro' } })}
+        >
+          <Text style={styles.btnSecondaryText}>SOY MAESTRO</Text>
+        </TouchableOpacity>
 
-      {/* Botón alumno — redirige igual que antes */}
-      <TouchableOpacity
-        style={styles.btnPrimary}
-        onPress={() => router.push({ pathname: './login', params: { rol: 'alumno' } })}
-      >
-        <Text style={styles.btnPrimaryText}>SOY ALUMNO</Text>
-      </TouchableOpacity>
+        {/* Pie de pantalla */}
+        <View style={styles.footer}>
+          <View style={styles.dot} />
+          <Text style={styles.footerText}>TECNM · CBTis 149</Text>
+        </View>
 
-      {/* Botón maestro — redirige igual que antes */}
-      <TouchableOpacity
-        style={styles.btnSecondary}
-        onPress={() => router.push({ pathname: './login', params: { rol: 'maestro' } })}
-      >
-        <Text style={styles.btnSecondaryText}>SOY MAESTRO</Text>
-      </TouchableOpacity>
-
-      {/* Pie de pantalla */}
-      <View style={styles.footer}>
-        <View style={styles.dot} />
-        <Text style={styles.footerText}>TECNM · CBTis 149</Text>
       </View>
 
     </View>
@@ -50,88 +56,101 @@ export default function RoleSelector() {
 
 const styles = StyleSheet.create({
 
-  // Fondo principal — negro, contenido centrado verticalmente
+  // Contenedor principal en fila horizontal
   container: {
     flex: 1,
-    justifyContent: 'center',
-    alignItems: 'flex-start',
+    flexDirection: 'row',
+    alignItems: 'center',
     backgroundColor: '#0d0d0d',
-    paddingHorizontal: 28,
-    paddingBottom: 48,
+    paddingHorizontal: 48,
   },
 
-  // Logo oficial del CBTis
+  // Columna izquierda — texto
+  left: {
+    flex: 1,
+    paddingRight: 20,
+  },
+
+  // Columna central — logo con líneas divisoras
+  center: {
+    width: 180,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderLeftWidth: 1,
+    borderRightWidth: 1,
+    borderColor: '#1a1a1a',
+    paddingHorizontal: 20,
+    paddingVertical: 20,
+  },
+
+  // Columna derecha — botones
+  right: {
+    flex: 1,
+    paddingLeft: 20,
+    gap: 14,
+  },
+
+  // Logo
   logo: {
-    width: 90,
-    height: 90,
+    width: 140,
+    height: 140,
     resizeMode: 'contain',
-    marginBottom: 16,
   },
 
-  // Etiqueta roja pequeña sobre el título
+  // Etiqueta roja pequeña
   tag: {
     fontSize: 10,
     letterSpacing: 4,
     color: '#9e2323',
     textTransform: 'uppercase',
-    marginBottom: 10,
+    marginBottom: 14,
   },
 
-  // Título grande CBTis 149
+  // Título grande
   headline: {
-    fontSize: 48,
-    fontWeight: '700',
+    fontSize: 52,
+    fontWeight: '900',
     color: '#ffffff',
     fontStyle: 'italic',
-    lineHeight: 52,
-    marginBottom: 12,
+    lineHeight: 54,
+    marginBottom: 14,
   },
 
   // Subtítulo 1 — Bienvenido
   subtitle1: {
-    fontSize: 24,
+    fontSize: 26,
     color: '#cccccc',
     fontWeight: '400',
     letterSpacing: 1,
-    marginBottom: 6,
+    marginBottom: 8,
   },
 
   // Subtítulo 2 — Escoge tu rol
   subtitle2: {
-    fontSize: 18,
-    color: '#777777',
+    fontSize: 17,
+    color: '#666666',
     letterSpacing: 0.5,
-    marginBottom: 40,
   },
 
-  // Línea separadora entre texto y botones
-  divider: {
-    width: '100%',
-    height: 1,
-    backgroundColor: '#1e1e1e',
-    marginBottom: 28,
-  },
-
-  // Botón principal — fondo guinda sólido (alumno)
+  // Botón principal — guinda sólido
   btnPrimary: {
     width: '100%',
     paddingVertical: 18,
     backgroundColor: '#9e2323',
     borderRadius: 10,
     alignItems: 'center',
-    marginBottom: 12,
   },
 
-  // Texto del botón principal
+  // Texto botón principal
   btnPrimaryText: {
     color: '#ffffff',
-    fontSize: 13,
+    fontSize: 12,
     fontWeight: '700',
     letterSpacing: 2,
     textTransform: 'uppercase',
   },
 
-  // Botón secundario — transparente con borde gris (maestro)
+  // Botón secundario — transparente con borde
   btnSecondary: {
     width: '100%',
     paddingVertical: 17,
@@ -142,24 +161,24 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
 
-  // Texto del botón secundario
+  // Texto botón secundario
   btnSecondaryText: {
     color: '#777777',
-    fontSize: 13,
+    fontSize: 12,
     fontWeight: '700',
     letterSpacing: 2,
     textTransform: 'uppercase',
   },
 
-  // Contenedor del pie de pantalla
+  // Footer
   footer: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    marginTop: 28,
+    marginTop: 8,
   },
 
-  // Punto guinda decorativo del footer
+  // Punto guinda
   dot: {
     width: 6,
     height: 6,
@@ -167,7 +186,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#9e2323',
   },
 
-  // Texto institucional del footer
+  // Texto footer
   footerText: {
     fontSize: 10,
     color: '#333333',
@@ -176,4 +195,3 @@ const styles = StyleSheet.create({
   },
 
 });
-//hola o

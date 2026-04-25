@@ -209,7 +209,7 @@ const styles = StyleSheet.create({
 
   // Etiqueta roja pequeña con letras separadas
   tag: {
-    fontSize: 10,
+    fontSize: 25,
     letterSpacing: 4,
     color: '#9e2323',
     textTransform: 'uppercase',
@@ -218,7 +218,7 @@ const styles = StyleSheet.create({
 
   // Título grande en itálica
   title: {
-    fontSize: 42,
+    fontSize: 60,
     fontWeight: '900',
     color: '#ffffff',
     fontStyle: 'italic',
@@ -233,7 +233,7 @@ const styles = StyleSheet.create({
 
   // Label encima de cada input
   label: {
-    fontSize: 10,
+    fontSize: 15,
     letterSpacing: 2,
     color: '#666666',
     textTransform: 'uppercase',
@@ -297,7 +297,7 @@ const styles = StyleSheet.create({
   // Texto volver en gris discreto
   backText: {
     color: '#444444',
-    fontSize: 12,
+    fontSize: 25,
     letterSpacing: 1,
   },
 });

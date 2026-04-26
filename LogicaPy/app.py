@@ -14,23 +14,6 @@ app = Flask(__name__, static_folder=dist_folder, static_url_path='')
 
 CORS(app)  # Habilita CORS para todas las rutas
 
-
-
-
-def requiere_rol(*roles_permitidos):
-    def decorador(f):
-        @wraps(f)
-        def wrapper(*args, **kwargs):
-            rol = request.headers.get('X-Rol')
-            if not rol or int(rol) not in roles_permitidos:
-                return jsonify({"status": "error", "mensaje": "Acceso denegado"}), 403
-            return f(*args, **kwargs)
-        return wrapper
-    return decorador
-
-
-
-
 @app.route('/')
 def serve_index():
     return send_from_directory(app.static_folder, 'index.html')
@@ -250,96 +233,74 @@ if __name__ == "__main__":
     # --- NUEVAS RUTAS PARA GESTIÓN DE CALIFICACIONES (MAESTRO) ---
 
 @app.route('/api/maestro/calificaciones/<no_maestro>', methods=['GET'])
-def obtener_alumnos_maestro(no_maestro):
+def obtener_alumnos_maestro(maestro_id):
     conexion = obtener_conexion()
-    if conexion is None:
-        return jsonify([]), 500 # Si la BD falla, manda lista vacía para no romper el .map
-
     try:
         with conexion.cursor() as cursor:
-            # Tu SQL está bien, pero vamos a asegurar los parámetros
-            sql_query = """
+            # Seleccionamos los datos del estudiante y sus parciales directos
+            sql = """
                 SELECT 
-                    e.no_control, e.nombre, e.ap_pat, 
-                    MAX(CASE WHEN c.parcial = 1 THEN c.nota END) as p1,
-                    MAX(CASE WHEN c.parcial = 2 THEN c.nota END) as p2,
-                    MAX(CASE WHEN c.parcial = 3 THEN c.nota END) as p3
+                    e.no_control, e.nombre, e.ap_paterno, 
+                    c.primer_parcial, c.segundo_parcial, c.tercer_parcial
                 FROM estudiante e
                 JOIN calificaciones c ON e.estudiante_id = c.estudiante_id
-                JOIN clases cl ON c.clase_id = cl.clase_id
-                WHERE cl.no_maestro = %s
-                GROUP BY e.no_control, e.nombre, e.ap_pat
-                ORDER BY e.ap_pat ASC
+                WHERE c.maestro_id = %s
+                ORDER BY e.ap_paterno ASC
             """
-            cursor.execute(sql_query, (no_maestro,))
+            cursor.execute(sql, (maestro_id,))
             resultados = cursor.fetchall()
 
             lista_alumnos = []
             for r in resultados:
                 lista_alumnos.append({
                     "no_control": r[0],
-                    "nombre": f"{r[2]} {r[1]}",
-                    "p1": float(r[3]) if r[3] is not None else 0.0,
-                    "p2": float(r[4]) if r[4] is not None else 0.0,
-                    "p3": float(r[5]) if r[5] is not None else 0.0
+                    "nombre": f"{r[2]} {r[1]}", # Apellido + Nombre
+                    "p1": float(r[3]) if r[3] else 0.0,
+                    "p2": float(r[4]) if r[4] else 0.0,
+                    "p3": float(r[5]) if r[5] else 0.0
                 })
-
             return jsonify(lista_alumnos), 200
-
     except Exception as e:
-        print(f"Error en calificaciones maestro: {e}")
-        # IMPORTANTE: Devolver lista vacía o manejar el error para que el frontend no truene
-        return jsonify([]), 500 
+        print(f"Error: {e}")
+        return jsonify([]), 500
     finally:
-        if conexion:
-            conexion.close()
+        conexion.close()
 
 
 @app.route('/api/maestro/actualizar_nota', methods=['POST'])
 def actualizar_nota():
-    """Recibe los cambios de la App y actualiza la BD."""
-    datos = request.json
-    no_control = datos.get('no_control')
+    datos_recibidos = request.json
+    lista_alumnos = datos_recibidos.get('alumnos', [])
     
-    # Mapeo de parciales a sus nuevas notas
-    notas_nuevas = {
-        1: datos.get('p1'),
-        2: datos.get('p2'),
-        3: datos.get('p3')
-    }
-
     conexion = obtener_conexion()
     try:
         with conexion.cursor() as cursor:
-            # 1. Obtenemos el ID interno del estudiante
-            cursor.execute("SELECT estudiante_id FROM estudiante WHERE no_control = %s", (no_control,))
-            resultado = cursor.fetchone()
-            
-            if not resultado:
-                return jsonify({"status": "error", "mensaje": "Alumno no encontrado"}), 404
-            
-            est_id = resultado[0]
-
-            # 2. Actualizamos cada parcial. 
-            # Nota: Esto asume que el registro ya existe en la tabla calificaciones.
-            for parcial, nota in notas_nuevas.items():
-                if nota is not None:
+            for alumno in lista_alumnos:
+                # Buscamos el estudiante_id usando el no_control que viene del front
+                cursor.execute("SELECT estudiante_id FROM estudiante WHERE no_control = %s", (alumno.get('no_control'),))
+                res = cursor.fetchone()
+                
+                if res:
+                    est_id = res[0]
+                    # Actualizamos las 3 columnas de una vez
                     sql_update = """
                         UPDATE calificaciones 
-                        SET nota = %s 
-                        WHERE estudiante_id = %s AND parcial = %s
+                        SET primer_parcial = %s, segundo_parcial = %s, tercer_parcial = %s
+                        WHERE estudiante_id = %s
                     """
-                    cursor.execute(sql_update, (nota, est_id, parcial))
+                    cursor.execute(sql_update, (
+                        alumno.get('p1'), 
+                        alumno.get('p2'), 
+                        alumno.get('p3'), 
+                        est_id
+                    ))
             
             conexion.commit()
-            return jsonify({"status": "success", "mensaje": "Calificaciones guardadas"}), 200
-
+            return jsonify({"status": "success"}), 200
     except Exception as e:
-        print(f"Error al actualizar: {e}")
         return jsonify({"status": "error", "mensaje": str(e)}), 500
     finally:
         conexion.close()
-
 # --- NUEVA RUTA PARA QUE EL ALUMNO VEA SU BOLETA ---
 
 @app.route('/api/boleta/<no_control>', methods=['GET'])

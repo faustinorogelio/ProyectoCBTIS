@@ -33,9 +33,9 @@ export default function DashboardAlumno() {
   const apellido_materno = (Array.isArray(params.apellido_materno)
     ? params.apellido_materno[0] : params.apellido_materno)
     || (Array.isArray(params.ap_mat) ? params.ap_mat[0] : params.ap_mat) || '';
-  const grado = Array.isArray(params.grado) ? params.grado[0] : params.grado;
-  const turno = Array.isArray(params.turno) ? params.turno[0] : params.turno;
   const grupo = Array.isArray(params.grupo) ? params.grupo[0] : params.grupo;
+  const aula = Array.isArray(params.aula) ? params.turno[0] : params.aula;
+  const especialidad = Array.isArray(params.especialidad) ? params.especialidad[0] : params.especialidad;
   const nombreCompleto = `${nombre} ${apellido_paterno} ${apellido_materno}`.trim();
   const inicial = nombre ? nombre.charAt(0).toUpperCase() : '?';
 
@@ -115,8 +115,8 @@ export default function DashboardAlumno() {
           {/* Fila de datos rápidos: grado, grupo, turno */}
           <View style={styles.heroStats}>
             <View style={styles.hStat}>
-              <Text style={styles.hStatNum}>{grado ?? '—'}°</Text>
-              <Text style={styles.hStatLabel}>Grado</Text>
+              <Text style={styles.hStatNum}>{especialidad ?? '—'}°</Text>
+              <Text style={styles.hStatLabel}>Especialidad</Text>
             </View>
             <View style={styles.hStatSep} />
             <View style={styles.hStat}>
@@ -125,8 +125,8 @@ export default function DashboardAlumno() {
             </View>
             <View style={styles.hStatSep} />
             <View style={styles.hStat}>
-              <Text style={styles.hStatNum}>{turno ?? 'Mat'}</Text>
-              <Text style={styles.hStatLabel}>Turno</Text>
+              <Text style={styles.hStatNum}>{aula ?? 'Mat'}</Text>
+              <Text style={styles.hStatLabel}>Aula</Text>
             </View>
           </View>
         </View>

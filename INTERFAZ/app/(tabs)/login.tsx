@@ -110,16 +110,18 @@ if (esMaestro) {
   });
 } else {
   router.replace({
-    pathname: "./alumno_dashboard",
-    params: { 
-      id: datos.id,
-      nombre: datos.nombre, 
-      apellido_paterno: datos.ap_pat,
-      apellido_materno: datos.ap_mat,
-      grado: datos.grado,
-      grupo: datos.grupo,
-      numControl: usuarioID 
-    }
+      pathname: "./alumno_dashboard",
+      params: { 
+          id: datos.id,
+          nombre: datos.nombre, 
+          apellido_paterno: datos.ap_paterno, // Antes era ap_pat
+          apellido_materno: datos.ap_materno, // Antes era ap_mat
+          // grado: datos.grado, // Nota: Si no incluiste 'grado' en el SELECT, no vendrá aquí
+          grupo: datos.grupo,         // Ahora viene de la tabla grupo
+          aula: datos.aula,           // Nuevo campo disponible
+          especialidad: datos.especialidad, // Nuevo campo disponible
+          numControl: usuarioID 
+      }
   });
 }
     } catch (error) {

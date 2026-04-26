@@ -26,7 +26,7 @@ export default function RoleSelector() {
           style={styles.btnPrimary}
           onPress={() => router.push({ pathname: './login', params: { rol: 'alumno' } })}
         >
-          <Text style={styles.btnPrimaryText}>SOY ALUMNO</Text>
+          <Text style={styles.btnPrimaryText}>SOY ALUMNO O PAPÁ</Text>
         </TouchableOpacity>
 
         {/* Botón maestro — redirige igual que antes */}
@@ -34,13 +34,13 @@ export default function RoleSelector() {
           style={styles.btnSecondary}
           onPress={() => router.push({ pathname: './login', params: { rol: 'maestro' } })}
         >
-          <Text style={styles.btnSecondaryText}>SOY MAESTRO</Text>
+          <Text style={styles.btnSecondaryText}>SOY MAESTRO O DIRECTIVO</Text>
         </TouchableOpacity>
 
         {/* Pie de pantalla */}
         <View style={styles.footer}>
           <View style={styles.dot} />
-          <Text style={styles.footerText}>TECNM · CBTis 149</Text>
+          <Text style={styles.footerText}>CBTis 149</Text>
         </View>
 
       </View>

@@ -115,24 +115,32 @@ def login_alumno():
     try:
         with conexion.cursor() as cursor:
             # Buscamos si el alumno existe en la tabla que ya tienes
-            cursor.execute("SELECT * FROM estudiante WHERE no_control = %s", (no_control,))
+            cursor.execute(
+        """
+            SELECT 
+                e.estudiante_id, e.no_control, e.nombre, e.ap_paterno, e.ap_materno, 
+                g.grupo, g.aula, g.especialidad, 
+                e.contrasena, e.enLaEscuela
+            FROM estudiante e
+            INNER JOIN grupo g ON e.id_grupo = g.id_grupo
+            WHERE e.no_control = %s
+        """     , (no_control,))
+            
             alumno = cursor.fetchone()
             
             if alumno:
                 if alumno[8] == password_ingresada:
-                # Si existe, mandamos sus datos para que el frontend los use
                     return jsonify({
-
                         "id": alumno[0],
                         "no_control": alumno[1],
                         "nombre": alumno[2], 
-                        "ap_pat": alumno[3], 
-                        "ap_mat": alumno[4],
-                        "grado": alumno[5], 
-                        "grupo": alumno[6], 
-                        "turno": alumno[7],
-                        "activo": alumno[9]
-                }), 200
+                        "ap_paterno": alumno[3], 
+                        "ap_materno": alumno[4],
+                        "grupo": alumno[5],       # Viene de la tabla grupo
+                        "aula": alumno[6],        # Viene de la tabla grupo
+                        "especialidad": alumno[7], # Viene de la tabla grupo
+                        "enLaEscuela": alumno[9]
+                    }), 200
                 
                 else:
                     return jsonify({
@@ -243,16 +251,16 @@ if __name__ == "__main__":
 
 @app.route('/api/maestro/calificaciones/<no_maestro>', methods=['GET'])
 def obtener_alumnos_maestro(no_maestro):
-    """Obtiene la lista de alumnos y sus notas para un maestro específico."""
     conexion = obtener_conexion()
+    if conexion is None:
+        return jsonify([]), 500 # Si la BD falla, manda lista vacía para no romper el .map
+
     try:
         with conexion.cursor() as cursor:
-            # Esta consulta agrupa las notas por alumno para mostrarlas en una sola fila (P1, P2, P3)
+            # Tu SQL está bien, pero vamos a asegurar los parámetros
             sql_query = """
                 SELECT 
-                    e.no_control, 
-                    e.nombre, 
-                    e.ap_pat, 
+                    e.no_control, e.nombre, e.ap_pat, 
                     MAX(CASE WHEN c.parcial = 1 THEN c.nota END) as p1,
                     MAX(CASE WHEN c.parcial = 2 THEN c.nota END) as p2,
                     MAX(CASE WHEN c.parcial = 3 THEN c.nota END) as p3
@@ -270,7 +278,7 @@ def obtener_alumnos_maestro(no_maestro):
             for r in resultados:
                 lista_alumnos.append({
                     "no_control": r[0],
-                    "nombre": f"{r[2]} {r[1]}", # Apellido Paterno + Nombre
+                    "nombre": f"{r[2]} {r[1]}",
                     "p1": float(r[3]) if r[3] is not None else 0.0,
                     "p2": float(r[4]) if r[4] is not None else 0.0,
                     "p3": float(r[5]) if r[5] is not None else 0.0
@@ -280,9 +288,11 @@ def obtener_alumnos_maestro(no_maestro):
 
     except Exception as e:
         print(f"Error en calificaciones maestro: {e}")
-        return jsonify({"status": "error", "mensaje": str(e)}), 500
+        # IMPORTANTE: Devolver lista vacía o manejar el error para que el frontend no truene
+        return jsonify([]), 500 
     finally:
-        conexion.close()
+        if conexion:
+            conexion.close()
 
 
 @app.route('/api/maestro/actualizar_nota', methods=['POST'])

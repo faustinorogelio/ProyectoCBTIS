@@ -60,7 +60,7 @@ def ingresarMaestro():
     conexion = obtener_conexion()
     try:
         with conexion.cursor() as cursor:
-            cursor.execute("SELECT nombre,ap_paterno,ap_materno,contrasena FROM maestros WHERE no_maestro= %s", (numero_Maestro,))
+            cursor.execute("SELECT nombre,ap_paterno,ap_materno,contrasena,esAdmin FROM maestros WHERE no_maestro= %s", (numero_Maestro,))
             maestro = cursor.fetchone()
             if maestro is not None:
                 if maestro[3] == password_ingresada:
@@ -69,6 +69,7 @@ def ingresarMaestro():
                         "nombreProfesor": maestro[0],
                         "ap_pat":maestro[1],
                         "ap_mat":maestro[2],
+                        "esAdmin": maestro[4],
                         "mensaje": "Profesor encontrado"
                     }),200
                 else:
@@ -306,22 +307,50 @@ def actualizar_nota():
 @app.route('/api/boleta/<no_control>', methods=['GET'])
 def obtener_boleta_alumno(no_control):
     conexion = obtener_conexion()
+    if conexion is None:
+        return jsonify({"error": "Error de conexión"}), 500
+        
     try:
         with conexion.cursor() as cursor:
+            # Seleccionamos la materia de la tabla clases 
+            # y los tres parciales de la tabla calificaciones
             sql = """
-                SELECT cl.nombre_clase, c.parcial, c.nota 
+                SELECT 
+                    cl.materia, 
+                    c.primer_parcial, 
+                    c.segundo_parcial, 
+                    c.tercer_parcial
                 FROM calificaciones c
                 JOIN estudiante e ON c.estudiante_id = e.estudiante_id
-                JOIN clases cl ON c.clase_id = cl.clase_id
+                JOIN clases cl ON c.id_grupo = e.id_grupo 
                 WHERE e.no_control = %s
-                ORDER BY cl.nombre_clase, c.parcial
             """
+            # NOTA: He unido clases por id_grupo para que el alumno vea 
+            # las materias que le corresponden a su grupo.
+            
             cursor.execute(sql, (no_control,))
             rows = cursor.fetchall()
             
-            boleta = [{"materia": r[0], "parcial": r[1], "nota": float(r[2])} for r in rows]
+            # Formateamos la boleta para que el frontend reciba una lista de materias con sus notas
+            boleta = []
+            for r in rows:
+                p1 = float(r[1]) if r[1] is not None else 0.0
+                p2 = float(r[2]) if r[2] is not None else 0.0
+                p3 = float(r[3]) if r[3] is not None else 0.0
+                promedio = round((p1 + p2 + p3) / 3, 1)
+
+                boleta.append({
+                    "materia": r[0],
+                    "p1": p1,
+                    "p2": p2,
+                    "p3": p3,
+                    "promedio": promedio
+                })
+                
             return jsonify(boleta), 200
+
     except Exception as e:
+        print(f"Error al obtener boleta: {e}")
         return jsonify({"error": str(e)}), 500
     finally:
         conexion.close()

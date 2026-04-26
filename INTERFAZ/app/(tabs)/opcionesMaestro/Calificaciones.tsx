@@ -66,7 +66,7 @@ export default function Calificaciones() {
       <ScrollView contentContainerStyle={styles.container}>
         
         <View style={styles.headerRow}>
-          <Text style={styles.title}>📊 Calificaciones Reales</Text>
+          <Text style={styles.title}>📊 Calificaciones</Text>
           <TouchableOpacity style={styles.saveBtn} onPress={guardarCambios}>
             <Text style={styles.saveBtnText}>GUARDAR 💾</Text>
           </TouchableOpacity>

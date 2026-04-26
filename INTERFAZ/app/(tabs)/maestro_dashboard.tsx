@@ -26,19 +26,31 @@ export default function DashboardMaestro() {
   const params = useLocalSearchParams();
   const router = useRouter();
 
-  // ---- Extraer parámetros de la ruta ----
-  const rawEmpleado = params.numEmpleado ?? params.id_empleado ?? params.id ?? '';
+ // ---- Extraer parámetros de la ruta ----
+  const rawEmpleado = params.numEmpleado ?? params.id ?? '';
   const numEmpleado = Array.isArray(rawEmpleado) ? rawEmpleado[0] : String(rawEmpleado);
 
-  const rawNombre   = params.nombre ?? params.name ?? params.n ?? '';
-  const n           = Array.isArray(rawNombre) ? rawNombre[0] : String(rawNombre);
+  const rawNombre = params.nombre ?? '';
+  const n = Array.isArray(rawNombre) ? rawNombre[0] : String(rawNombre);
 
-  const rawApellido = params.apellido ?? params.apellidos ?? params.ap ?? '';
-  const ap          = Array.isArray(rawApellido) ? rawApellido[0] : String(rawApellido);
+  // Extraer apellidos por separado
+  const rawApPat = params.apellido_paterno ?? '';
+  const apPaterno = Array.isArray(rawApPat) ? rawApPat[0] : String(rawApPat);
+  
+  const rawApMat = params.apellido_materno ?? '';
+  const apMaterno = Array.isArray(rawApMat) ? rawApMat[0] : String(rawApMat);
 
-  const rawMateria  = params.materia ?? params.asignatura ?? '';
-  const materia     = Array.isArray(rawMateria) ? rawMateria[0] : String(rawMateria) || undefined;
+  const ap = `${apPaterno} ${apMaterno}`.trim();
 
+  const rawMateria = params.materia ?? '';
+  const materia = Array.isArray(rawMateria) ? rawMateria[0] : String(rawMateria) || undefined;
+
+
+  // --- LÓGICA DE ADMINISTRADOR ---
+  // Recibimos datos.esAdmin que usualmente es 1 o 0 desde MySQL
+  const rawAdmin = params.esAdmin ?? '0';
+  const esAdmin = (Array.isArray(rawAdmin) ? rawAdmin[0] : String(rawAdmin)) === '1';
+  
   // Inicial del nombre para el avatar
   const inicial = n ? String(n).charAt(0).toUpperCase() : '?';
 
@@ -76,18 +88,28 @@ export default function DashboardMaestro() {
 
           {/* Datos del maestro */}
           <View style={styles.heroText}>
-            <Text style={styles.heroTag}>👨‍🏫 Personal Docente</Text>
-            <Text style={styles.heroName}>{n}{'\n'}{ap}</Text>
-            <View style={styles.pillsRow}>
-              <View style={styles.pillEmp}>
-                <Text style={styles.pillEmpText}>Emp. {numEmpleado}</Text>
-              </View>
-              <View style={styles.pillMat}>
-                <Text style={styles.pillMatText}>{materia ?? '—'}</Text>
+              {/* Cambia la etiqueta según el rol */}
+              <Text style={[styles.heroTag, esAdmin && { color: '#3498db' }]}>
+                {esAdmin ? '🛡️ Administrador' : '👨‍🏫 Personal Docente'}
+              </Text>
+              
+              <Text style={styles.heroName}>{n}{'\n'}{ap}</Text>
+              
+              <View style={styles.pillsRow}>
+                <View style={styles.pillEmp}>
+                  <Text style={styles.pillEmpText}>ID: {numEmpleado}</Text>
+                </View>
+                
+                {/* Solo mostramos la materia si NO es administrador */}
+                {!esAdmin && (
+                  <View style={styles.pillMat}>
+                    <Text style={styles.pillMatText}>{materia ?? 'Sin materia'}</Text>
+                  </View>
+                )}
               </View>
             </View>
           </View>
-        </View>
+        
 
         {/* ---- Grid 2x2 de estadísticas ---- */}
         <View style={styles.statsGrid}>

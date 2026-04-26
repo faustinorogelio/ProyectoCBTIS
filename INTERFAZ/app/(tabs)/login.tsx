@@ -103,9 +103,11 @@ if (esMaestro) {
     params: { 
       // --- AJUSTE AQUÍ: Coincidir con lo que envía login_maestro en app.py ---
       nombre: datos.nombreProfesor, 
-      apellido_paterno: datos.ap_pat,
-      apellido_materno: datos.ap_mat,
+      apellido_paterno: datos.ap_paterno,
+      apellido_materno: datos.ap_materno,
+      esAdmin: datos.esAdmin,
       numEmpleado: usuarioID // Usamos el ID con el que se logueó
+
     }
   });
 } else {

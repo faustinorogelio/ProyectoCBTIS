@@ -1,57 +1,127 @@
-import React from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, ScrollView } from 'react-native';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+// ============================================================
+// opcionesAlumno/Boleta.tsx - INTEGRADO
+// ============================================================
+
+import React, { useState, useEffect } from 'react'; //
+import {
+  View,
+  Text,
+  StyleSheet,
+  ScrollView,
+  ActivityIndicator,
+  Alert, // --- NUEVO: Para mostrar errores si falla el server ---
+} from 'react-native';
+import { useLocalSearchParams } from 'expo-router';
+import HamburgerAlumno from '../../../components/HamburgerAlumno';
 
 export default function Boleta() {
-  const { nombre, apellido_paterno } = useLocalSearchParams();
-  const router = useRouter();
+  const params = useLocalSearchParams();
 
-  const calificaciones = [
-    { materia: 'Matemáticas', cal: '9.5' },
-    { materia: 'Física', cal: '8.8' },
-    { materia: 'Programación', cal: '10.0' },
-    { materia: 'Inglés', cal: '9.2' },
-    { materia: 'Historia', cal: '8.5' },
-  ];
+  const nombre = (Array.isArray(params.nombre) ? params.nombre[0] : params.nombre) || '';
+  const apellido_paterno = (Array.isArray(params.apellido_paterno) ? params.apellido_paterno[0] : params.apellido_paterno) || '';
+  const apellido_materno = (Array.isArray(params.apellido_materno) ? params.apellido_materno[0] : params.apellido_materno) || '';
+  const numControl = (Array.isArray(params.numControl) ? params.numControl[0] : params.numControl) || '';
+  const grupo  = (Array.isArray(params.grupo)  ? params.grupo[0]  : params.grupo)  || '';
+  const nombreCompleto = `${nombre} ${apellido_paterno} ${apellido_materno}`.trim();
 
-  return (
-    <View style={styles.container}>
-      <TouchableOpacity onPress={() => router.back()} style={styles.backButton}>
-        <Text style={styles.backText}>← Volver al Dashboard</Text>
-      </TouchableOpacity>
+  const flatParams = Object.fromEntries(
+    Object.entries(params).map(([k, v]) => [k, Array.isArray(v) ? v[0] : v])
+  ) as Record<string, string>;
 
-      <Text style={styles.tabTitle}>📋 Boleta de Calificaciones</Text>
-      <Text style={styles.studentName}>{nombre} {apellido_paterno}</Text>
+  // -------------------------------------------------------------------------
+  // PARTE 1: DEFINICIÓN DE ESTADOS (Sensores de datos)
+  // -------------------------------------------------------------------------
+  // Aquí creamos las variables que guardarán la info que traiga Python.
+  const [calificaciones, setCalificaciones] = useState<any[]>([]); // Guarda la lista de notas
+  const [loading, setLoading] = useState(true); // Indica si todavía está cargando
 
-      <View style={styles.table}>
-        <View style={[styles.tableRow, styles.tableHeader]}>
-          <Text style={[styles.tableCell, styles.tableHeaderText]}>Materia</Text>
-          <Text style={[styles.tableCell, styles.tableHeaderText]}>Calificación</Text>
-        </View>
-        {calificaciones.map((item, i) => (
-          <View key={i} style={[styles.tableRow, i % 2 === 0 && styles.tableRowAlt]}>
-            <Text style={styles.tableCell}>{item.materia}</Text>
-            <Text style={[styles.tableCell, styles.calText]}>{item.cal}</Text>
+  // -------------------------------------------------------------------------
+  // PARTE 2: EL "GANCHO" DE CONEXIÓN (useEffect)
+  // -------------------------------------------------------------------------
+  // Esta función se dispara solita al abrir la pantalla.
+  // Busca esta parte en tu useEffect:
+useEffect(() => {
+  const obtenerNotasReal = async () => {
+    try {
+      // CAMBIAMOS LA IP POR TU URL DE RAILWAY:
+      const response = await fetch(`https://proyectocbtis-production.up.railway.app/api/boleta/${numControl}`);
+      
+      const data = await response.json();
+      setCalificaciones(data); 
+    } catch (error) {
+      console.error("Error conectando:", error);
+      Alert.alert("Error de Conexión", "No pudimos traer tus notas.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  if (numControl) { obtenerNotasReal(); }
+}, [numControl]);
+
+   return (
+    <HamburgerAlumno
+      nombre={nombre}
+      nombreCompleto={nombreCompleto}
+      numControl={numControl}
+      grupo={grupo}
+      params={flatParams}
+    >
+      <ScrollView contentContainerStyle={styles.container}>
+        <Text style={styles.title}>Boleta de Calificaciones</Text>
+
+        {/* -----------------------------------------------------------------
+            PARTE 3: LÓGICA DE VISUALIZACIÓN (Carga o Tabla)
+            ----------------------------------------------------------------- */}
+        {loading ? (
+          // Si está cargando, muestra el circulito
+          <ActivityIndicator size="large" color="#9e2323" style={{ marginTop: 50 }} />
+        ) : (
+          <View style={styles.table}>
+            {/* Encabezado (Se queda igual) */}
+            <View style={[styles.tableRow, styles.tableHeader]}>
+              <Text style={[styles.tableCell, styles.tableHeaderText, { flex: 2 }]}>Materia</Text>
+              <Text style={[styles.tableCell, styles.tableHeaderText]}>Nota</Text>
+              <Text style={[styles.tableCell, styles.tableHeaderText]}>Parcial</Text>
+            </View>
+
+            {/* -------------------------------------------------------------
+                PARTE 4: EL MAPEO REAL (Sustituye a los ejemplos estáticos)
+                ------------------------------------------------------------- */}
+            {calificaciones.length > 0 ? (
+              calificaciones.map((row, i) => (
+                <View
+                  key={i}
+                  style={[styles.tableRow, i % 2 !== 0 && styles.tableRowAlt]}
+                >
+                  <Text style={[styles.tableCell, { flex: 2 }]}>{row.materia}</Text>
+                  <Text style={[styles.tableCell, styles.calText]}>{row.nota}</Text>
+                  <Text style={styles.tableCell}>P{row.parcial}</Text>
+                </View>
+              ))
+            ) : (
+              <Text style={styles.note}>No tienes calificaciones registradas aún.</Text>
+            )}
           </View>
-        ))}
-      </View>
-      <Text style={styles.tabNote}>* Datos de ejemplo. Próximamente conectado al sistema.</Text>
-    </View>
+        )}
+
+        <Text style={styles.note}>* Datos oficiales del CBTIS 149</Text>
+
+      </ScrollView>
+    </HamburgerAlumno>
   );
 }
 
+// Los estilos se mantienen exactamente igual
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#000', paddingTop: 60, paddingHorizontal: 20 },
-  backButton: { marginBottom: 20 },
-  backText: { color: '#9e2323', fontSize: 16, fontWeight: 'bold' },
-  tabTitle: { color: '#9e2323', fontSize: 24, fontWeight: '800', marginBottom: 5 },
-  studentName: { color: '#666', fontSize: 14, marginBottom: 25, textTransform: 'uppercase' },
+  container: { flexGrow: 1, backgroundColor: '#000', paddingHorizontal: 20, paddingTop: 20, paddingBottom: 60 },
+  title: { color: '#9e2323', fontSize: 20, fontWeight: '700', marginBottom: 20 },
   table: { width: '100%', borderRadius: 12, overflow: 'hidden', borderWidth: 1, borderColor: '#222' },
-  tableHeader: { backgroundColor: '#9e2323', paddingVertical: 12 },
-  tableHeaderText: { color: '#fff', fontWeight: '700', textAlign: 'center' },
-  tableRow: { flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 15, paddingHorizontal: 16 },
-  tableRowAlt: { backgroundColor: '#111' },
-  tableCell: { color: '#ccc', fontSize: 15, flex: 1, textAlign: 'center' },
-  calText: { color: '#4caf7d', fontWeight: 'bold' },
-  tabNote: { color: '#444', fontSize: 12, marginTop: 20, textAlign: 'center' },
+  tableHeader: { backgroundColor: '#9e2323' },
+  tableHeaderText: { color: '#fff', fontWeight: '700' },
+  tableRow: { flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 12, paddingHorizontal: 16 },
+  tableRowAlt: { backgroundColor: '#1a1a1a' },
+  tableCell: { color: '#ccc', fontSize: 13, flex: 1 },
+  calText: { color: '#4caf7d', fontWeight: '700' },
+  note: { color: '#444', fontSize: 11, marginTop: 18, textAlign: 'center' },
 });

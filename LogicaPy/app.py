@@ -233,7 +233,7 @@ if __name__ == "__main__":
     # --- NUEVAS RUTAS PARA GESTIÓN DE CALIFICACIONES (MAESTRO) ---
 
 @app.route('/api/maestro/calificaciones/<no_maestro>', methods=['GET'])
-def obtener_alumnos_maestro(maestro_id):
+def obtener_alumnos_maestro(no_maestro):
     conexion = obtener_conexion()
     try:
         with conexion.cursor() as cursor:
@@ -247,7 +247,7 @@ def obtener_alumnos_maestro(maestro_id):
                 WHERE c.maestro_id = %s
                 ORDER BY e.ap_paterno ASC
             """
-            cursor.execute(sql, (maestro_id,))
+            cursor.execute(sql, (no_maestro,))
             resultados = cursor.fetchall()
 
             lista_alumnos = []

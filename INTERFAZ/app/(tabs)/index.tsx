@@ -108,7 +108,7 @@ const styles = StyleSheet.create({
 
   // Título grande
   headline: {
-    fontSize: 70,
+    fontSize: 55,
     fontWeight: '900',
     color: '#ffffff',
     fontStyle: 'italic',
@@ -118,7 +118,7 @@ const styles = StyleSheet.create({
 
   // Subtítulo 1 — Bienvenido
   subtitle1: {
-    fontSize: 35,
+    fontSize: 25,
     color: '#cccccc',
     fontWeight: '400',
     letterSpacing: 1,
@@ -127,7 +127,7 @@ const styles = StyleSheet.create({
 
   // Subtítulo 2 — Escoge tu rol
   subtitle2: {
-    fontSize: 25,
+    fontSize: 20,
     color: '#666666',
     letterSpacing: 0.5,
   },

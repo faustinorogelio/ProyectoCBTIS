@@ -115,7 +115,7 @@ export default function DashboardAlumno() {
           {/* Fila de datos rápidos: grado, grupo, turno */}
           <View style={styles.heroStats}>
             <View style={styles.hStat}>
-              <Text style={styles.hStatNum}>{especialidad ?? '—'}°</Text>
+              <Text style={styles.hStatNum}>{especialidad ?? '—'}</Text>
               <Text style={styles.hStatLabel}>Especialidad</Text>
             </View>
             <View style={styles.hStatSep} />

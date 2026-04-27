@@ -86,8 +86,12 @@ export default function DashboardAlumno() {
           <View style={styles.heroTop}>
             <View style={styles.avatarWrap}>
               {/* Círculo guinda con inicial del alumno y sombra */}
-              <View style={styles.avatar}>
-                <Text style={styles.avatarLetter}>{inicial}</Text>
+              <View style={styles.avatarWrap}>
+                <Image
+                  source={require('../../assets/images/analisamelculo.jpeg')}
+                  style={styles.avatarPhoto}
+                />
+                <View style={styles.avatarStatus} />
               </View>
               {/* Punto verde de estado "activo" */}
               <View style={styles.avatarStatus} />
@@ -599,4 +603,14 @@ noticeTime: {
 noticeRed: {},
 noticeBlue: {},
 noticeGreen: {},
+
+// Foto circular de perfil
+avatarPhoto: {
+  width: 62,
+  height: 62,
+  borderRadius: 31,
+  borderWidth: 2,
+  borderColor: 'rgba(196,48,48,0.5)',
+},
+
 });

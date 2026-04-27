@@ -86,17 +86,19 @@ export default function HamburgerAlumno({
 
   // ---- Navegación entre secciones ----
   // Parámetros comunes que se pasan a todas las pantallas
-  const sharedParams = {
-    id:               params.id,
-    nombre,
-    apellido_paterno: params.apellido_paterno,
-    apellido_materno: params.apellido_materno,
-    numControl,
-    grado:            params.grado,
-    grupo,
-    turno:            params.turno,
-    activo:           params.activo,
-  };
+    const sharedParams = {
+      id:               params.id,
+      nombre,
+      apellido_paterno: params.apellido_paterno,
+      apellido_materno: params.apellido_materno,
+      numControl,
+      grado:            params.grado,
+      grupo,
+      turno:            params.turno,
+      activo:           params.activo,
+      especialidad:     params.especialidad ?? '',
+      aula:             params.aula ?? '',
+    };
 
   const navigateTo = (tab: string) => {
     closeMenu();

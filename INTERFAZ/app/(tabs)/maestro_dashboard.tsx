@@ -80,10 +80,6 @@ export default function DashboardMaestro() {
 
           {/* Avatar circular con foto */}
           <View style={styles.avatarWrap}>
-            <Image
-              source={require('../../assets/images/elcañas.jpeg')}
-              style={styles.avatarPhoto}
-            />
             <View style={styles.avatarBadge} />
           </View>
 
@@ -308,11 +304,4 @@ const styles = StyleSheet.create({
     textTransform: 'uppercase',
   },
 
-  avatarPhoto: {
-  width: 76,
-  height: 76,
-  borderRadius: 38,
-  borderWidth: 2,
-  borderColor: 'rgba(196,48,48,0.5)',
-},
 });

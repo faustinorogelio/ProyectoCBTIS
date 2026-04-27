@@ -78,11 +78,12 @@ export default function DashboardMaestro() {
           <View style={styles.heroBg} />
           <View style={styles.heroBg2} />
 
-          {/* Avatar circular con inicial */}
+          {/* Avatar circular con foto */}
           <View style={styles.avatarWrap}>
-            <View style={styles.avatar}>
-              <Text style={styles.avatarLetter}>{inicial}</Text>
-            </View>
+            <Image
+              source={require('../../assets/images/elcañas.jpeg')}
+              style={styles.avatarPhoto}
+            />
             <View style={styles.avatarBadge} />
           </View>
 
@@ -306,4 +307,12 @@ const styles = StyleSheet.create({
     letterSpacing: 3,
     textTransform: 'uppercase',
   },
+
+  avatarPhoto: {
+  width: 76,
+  height: 76,
+  borderRadius: 38,
+  borderWidth: 2,
+  borderColor: 'rgba(196,48,48,0.5)',
+},
 });

@@ -1,61 +1,110 @@
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, TextInput, ScrollView, Switch, Alert } from 'react-native';
+import {
+  View,
+  Text,
+  StyleSheet,
+  TouchableOpacity,
+  ScrollView,
+  TextInput,
+  Alert
+} from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
 import HamburgerMaestro from '../../../components/HamburgerMaestro';
 
-export default function AdminScreen() {
+export default function AdminProtocoloACME() {
   const params = useLocalSearchParams();
-  const [seccion, setSeccion] = useState<'maestro' | 'alumno'>('maestro');
   
-  // Estados para el formulario
-  const [id, setId] = useState('');
-  const [nombre, setNombre] = useState('');
-  const [esAdmin, setEsAdmin] = useState(false);
+  // Estados de navegación interna
+  const [categoria, setCategoria] = useState<'' | 'Alumnos' | 'Maestros' | 'Grupos'>('');
+  const [accion, setAccion] = useState<'' | 'A' | 'C' | 'M' | 'E'>('');
 
-  // Datos extraídos para el HamburgerMaestro
-  const numEmpleado = String(params.numEmpleado ?? '');
+  // Datos para el Hamburger
   const n = String(params.nombre ?? '');
-  const ap = `${params.apellido ?? ''}`.trim();
-  const materia = String(params.materia ?? '');
+  const ap = `${params.apellido_paterno ?? ''} ${params.apellido_materno ?? ''}`.trim();
+  const numEmpleado = String(params.numEmpleado ?? '');
 
-  const handleGuardar = () => {
-    // Aquí irá tu fetch a /api/admin/update_user
-    Alert.alert("Guardado", `Usuario ${id} actualizado correctamente.`);
+  const resetProceso = () => {
+    setCategoria('');
+    setAccion('');
   };
 
-  return (
-    <HamburgerMaestro n={n} ap={ap} numEmpleado={numEmpleado} materia={materia} params={params}>
-      <ScrollView style={styles.container}>
-        <Text style={styles.title}>Panel Administrativo</Text>
-
-        {/* Selector de tipo */}
-        <View style={styles.tabContainer}>
-          <TouchableOpacity onPress={() => setSeccion('maestro')} style={[styles.tab, seccion === 'maestro' && styles.activeTab]}>
-            <Text style={styles.tabText}>Maestros</Text>
-          </TouchableOpacity>
-          <TouchableOpacity onPress={() => setSeccion('alumno')} style={[styles.tab, seccion === 'alumno' && styles.activeTab]}>
-            <Text style={styles.tabText}>Alumnos</Text>
-          </TouchableOpacity>
+  // Renderiza el menú principal de categorías
+  if (categoria === '') {
+    return (
+      <HamburgerMaestro n={n} ap={ap} numEmpleado={numEmpleado} params={params}>
+        <View style={styles.container}>
+          <Text style={styles.mainTitle}>PANEL ADMINISTRATIVO</Text>
+          <Text style={styles.subtitle}>Seleccione una entidad para gestionar:</Text>
+          
+          {['Alumnos', 'Maestros', 'Grupos'].map((item) => (
+            <TouchableOpacity 
+              key={item} 
+              style={styles.menuCard} 
+              onPress={() => setCategoria(item as any)}
+            >
+              <Text style={styles.menuCardText}>{item.toUpperCase()}</Text>
+              <Text style={styles.menuCardArrow}>→</Text>
+            </TouchableOpacity>
+          ))}
         </View>
+      </HamburgerMaestro>
+    );
+  }
 
-        {/* Formulario */}
-        <View style={styles.card}>
-          <Text style={styles.label}>{seccion === 'maestro' ? 'ID Empleado' : 'No. Control'}</Text>
-          <TextInput style={styles.input} value={id} onChangeText={setId} placeholder="Ingrese ID..." placeholderTextColor="#444" />
-
-          <Text style={styles.label}>Nombre</Text>
-          <TextInput style={styles.input} value={nombre} onChangeText={setNombre} placeholder="Nombre completo..." placeholderTextColor="#444" />
-
-          {seccion === 'maestro' && (
-            <View style={styles.switchRow}>
-              <Text style={styles.label}>¿Es Administrador?</Text>
-              <Switch value={esAdmin} onValueChange={setEsAdmin} trackColor={{ false: '#333', true: '#9e2323' }} />
-            </View>
-          )}
-
-          <TouchableOpacity style={styles.saveButton} onPress={handleGuardar}>
-            <Text style={styles.saveButtonText}>ACTUALIZAR INFORMACIÓN</Text>
+  // Renderiza el protocolo ACME para la categoría seleccionada
+  if (accion === '') {
+    return (
+      <HamburgerMaestro n={n} ap={ap} numEmpleado={numEmpleado} params={params}>
+        <View style={styles.container}>
+          <TouchableOpacity onPress={() => setCategoria('')}>
+            <Text style={styles.backBtn}>← Volver a Categorías</Text>
           </TouchableOpacity>
+          
+          <Text style={styles.categoryTitle}>{categoria.toUpperCase()}</Text>
+          <Text style={styles.subtitle}>Protocolo ACME - Seleccione acción:</Text>
+
+          <View style={styles.acmeGrid}>
+            {[
+              { id: 'A', label: 'AGREGAR', color: '#4caf7d' },
+              { id: 'C', label: 'CONSULTAR', color: '#3498db' },
+              { id: 'M', label: 'MODIFICAR', color: '#f0b429' },
+              { id: 'E', label: 'ELIMINAR', color: '#e05555' },
+            ].map((btn) => (
+              <TouchableOpacity 
+                key={btn.id} 
+                style={[styles.acmeBtn, { borderColor: btn.color }]} 
+                onPress={() => setAccion(btn.id as any)}
+              >
+                <Text style={[styles.acmeBtnText, { color: btn.color }]}>{btn.label}</Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+        </View>
+      </HamburgerMaestro>
+    );
+  }
+
+  // Renderiza el formulario final según Categoria + Acción
+  return (
+    <HamburgerMaestro n={n} ap={ap} numEmpleado={numEmpleado} params={params}>
+      <ScrollView contentContainerStyle={styles.container}>
+        <TouchableOpacity onPress={() => setAccion('')}>
+          <Text style={styles.backBtn}>← Volver al Protocolo</Text>
+        </TouchableOpacity>
+
+        <Text style={styles.formTitle}>{accion === 'A' ? 'NUEVO' : accion === 'C' ? 'BUSCAR' : accion === 'M' ? 'EDITAR' : 'BORRAR'} {categoria.slice(0, -1).toUpperCase()}</Text>
+        
+        <View style={styles.formCard}>
+           {/* Aquí irán los inputs específicos según la combinación (Ej: Alumnos + A) */}
+           <Text style={styles.placeholderText}>Formulario para {categoria} - Acción {accion}</Text>
+           <TextInput style={styles.input} placeholder="Identificador / No. Control" placeholderTextColor="#444" />
+           
+           <TouchableOpacity 
+            style={styles.submitBtn} 
+            onPress={() => Alert.alert("Procesando", `Ejecutando acción ${accion} en ${categoria}`)}
+           >
+             <Text style={styles.submitBtnText}>EJECUTAR OPERACIÓN</Text>
+           </TouchableOpacity>
         </View>
       </ScrollView>
     </HamburgerMaestro>
@@ -63,16 +112,30 @@ export default function AdminScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#000', padding: 20 },
-  title: { color: '#fff', fontSize: 22, fontWeight: '900', marginBottom: 20 },
-  tabContainer: { flexDirection: 'row', marginBottom: 20, backgroundColor: '#111', borderRadius: 8 },
-  tab: { flex: 1, padding: 12, alignItems: 'center' },
-  activeTab: { backgroundColor: '#9e2323', borderRadius: 8 },
-  tabText: { color: '#fff', fontWeight: 'bold' },
-  card: { backgroundColor: '#111', padding: 20, borderRadius: 12 },
-  label: { color: '#888', fontSize: 12, marginBottom: 5 },
-  input: { backgroundColor: '#000', color: '#fff', padding: 12, borderRadius: 8, marginBottom: 15, borderWidth: 1, borderColor: '#222' },
-  switchRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 },
-  saveButton: { backgroundColor: '#9e2323', padding: 15, borderRadius: 8, alignItems: 'center' },
-  saveButtonText: { color: '#fff', fontWeight: 'bold' }
+  container: { flex: 1, backgroundColor: '#000', padding: 25 },
+  mainTitle: { color: '#9e2323', fontSize: 24, fontWeight: '900', letterSpacing: 2, marginBottom: 5 },
+  categoryTitle: { color: '#fff', fontSize: 28, fontWeight: '900', fontStyle: 'italic', marginBottom: 5 },
+  subtitle: { color: '#555', fontSize: 12, textTransform: 'uppercase', letterSpacing: 1, marginBottom: 30 },
+  menuCard: { 
+    backgroundColor: '#0a0a0a', 
+    borderWidth: 1, 
+    borderColor: '#1a1a1a', 
+    padding: 20, 
+    borderRadius: 12, 
+    flexDirection: 'row', 
+    justifyContent: 'space-between', 
+    marginBottom: 15 
+  },
+  menuCardText: { color: '#fff', fontWeight: '700', letterSpacing: 2 },
+  menuCardArrow: { color: '#9e2323', fontWeight: '900' },
+  backBtn: { color: '#9e2323', fontSize: 12, marginBottom: 20, fontWeight: 'bold' },
+  acmeGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 15 },
+  acmeBtn: { width: '47%', paddingVertical: 30, borderWidth: 1, borderRadius: 12, alignItems: 'center' },
+  acmeBtnText: { fontWeight: '900', fontSize: 12, letterSpacing: 1 },
+  formTitle: { color: '#fff', fontSize: 20, fontWeight: '800', marginBottom: 20 },
+  formCard: { backgroundColor: '#0a0a0a', padding: 20, borderRadius: 15, borderWidth: 1, borderColor: '#111' },
+  placeholderText: { color: '#444', marginBottom: 20, textAlign: 'center' },
+  input: { backgroundColor: '#000', color: '#fff', padding: 15, borderRadius: 8, borderWidth: 1, borderColor: '#222', marginBottom: 20 },
+  submitBtn: { backgroundColor: '#9e2323', padding: 18, borderRadius: 8, alignItems: 'center' },
+  submitBtnText: { color: '#fff', fontWeight: '900', letterSpacing: 2 },
 });

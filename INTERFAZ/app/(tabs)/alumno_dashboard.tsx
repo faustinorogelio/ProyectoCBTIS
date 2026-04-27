@@ -56,14 +56,24 @@ export default function DashboardAlumno() {
   const qrUrl = `https://proyectocbtis-production.up.railway.app/api/get_qr/${numControl}/${aleatorio}`;
 
   return (
+// ✅ DESPUÉS — todos los parámetros se conservan siempre
     <HamburgerAlumno
       nombre={nombre}
       nombreCompleto={nombreCompleto}
       numControl={numControl ?? ''}
       grupo={grupo ?? ''}
-      params={Object.fromEntries(
-        Object.entries(params).map(([k, v]) => [k, Array.isArray(v) ? v[0] : v])
-      )}
+      params={{
+        ...Object.fromEntries(
+          Object.entries(params).map(([k, v]) => [k, Array.isArray(v) ? v[0] : v])
+        ),
+        especialidad: especialidad ?? '',
+        aula: aula ?? '',
+        nombre: nombre,
+        apellido_paterno: apellido_paterno,
+        apellido_materno: apellido_materno,
+        numControl: numControl ?? '',
+        grupo: grupo ?? '',
+      }}
     >
       <ScrollView contentContainerStyle={styles.container}>
 

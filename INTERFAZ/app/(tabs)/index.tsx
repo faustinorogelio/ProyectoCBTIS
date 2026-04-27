@@ -16,7 +16,12 @@ export default function RoleSelector() {
       </View>
 
       {/* CENTRO — logo (falta agregarlo)*/}
-
+      <View style={styles.center}>
+        <Image
+          source={require('../../assets/images/logo-cbtis..png')}
+          style={styles.logo}
+        />
+      </View>
 
       {/* DERECHA — botones */}
       <View style={styles.right}>

@@ -100,7 +100,7 @@ export default function DashboardAlumno() {
               <View style={styles.avatarWrap}>
                 {!fotoError ? (
                   <Image
-                    source={{ uri: `https://proyectocbtis-production.up.railway.app/api/foto_alumno/${numControl}` }}
+                    source={{ uri: `https://proyectocbtis-production.up.railway.app/api/get_foto/${numControl}` }}
                     style={styles.avatarPhoto}
                     onError={() => setFotoError(true)}
                   />

@@ -36,7 +36,6 @@ export default function AdminProtocoloACME() {
   // Estados para subida de foto de alumno
   const [noControlFoto, setNoControlFoto] = useState('');
   const [fotoUri, setFotoUri]             = useState<string | null>(null);
-  const [fotoBase64, setFotoBase64]       = useState<string | null>(null);
   const [subiendoFoto, setSubiendoFoto]   = useState(false);
 
   // Seleccionar imagen de la galería
@@ -51,12 +50,10 @@ export default function AdminProtocoloACME() {
       allowsEditing: true,
       aspect: [1, 1],
       quality: 0.7,
-      base64: true,
     });
     if (!resultado.canceled && resultado.assets.length > 0) {
       const asset = resultado.assets[0];
       setFotoUri(asset.uri);
-      setFotoBase64(asset.base64 ?? null);
     }
   };
 
@@ -66,23 +63,28 @@ export default function AdminProtocoloACME() {
       Alert.alert('Error', 'Ingresa el número de control del alumno.');
       return;
     }
-    if (!fotoBase64) {
+    if (!fotoUri) {
       Alert.alert('Error', 'Selecciona una foto primero.');
       return;
     }
     setSubiendoFoto(true);
     try {
-      const respuesta = await fetch(`${API_BASE}/api/admin/foto_alumno/${noControlFoto.trim()}`, {
+      const formData = new FormData();
+      formData.append('foto', {
+        uri: fotoUri,
+        name: 'foto.jpg',
+        type: 'image/jpeg',
+      } as any);
+
+      const respuesta = await fetch(`${API_BASE}/api/upload_foto/${noControlFoto.trim()}`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ foto_base64: fotoBase64 }),
+        body: formData,
       });
       const json = await respuesta.json();
       if (respuesta.ok) {
         Alert.alert('✅ Listo', `Foto del alumno ${noControlFoto} actualizada correctamente.`);
         setNoControlFoto('');
         setFotoUri(null);
-        setFotoBase64(null);
       } else {
         Alert.alert('Error', json.mensaje ?? 'No se pudo subir la foto.');
       }
@@ -157,7 +159,9 @@ export default function AdminProtocoloACME() {
           <Text style={styles.backBtn}>← Volver al Protocolo</Text>
         </TouchableOpacity>
 
-        <Text style={styles.formTitle}>{accion === 'A' ? 'NUEVO' : accion === 'C' ? 'BUSCAR' : accion === 'M' ? 'EDITAR' : 'BORRAR'} {categoria.slice(0, -1).toUpperCase()}</Text>
+        <Text style={styles.formTitle}>
+          {accion === 'A' ? 'NUEVO' : accion === 'C' ? 'BUSCAR' : accion === 'M' ? 'EDITAR' : 'BORRAR'} {categoria.slice(0, -1).toUpperCase()}
+        </Text>
         
         {categoria === 'Alumnos' && accion === 'M' ? (
           <View style={styles.formCard}>
@@ -206,7 +210,6 @@ export default function AdminProtocoloACME() {
           </View>
         ) : (
           <View style={styles.formCard}>
-            {/* Aquí irán los inputs específicos según la combinación (Ej: Alumnos + A) */}
             <Text style={styles.placeholderText}>Formulario para {categoria} - Acción {accion}</Text>
             <TextInput style={styles.input} placeholder="Identificador / No. Control" placeholderTextColor="#444" />
             

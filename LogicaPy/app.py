@@ -4,11 +4,16 @@ from conexiones.conexion import obtener_conexion
 from datetime import datetime
 from flask_cors import CORS
 import os
+import base64
 from functools import wraps 
 # Localizar la carpeta dist
 base_dir = os.path.dirname(os.path.abspath(__file__))
 # Si app.py está en logicapy/, subimos un nivel para ir a INTERFAZ/dist
 dist_folder = os.path.abspath(os.path.join(base_dir, "..", "INTERFAZ", "dist"))
+
+# Carpeta para guardar fotos de perfil de alumnos
+fotos_folder = os.path.join(base_dir, 'fotos_alumnos')
+os.makedirs(fotos_folder, exist_ok=True)
 
 app = Flask(__name__, static_folder=dist_folder, static_url_path='')
 
@@ -26,7 +31,6 @@ def login_page():
 @app.route('/<path:path>')
 def send_static(path):
     return send_from_directory(os.path.join(app.static_folder, '_expo'), path)
-
 
 
 
@@ -224,6 +228,47 @@ def obtener_historial(no_control):
         return jsonify({"status": "error", "mensaje": str(e)}), 500
     finally:
         conexion.close()
+
+# ── FOTOS DE PERFIL DE ALUMNOS ──
+# El admin sube la foto, el dashboard del alumno la descarga
+
+@app.route('/api/admin/foto_alumno/<no_control>', methods=['POST'])
+def subir_foto_alumno(no_control):
+    try:
+        conexion = obtener_conexion()
+        with conexion.cursor() as cursor:
+            cursor.execute("SELECT no_control FROM estudiante WHERE no_control = %s", (no_control,))
+            alumno = cursor.fetchone()
+        conexion.close()
+
+        if not alumno:
+            return jsonify({"status": "error", "mensaje": "Alumno no encontrado"}), 404
+
+        datos = request.json
+        foto_b64 = datos.get("foto_base64", "")
+        if not foto_b64:
+            return jsonify({"status": "error", "mensaje": "No se recibió imagen"}), 400
+
+        if "," in foto_b64:
+            foto_b64 = foto_b64.split(",", 1)[1]
+
+        imagen_bytes = base64.b64decode(foto_b64)
+        ruta_foto = os.path.join(fotos_folder, f"{no_control}.jpg")
+        with open(ruta_foto, "wb") as f:
+            f.write(imagen_bytes)
+
+        return jsonify({"status": "ok", "mensaje": "Foto guardada correctamente"}), 200
+
+    except Exception as e:
+        return jsonify({"status": "error", "mensaje": str(e)}), 500
+
+
+@app.route('/api/foto_alumno/<no_control>', methods=['GET'])
+def obtener_foto_alumno(no_control):
+    ruta_foto = os.path.join(fotos_folder, f"{no_control}.jpg")
+    if os.path.exists(ruta_foto):
+        return send_from_directory(fotos_folder, f"{no_control}.jpg")
+    return jsonify({"status": "error", "mensaje": "Foto no encontrada"}), 404
 
 if __name__ == "__main__":
     

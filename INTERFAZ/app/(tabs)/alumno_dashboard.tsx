@@ -16,6 +16,7 @@ export default function DashboardAlumno() {
   // ============================================================
   const [hasMounted, setHasMounted] = useState(false);
   const [aleatorio, setAleatorio]   = useState('');
+  const [fotoError, setFotoError]   = useState(false);
   const params = useLocalSearchParams();
   const router = useRouter();
 
@@ -95,12 +96,19 @@ export default function DashboardAlumno() {
           {/* Fila superior: avatar + nombre + pills */}
           <View style={styles.heroTop}>
             <View style={styles.avatarWrap}>
-              {/* Círculo guinda con inicial del alumno y sombra */}
+              {/* Foto de perfil: carga desde el servidor; si no existe muestra la inicial */}
               <View style={styles.avatarWrap}>
-                <Image
-                  source={require('../../assets/images/analisamelculo.jpeg')}
-                  style={styles.avatarPhoto}
-                />
+                {!fotoError ? (
+                  <Image
+                    source={{ uri: `https://proyectocbtis-production.up.railway.app/api/foto_alumno/${numControl}` }}
+                    style={styles.avatarPhoto}
+                    onError={() => setFotoError(true)}
+                  />
+                ) : (
+                  <View style={styles.avatar}>
+                    <Text style={styles.avatarLetter}>{inicial}</Text>
+                  </View>
+                )}
                 <View style={styles.avatarStatus} />
               </View>
               {/* Punto verde de estado "activo" */}

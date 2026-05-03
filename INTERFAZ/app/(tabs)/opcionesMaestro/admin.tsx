@@ -6,10 +6,15 @@ import {
   TouchableOpacity,
   ScrollView,
   TextInput,
-  Alert
+  Alert,
+  Image,
+  ActivityIndicator,
 } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
+import * as ImagePicker from 'expo-image-picker';
 import HamburgerMaestro from '../../../components/HamburgerMaestro';
+
+const API_BASE = 'https://proyectocbtis-production.up.railway.app';
 
 export default function AdminProtocoloACME() {
   const params = useLocalSearchParams();
@@ -26,6 +31,66 @@ export default function AdminProtocoloACME() {
   const resetProceso = () => {
     setCategoria('');
     setAccion('');
+  };
+
+  // Estados para subida de foto de alumno
+  const [noControlFoto, setNoControlFoto] = useState('');
+  const [fotoUri, setFotoUri]             = useState<string | null>(null);
+  const [fotoBase64, setFotoBase64]       = useState<string | null>(null);
+  const [subiendoFoto, setSubiendoFoto]   = useState(false);
+
+  // Seleccionar imagen de la galería
+  const seleccionarFoto = async () => {
+    const permiso = await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (!permiso.granted) {
+      Alert.alert('Permiso requerido', 'Se necesita acceso a la galería para seleccionar una foto.');
+      return;
+    }
+    const resultado = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ['images'],
+      allowsEditing: true,
+      aspect: [1, 1],
+      quality: 0.7,
+      base64: true,
+    });
+    if (!resultado.canceled && resultado.assets.length > 0) {
+      const asset = resultado.assets[0];
+      setFotoUri(asset.uri);
+      setFotoBase64(asset.base64 ?? null);
+    }
+  };
+
+  // Enviar foto al servidor
+  const subirFoto = async () => {
+    if (!noControlFoto.trim()) {
+      Alert.alert('Error', 'Ingresa el número de control del alumno.');
+      return;
+    }
+    if (!fotoBase64) {
+      Alert.alert('Error', 'Selecciona una foto primero.');
+      return;
+    }
+    setSubiendoFoto(true);
+    try {
+      const respuesta = await fetch(`${API_BASE}/api/admin/foto_alumno/${noControlFoto.trim()}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ foto_base64: fotoBase64 }),
+      });
+      const json = await respuesta.json();
+      if (respuesta.ok) {
+        Alert.alert('✅ Listo', `Foto del alumno ${noControlFoto} actualizada correctamente.`);
+        setNoControlFoto('');
+        setFotoUri(null);
+        setFotoBase64(null);
+      } else {
+        Alert.alert('Error', json.mensaje ?? 'No se pudo subir la foto.');
+      }
+    } catch (e) {
+      Alert.alert('Error de red', 'No se pudo conectar al servidor.');
+    } finally {
+      setSubiendoFoto(false);
+    }
   };
 
   // Renderiza el menú principal de categorías
@@ -94,18 +159,65 @@ export default function AdminProtocoloACME() {
 
         <Text style={styles.formTitle}>{accion === 'A' ? 'NUEVO' : accion === 'C' ? 'BUSCAR' : accion === 'M' ? 'EDITAR' : 'BORRAR'} {categoria.slice(0, -1).toUpperCase()}</Text>
         
-        <View style={styles.formCard}>
-           {/* Aquí irán los inputs específicos según la combinación (Ej: Alumnos + A) */}
-           <Text style={styles.placeholderText}>Formulario para {categoria} - Acción {accion}</Text>
-           <TextInput style={styles.input} placeholder="Identificador / No. Control" placeholderTextColor="#444" />
-           
-           <TouchableOpacity 
-            style={styles.submitBtn} 
-            onPress={() => Alert.alert("Procesando", `Ejecutando acción ${accion} en ${categoria}`)}
-           >
-             <Text style={styles.submitBtnText}>EJECUTAR OPERACIÓN</Text>
-           </TouchableOpacity>
-        </View>
+        {categoria === 'Alumnos' && accion === 'M' ? (
+          <View style={styles.formCard}>
+            <Text style={styles.fotoSectionTitle}>📷 FOTO DE PERFIL</Text>
+            <Text style={styles.fotoSectionSub}>Asignar o actualizar la foto de perfil de un alumno</Text>
+
+            <Text style={styles.fotoLabel}>Número de Control</Text>
+            <TextInput
+              style={styles.input}
+              placeholder="Ej. 24460001"
+              placeholderTextColor="#444"
+              value={noControlFoto}
+              onChangeText={setNoControlFoto}
+              keyboardType="numeric"
+              autoCapitalize="none"
+            />
+
+            {fotoUri ? (
+              <View style={styles.fotoPreviewWrap}>
+                <Image source={{ uri: fotoUri }} style={styles.fotoPreview} />
+                <Text style={styles.fotoPreviewLabel}>Vista previa</Text>
+              </View>
+            ) : (
+              <View style={styles.fotoPlaceholder}>
+                <Text style={styles.fotoPlaceholderIcon}>👤</Text>
+                <Text style={styles.fotoPlaceholderText}>Sin foto seleccionada</Text>
+              </View>
+            )}
+
+            <TouchableOpacity style={styles.fotoSelectBtn} onPress={seleccionarFoto}>
+              <Text style={styles.fotoSelectBtnText}>
+                {fotoUri ? '🔄 CAMBIAR FOTO' : '📂 SELECCIONAR FOTO'}
+              </Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={[styles.submitBtn, subiendoFoto && styles.submitBtnDisabled]}
+              onPress={subirFoto}
+              disabled={subiendoFoto}
+            >
+              {subiendoFoto
+                ? <ActivityIndicator color="#fff" />
+                : <Text style={styles.submitBtnText}>⬆ SUBIR FOTO AL SERVIDOR</Text>
+              }
+            </TouchableOpacity>
+          </View>
+        ) : (
+          <View style={styles.formCard}>
+            {/* Aquí irán los inputs específicos según la combinación (Ej: Alumnos + A) */}
+            <Text style={styles.placeholderText}>Formulario para {categoria} - Acción {accion}</Text>
+            <TextInput style={styles.input} placeholder="Identificador / No. Control" placeholderTextColor="#444" />
+            
+            <TouchableOpacity 
+              style={styles.submitBtn} 
+              onPress={() => Alert.alert("Procesando", `Ejecutando acción ${accion} en ${categoria}`)}
+            >
+              <Text style={styles.submitBtnText}>EJECUTAR OPERACIÓN</Text>
+            </TouchableOpacity>
+          </View>
+        )}
       </ScrollView>
     </HamburgerMaestro>
   );
@@ -138,4 +250,33 @@ const styles = StyleSheet.create({
   input: { backgroundColor: '#000', color: '#fff', padding: 15, borderRadius: 8, borderWidth: 1, borderColor: '#222', marginBottom: 20 },
   submitBtn: { backgroundColor: '#9e2323', padding: 18, borderRadius: 8, alignItems: 'center' },
   submitBtnText: { color: '#fff', fontWeight: '900', letterSpacing: 2 },
+  submitBtnDisabled: { backgroundColor: '#5a1414', opacity: 0.7 },
+  fotoSectionTitle: { color: '#fff', fontSize: 16, fontWeight: '900', letterSpacing: 2, marginBottom: 4 },
+  fotoSectionSub: { color: '#555', fontSize: 10, letterSpacing: 1, marginBottom: 20 },
+  fotoLabel: { color: '#888', fontSize: 11, letterSpacing: 1, textTransform: 'uppercase', marginBottom: 8 },
+  fotoPreviewWrap: { alignItems: 'center', marginBottom: 16 },
+  fotoPreview: { width: 130, height: 130, borderRadius: 65, borderWidth: 3, borderColor: '#9e2323' },
+  fotoPreviewLabel: { color: '#555', fontSize: 10, marginTop: 8, letterSpacing: 1 },
+  fotoPlaceholder: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    height: 130,
+    borderRadius: 65,
+    borderWidth: 2,
+    borderColor: '#222',
+    borderStyle: 'dashed',
+    marginBottom: 16,
+  },
+  fotoPlaceholderIcon: { fontSize: 40, marginBottom: 6 },
+  fotoPlaceholderText: { color: '#333', fontSize: 10, letterSpacing: 1 },
+  fotoSelectBtn: {
+    backgroundColor: '#111',
+    borderWidth: 1,
+    borderColor: '#9e2323',
+    padding: 15,
+    borderRadius: 8,
+    alignItems: 'center',
+    marginBottom: 14,
+  },
+  fotoSelectBtnText: { color: '#9e2323', fontWeight: '800', fontSize: 12, letterSpacing: 1 },
 });

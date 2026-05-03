@@ -8,6 +8,8 @@ node_modules/
 web-build/
 expo-env.d.ts
 
+
+
 # Native
 .kotlin/
 *.orig.*

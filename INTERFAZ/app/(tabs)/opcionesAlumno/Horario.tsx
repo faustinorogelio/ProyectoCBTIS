@@ -1,44 +1,114 @@
+// ============================================================
+// opcionesAlumno/Horario.tsx
+// ============================================================
+// Pantalla de horario del alumno.
+// Usa HamburgerAlumno para el menú lateral.
+// ============================================================
+
 import React from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity } from 'react-native';
-import { useRouter } from 'expo-router';
+import {
+  View,
+  Text,
+  StyleSheet,
+  ScrollView,
+} from 'react-native';
+import { useLocalSearchParams } from 'expo-router';
+import HamburgerAlumno from '../../../components/HamburgerAlumno';
 
 export default function Horario() {
-  const router = useRouter();
+  const params = useLocalSearchParams();
+
+  const nombre = (Array.isArray(params.nombre) ? params.nombre[0] : params.nombre) || '';
+  const apellido_paterno = (Array.isArray(params.apellido_paterno) ? params.apellido_paterno[0] : params.apellido_paterno) || '';
+  const apellido_materno = (Array.isArray(params.apellido_materno) ? params.apellido_materno[0] : params.apellido_materno) || '';
+  const numControl = (Array.isArray(params.numControl) ? params.numControl[0] : params.numControl) || '';
+  const grupo  = (Array.isArray(params.grupo)  ? params.grupo[0]  : params.grupo)  || '';
+  const nombreCompleto = `${nombre} ${apellido_paterno} ${apellido_materno}`.trim();
+
+  const flatParams = Object.fromEntries(
+    Object.entries(params).map(([k, v]) => [k, Array.isArray(v) ? v[0] : v])
+  ) as Record<string, string>;
+
+  // ── Aquí va tu lógica real de fetch del horario ──
+  // const [horario, setHorario] = useState([]);
+  // useEffect(() => { fetch(...).then(...) }, []);
+
+  // Ejemplo de datos — reemplaza con tu API
   const dias = [
-    { dia: 'Lunes', clases: ['Matemáticas 7:00–9:00', 'Física 9:00–11:00'] },
-    { dia: 'Martes', clases: ['Programación 7:00–9:00', 'Inglés 11:00–13:00'] },
-    { dia: 'Miércoles', clases: ['Historia 8:00–10:00', 'Matemáticas 10:00–12:00'] },
-    { dia: 'Jueves', clases: ['Física 7:00–9:00', 'Programación 9:00–11:00'] },
-    { dia: 'Viernes', clases: ['Inglés 7:00–9:00', 'Historia 9:00–11:00'] },
+    { dia: 'Lunes',     clases: ['07:00 – Matemáticas', '08:00 – Física', '09:00 – Inglés'] },
+    { dia: 'Martes',    clases: ['07:00 – Programación', '09:00 – Historia'] },
+    { dia: 'Miércoles', clases: ['08:00 – Matemáticas', '10:00 – Física'] },
+    { dia: 'Jueves',    clases: ['07:00 – Inglés', '08:00 – Programación'] },
+    { dia: 'Viernes',   clases: ['07:00 – Historia', '09:00 – Matemáticas'] },
   ];
 
   return (
-    <ScrollView style={styles.container}>
-      <TouchableOpacity onPress={() => router.back()} style={styles.backButton}>
-        <Text style={styles.backText}>← Volver</Text>
-      </TouchableOpacity>
-      <Text style={styles.tabTitle}>🕐 Horario de Clases</Text>
+    <HamburgerAlumno
+      nombre={nombre}
+      nombreCompleto={nombreCompleto}
+      numControl={numControl}
+      grupo={grupo}
+      params={flatParams}
+    >
+      <ScrollView contentContainerStyle={styles.container}>
 
-      {dias.map((item, i) => (
-        <View key={i} style={styles.scheduleItem}>
-          <Text style={styles.scheduleDay}>{item.dia}</Text>
-          {item.clases.map((c, j) => (
-            <Text key={j} style={styles.scheduleClass}>• {c}</Text>
-          ))}
-        </View>
-      ))}
-      <Text style={styles.tabNote}>* Horario de ejemplo informativo.</Text>
-    </ScrollView>
+        <Text style={styles.title}>Horario</Text>
+
+        {/* ── LISTA DE DÍAS ──
+            Reemplaza `dias` con tus datos reales del API */}
+        {dias.map((item, i) => (
+          <View key={i} style={styles.scheduleItem}>
+            <Text style={styles.scheduleDay}>{item.dia}</Text>
+            {item.clases.map((clase, j) => (
+              <Text key={j} style={styles.scheduleClass}>• {clase}</Text>
+            ))}
+          </View>
+        ))}
+
+        <Text style={styles.note}>* Datos de ejemplo — conecta tu API aquí</Text>
+
+      </ScrollView>
+    </HamburgerAlumno>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#000', paddingTop: 60, paddingHorizontal: 20 },
-  backButton: { marginBottom: 20 },
-  backText: { color: '#9e2323', fontWeight: 'bold' },
-  tabTitle: { color: '#9e2323', fontSize: 24, fontWeight: '800', marginBottom: 20 },
-  scheduleItem: { backgroundColor: '#111', borderRadius: 12, padding: 16, marginBottom: 12, borderLeftWidth: 4, borderLeftColor: '#9e2323' },
-  scheduleDay: { color: '#fff', fontWeight: 'bold', fontSize: 17, marginBottom: 8 },
-  scheduleClass: { color: '#aaa', fontSize: 14, marginBottom: 4 },
-  tabNote: { color: '#444', fontSize: 12, textAlign: 'center', marginVertical: 20 },
+  container: {
+    flexGrow: 1,
+    backgroundColor: '#000',
+    paddingHorizontal: 20,
+    paddingTop: 20,
+    paddingBottom: 60,
+  },
+  title: {
+    color: '#9e2323',
+    fontSize: 20,
+    fontWeight: '700',
+    marginBottom: 20,
+  },
+  scheduleItem: {
+    backgroundColor: '#111',
+    borderRadius: 12,
+    padding: 14,
+    marginBottom: 10,
+    borderLeftWidth: 3,
+    borderLeftColor: '#9e2323',
+  },
+  scheduleDay: {
+    color: '#fff',
+    fontWeight: '700',
+    fontSize: 15,
+    marginBottom: 6,
+  },
+  scheduleClass: {
+    color: '#999',
+    fontSize: 13,
+    lineHeight: 22,
+  },
+  note: {
+    color: '#444',
+    fontSize: 11,
+    marginTop: 18,
+    textAlign: 'center',
+  },
 });

@@ -1,624 +1,634 @@
 // ============================================================
-// BLOQUE 1: IMPORTACIONES
+// BLOQUE 1: IMPORTACIONES — sin cambios
 // ============================================================
-// Se añaden: Animated (para la animación del drawer),
-// TouchableWithoutFeedback (para cerrar el menú tocando fuera),
-// Dimensions (para obtener el ancho de la pantalla),
-// useRef (para controlar la animación sin re-renders).
-// ============================================================
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
-  View,
-  Text,
-  Image,
-  StyleSheet,
-  TouchableOpacity,
-  ScrollView,
-  Animated,
-  TouchableWithoutFeedback,
-  Dimensions,
+  View, Text, Image, StyleSheet,
+  TouchableOpacity, ScrollView,
 } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
+import HamburgerAlumno from '../../components/HamburgerAlumno';
 
-// Ancho del drawer lateral y ancho total de pantalla
-const DRAWER_WIDTH = 260;
-const { width: SCREEN_WIDTH } = Dimensions.get('window');
-
-
-// ============================================================
-// BLOQUE 2: ESTADO Y PARÁMETROS
-// ============================================================
-// Se añaden 3 nuevos estados al componente:
-//   - menuOpen: controla si el drawer está visible o no.
-//   - activeTab: guarda qué pestaña está activa actualmente
-//     ('dashboard', 'boleta', 'horario' o 'registros').
-//   - drawerAnim: valor de animación que mueve el drawer
-//     de izquierda (-260px, oculto) a 0px (visible).
-// Los parámetros de ruta son exactamente los mismos que antes.
-// ============================================================
 export default function DashboardAlumno() {
+
+  // ============================================================
+  // BLOQUE 2: ESTADOS — sin cambios
+  // ============================================================
   const [hasMounted, setHasMounted] = useState(false);
-  const [menuOpen, setMenuOpen] = useState(false);
-
-
-
-  const [activeTab, setActiveTab] = useState<
-    'dashboard' | 'boleta' | 'horario' | 'registros' | 'asistencia'
-  >('dashboard');
-  const [aleatorio, setAleatorio] = useState('');
-
-  // Empieza fuera de pantalla (a la izquierda)
-  const drawerAnim = useRef(new Animated.Value(-DRAWER_WIDTH)).current;
-
+  const [aleatorio, setAleatorio]   = useState('');
+  const [fotoError, setFotoError]   = useState(false);
   const params = useLocalSearchParams();
-  const numControl = Array.isArray(params.numControl)
-    ? params.numControl[0]
-    : params.numControl;
-  const nombre = (Array.isArray(params.nombre) ? params.nombre[0] : params.nombre) || '';  
-  const grado = Array.isArray(params.grado) ? params.grado[0] : params.grado;
-  const turno = Array.isArray(params.turno) ? params.turno[0] : params.turno;
-
-  const grupo = Array.isArray(params.grupo) ? params.grupo[0] : params.grupo;
-  const apellido_paterno = (Array.isArray(params.apellido_paterno) 
-    ? params.apellido_paterno[0] 
-    : params.apellido_paterno) || (Array.isArray(params.ap_pat) ? params.ap_pat[0] : params.ap_pat) || '';
-
-  const apellido_materno = (Array.isArray(params.apellido_materno) 
-    ? params.apellido_materno[0] 
-    : params.apellido_materno) || (Array.isArray(params.ap_mat) ? params.ap_mat[0] : params.ap_mat) || '';
-  const [enPlantel, setenPlantel] = useState(params.activo === '0');
   const router = useRouter();
-  const nombreCompleto = `${nombre} ${apellido_paterno} ${apellido_materno}`.trim();  
-
 
   // ============================================================
-  // BLOQUE 3: EFECTOS
+  // BLOQUE 3: PARÁMETROS — sin cambios
+  // inicial → primera letra para el avatar circular
   // ============================================================
-  // Sin cambios respecto al original.
-  // El useEffect que activa hasMounted evita un parpadeo
-  // inicial al cargar la pantalla con Expo Router.
+  const numControl = Array.isArray(params.numControl)
+    ? params.numControl[0] : params.numControl;
+  const nombre = (Array.isArray(params.nombre)
+    ? params.nombre[0] : params.nombre) || '';
+  const apellido_paterno = (Array.isArray(params.apellido_paterno)
+    ? params.apellido_paterno[0] : params.apellido_paterno)
+    || (Array.isArray(params.ap_pat) ? params.ap_pat[0] : params.ap_pat) || '';
+  const apellido_materno = (Array.isArray(params.apellido_materno)
+    ? params.apellido_materno[0] : params.apellido_materno)
+    || (Array.isArray(params.ap_mat) ? params.ap_mat[0] : params.ap_mat) || '';
+  const grupo = Array.isArray(params.grupo) ? params.grupo[0] : params.grupo;
+  const aula = Array.isArray(params.aula) ? params.turno[0] : params.aula;
+  const especialidad = Array.isArray(params.especialidad) ? params.especialidad[0] : params.especialidad;
+  const nombreCompleto = `${nombre} ${apellido_paterno} ${apellido_materno}`.trim();
+  const inicial = nombre ? nombre.charAt(0).toUpperCase() : '?';
+
   // ============================================================
-
-
+  // BLOQUE 4: EFECTO DE MONTAJE — sin cambios
+  // ============================================================
   useEffect(() => {
     const nuevoCodigo = Math.random().toString(36).substring(2, 8).toUpperCase();
     setAleatorio(nuevoCodigo);
     setHasMounted(true);
   }, []);
 
-  if (!hasMounted) {
-    return <View style={{ flex: 1, backgroundColor: '#000' }} />;
-  }
+  if (!hasMounted) return <View style={{ flex: 1, backgroundColor: '#0a0a0a' }} />;
 
+  // ============================================================
+  // BLOQUE 5: URL DEL QR — sin cambios
+  // ============================================================
   const qrUrl = `https://proyectocbtis-production.up.railway.app/api/get_qr/${numControl}/${aleatorio}`;
 
-
-  // ============================================================
-  // BLOQUE 4: FUNCIONES DEL MENÚ HAMBURGUESA
-  // ============================================================
-  // openMenu: desliza el drawer hacia adentro (de -260 a 0)
-  //   usando una animación de 300ms y activa el overlay.
-  // closeMenu: desliza el drawer hacia afuera (de 0 a -260)
-  //   y al terminar la animación desactiva el overlay.
-  // navigateTo: cambia la pestaña activa y cierra el menú.
-  // ============================================================
-  const openMenu = () => {
-    setMenuOpen(true);
-    Animated.timing(drawerAnim, {
-      toValue: 0,
-      duration: 300,
-      useNativeDriver: true,
-    }).start();
-  };
-
-  const closeMenu = () => {
-    Animated.timing(drawerAnim, {
-      toValue: -DRAWER_WIDTH,
-      duration: 300,
-      useNativeDriver: true,
-    }).start(() => setMenuOpen(false));
-  };
-
-  const navigateTo = (tab: string) => {
-    closeMenu(); // Cerramos el menú siempre
-
-    // Mapeo de rutas para archivos externos
-    const rutasExternas: Record<string, any> = {
-      'boleta': '/opcionesAlumno/Boleta',
-      'horario': '/opcionesAlumno/Horario',
-      'registros': '/opcionesAlumno/registrosAsistencia',
-      'entrada': '/opcionesAlumno/logAsistencia', // Nuevo nombre del archivo (Pendiente)
-    };
-
-    if (rutasExternas[tab]) {
-      router.push({
-        pathname: rutasExternas[tab],
-        params: { 
-          id: params.id,
-          nombre, 
-          apellido_paterno,
-          numControl,
-          grado,
-          grupo
-        }
-      });
-    } else {
-      setActiveTab(tab as any);
-    }
-  };
-
-  // ============================================================
-  // BLOQUE 5: CONTENIDO DE CADA PESTAÑA (renderContent)
-  // ============================================================
-  // Esta función decide QUÉ mostrar según activeTab:
-  //
-  //  'boleta'    → Tabla de calificaciones con 5 materias de ejemplo.
-  //  'horario'   → Lista de días con las materias y horas del ejemplo.
-  //  'registros' → Lista de asistencias con estado (Presente/Ausente/Tardanza)
-  //                y código de colores: verde, rojo, amarillo.
-  //  'dashboard' → Vista original: tarjeta de info + código QR.
-  //
-  // Todos tienen una nota al pie aclarando que son datos de ejemplo.
-  // ============================================================
-    const renderContent = () => {
-    if (activeTab === 'dashboard') {
-      return (
-        <>
-          <View style={styles.card}>
-            <View style={styles.infoRow}>
-              <Text style={styles.label}>Grupo:</Text>
-              <Text style={styles.value}>{grupo}</Text>
-            </View>
-            <View style={styles.infoRow}>
-              <Text style={styles.label}>No. Control:</Text>
-              <Text style={styles.value}>{numControl}</Text>
-            </View>
-            <Text style={styles.fullName}>{nombreCompleto}</Text>
-          </View>
-
-          <View style={styles.qrSection}>
-            <Text style={styles.qrInstruction}>Presenta este código para tu asistencia</Text>
-            <View style={styles.qrWrapper}>
-              <Image source={{ uri: qrUrl }} style={styles.qrImage} key={numControl} />
-            </View>
-          </View>
-        </>
-      );
-    }
-    return null; 
-  };
-
-  // ============================================================
-  // BLOQUE 6: JSX PRINCIPAL — ESTRUCTURA DE LA PANTALLA
-  // ============================================================
-  // Se reemplaza el <ScrollView> raíz por un <View> raíz con
-  // flex:1 para poder colocar encima el drawer y el overlay
-  // como capas absolutas.
-  //
-  // Estructura de capas (de abajo a arriba):
-  //   1. topBar   → barra superior fija con botón ☰ y título.
-  //   2. ScrollView → contenido de la pestaña activa.
-  //   3. overlay  → fondo semitransparente (solo si menuOpen).
-  //   4. drawer   → panel lateral animado.
-  // ============================================================
   return (
-    <View style={{ flex: 1, backgroundColor: '#000' }}>
-
-      {/* ----- BLOQUE 6a: BARRA SUPERIOR CON BOTÓN HAMBURGUESA ----- */}
-      {/* Contiene: ☰ a la izquierda, título centrado, espacio vacío
-          a la derecha para equilibrar visualmente. El título cambia
-          según la pestaña activa. */}
-      <View style={styles.topBar}>
-        <TouchableOpacity onPress={openMenu} style={styles.hamburger}>
-          <View style={styles.bar} />
-          <View style={styles.bar} />
-          <View style={styles.bar} />
-        </TouchableOpacity>
-
-        <Text style={styles.topBarTitle} numberOfLines={1}>
-          {activeTab === 'dashboard'
-            ? `¡Hola, ${nombre}!`
-            : activeTab === 'boleta'
-            ? 'Boleta'
-            : activeTab === 'horario'
-            ? 'Horario'
-            : activeTab === 'registros'
-            ? 'Registros'
-            : 'Asistencia'}
-        </Text>
-
-        {/* Spacer para centrar el título */}
-        <View style={{ width: 44 }} />
-      </View>
-
-      {/* ----- BLOQUE 6b: ÁREA DE CONTENIDO SCROLLEABLE ----- */}
-      {/* Llama a renderContent() para mostrar la pestaña activa.
-          El botón de Cerrar Sesión siempre aparece al fondo. */}
+// ✅ DESPUÉS — todos los parámetros se conservan siempre
+    <HamburgerAlumno
+      nombre={nombre}
+      nombreCompleto={nombreCompleto}
+      numControl={numControl ?? ''}
+      grupo={grupo ?? ''}
+      params={{
+        ...Object.fromEntries(
+          Object.entries(params).map(([k, v]) => [k, Array.isArray(v) ? v[0] : v])
+        ),
+        especialidad: especialidad ?? '',
+        aula: aula ?? '',
+        nombre: nombre,
+        apellido_paterno: apellido_paterno,
+        apellido_materno: apellido_materno,
+        numControl: numControl ?? '',
+        grupo: grupo ?? '',
+      }}
+    >
       <ScrollView contentContainerStyle={styles.container}>
-        {renderContent()}
+
+        {/* ══════════════════════════════════════════
+            HERO CARD
+            Layout: avatar izquierda + datos derecha
+            heroLine     → barra de degradado arriba de la tarjeta
+            heroCircle1/2 → círculos decorativos de fondo
+            avatarStatus → punto verde "conectado"
+            heroStats    → fila de grado/grupo/turno abajo
+        ══════════════════════════════════════════ */}
+        <View style={styles.heroCard}>
+          {/* Línea degradada en la parte superior de la tarjeta */}
+          <View style={styles.heroLine} />
+          {/* Círculos decorativos semitransparentes de fondo */}
+          <View style={styles.heroCircle1} />
+          <View style={styles.heroCircle2} />
+
+          {/* Fila superior: avatar + nombre + pills */}
+          <View style={styles.heroTop}>
+            <View style={styles.avatarWrap}>
+              {/* Foto de perfil: carga desde el servidor; si no existe muestra la inicial */}
+              <View style={styles.avatarWrap}>
+                {!fotoError ? (
+                  <Image
+                    source={{ uri: `https://proyectocbtis-production.up.railway.app/api/foto_alumno/${numControl}` }}
+                    style={styles.avatarPhoto}
+                    onError={() => setFotoError(true)}
+                  />
+                ) : (
+                  <View style={styles.avatar}>
+                    <Text style={styles.avatarLetter}>{inicial}</Text>
+                  </View>
+                )}
+                <View style={styles.avatarStatus} />
+              </View>
+              {/* Punto verde de estado "activo" */}
+              <View style={styles.avatarStatus} />
+            </View>
+
+            <View style={styles.heroText}>
+              <Text style={styles.heroTag}>👩‍🎓 Estudiante · CBTis 149</Text>
+              <Text style={styles.heroName}>{nombreCompleto}</Text>
+              <View style={styles.pillsRow}>
+                {/* Pill guinda para el grupo */}
+                <View style={styles.pillGrupo}>
+                  <Text style={styles.pillGrupoText}>Grupo {grupo}</Text>
+                </View>
+                {/* Pill gris para el número de control */}
+                <View style={styles.pillCtrl}>
+                  <Text style={styles.pillCtrlText}>No. {numControl}</Text>
+                </View>
+              </View>
+            </View>
+          </View>
+
+          {/* Línea separadora antes de las estadísticas */}
+          <View style={styles.heroStatsDivider} />
+
+          {/* Fila de datos rápidos: grado, grupo, turno */}
+          <View style={styles.heroStats}>
+            <View style={styles.hStat}>
+              <Text style={styles.hStatNum}>{especialidad ?? '—'}</Text>
+              <Text style={styles.hStatLabel}>Especialidad</Text>
+            </View>
+            <View style={styles.hStatSep} />
+            <View style={styles.hStat}>
+              <Text style={styles.hStatNum}>{grupo ?? '—'}</Text>
+              <Text style={styles.hStatLabel}>Grupo</Text>
+            </View>
+            <View style={styles.hStatSep} />
+            <View style={styles.hStat}>
+              <Text style={styles.hStatNum}>{aula ?? 'Mat'}</Text>
+              <Text style={styles.hStatLabel}>Aula</Text>
+            </View>
+          </View>
+        </View>
+
+        {/* ══════════════════════════════════════════
+            SECCIÓN QR
+            qrTopRow  → título izquierda + chip ACTIVO derecha
+            qrOuter   → capa 1: degradado guinda→naranja→guinda
+            qrMid     → capa 2: separador oscuro
+            qrFrame   → capa 3: marco con 4 esquinas guinda
+            qrWrapper → fondo blanco con imagen del QR real
+            qrFooter  → tarjeta con nombre + número abajo
+        ══════════════════════════════════════════ */}
+        <View style={styles.qrSection}>
+
+          {/* Fila: título izquierda, chip verde derecha */}
+          <View style={styles.qrTopRow}>
+            <Text style={styles.qrLabel}>Código de asistencia</Text>
+            <View style={styles.qrChip}>
+              <View style={styles.chipDot} />
+              <Text style={styles.chipText}>ACTIVO</Text>
+            </View>
+          </View>
+
+          {/* Capa 1 — degradado exterior */}
+          <View style={styles.qrOuter}>
+            {/* Capa 2 — separador oscuro */}
+            <View style={styles.qrMid}>
+              {/* Capa 3 — marco con esquinas */}
+              <View style={styles.qrFrame}>
+                <View style={[styles.corner, styles.cornerTL]} />
+                <View style={[styles.corner, styles.cornerTR]} />
+                <View style={[styles.corner, styles.cornerBL]} />
+                <View style={[styles.corner, styles.cornerBR]} />
+
+                {/* Fondo blanco con imagen QR del servidor */}
+                <View style={styles.qrWrapper}>
+                  <Image
+                    source={{ uri: qrUrl }}
+                    style={styles.qrImage}
+                    key={numControl}
+                  />
+                </View>
+              </View>
+            </View>
+          </View>
+
+          {/* Tarjeta footer con nombre y número del alumno */}
+          <View style={styles.qrFooter}>
+            <View>
+              <Text style={styles.qrFooterName}>{nombreCompleto}</Text>
+              <Text style={styles.qrFooterSub}>No. Control · {numControl}</Text>
+            </View>
+            <Text style={styles.qrFooterIcon}>🎓</Text>
+          </View>
+
+        </View>
+        {/* ══════════════════════════════════════════
+            AVISOS DEL DÍA
+            Sección nueva debajo del QR.
+            Cada tarjeta tiene: acento de color izquierdo,
+            icono con fondo, título del aviso y horario.
+            Los colores cambian según el tipo de aviso:
+              guinda  → importante/urgente
+              azul    → eventos próximos
+              verde   → confirmaciones
+        ══════════════════════════════════════════ */}
+        <View style={styles.noticesSection}>
+          <Text style={styles.noticesTitle}>Avisos del día</Text>
+
+          {/* Aviso importante — acento guinda */}
+          <View style={[styles.noticeCard, styles.noticeRed]}>
+            <View style={[styles.noticeAccent, { backgroundColor: '#9e2323' }]} />
+            <View style={[styles.noticeIcon, { backgroundColor: 'rgba(158,35,35,0.12)' }]}>
+              <Text style={styles.noticeEmoji}>📢</Text>
+            </View>
+            <View style={styles.noticeBody}>
+              <Text style={[styles.noticeLabel, { color: '#9e2323' }]}>Importante</Text>
+              <Text style={styles.noticeText}>Examen parcial de Matemáticas</Text>
+              <Text style={styles.noticeTime}>Hoy · Aula 12 · 9:00 am</Text>
+            </View>
+          </View>
+
+          {/* Evento próximo — acento azul */}
+          <View style={[styles.noticeCard, styles.noticeBlue]}>
+            <View style={[styles.noticeAccent, { backgroundColor: '#2c3e50' }]} />
+            <View style={[styles.noticeIcon, { backgroundColor: 'rgba(44,62,80,0.2)' }]}>
+              <Text style={styles.noticeEmoji}>📅</Text>
+            </View>
+            <View style={styles.noticeBody}>
+              <Text style={[styles.noticeLabel, { color: '#5b8db8' }]}>Próximo evento</Text>
+              <Text style={styles.noticeText}>Semana cultural CBTis 149</Text>
+              <Text style={styles.noticeTime}>Lun 28 Abr · Todo el día</Text>
+            </View>
+          </View>
+
+          {/* Confirmación asistencia — acento verde */}
+          <View style={[styles.noticeCard, styles.noticeGreen]}>
+            <View style={[styles.noticeAccent, { backgroundColor: '#1a6b3c' }]} />
+            <View style={[styles.noticeIcon, { backgroundColor: 'rgba(26,107,60,0.15)' }]}>
+              <Text style={styles.noticeEmoji}>✅</Text>
+            </View>
+            <View style={styles.noticeBody}>
+              <Text style={[styles.noticeLabel, { color: '#4caf7d' }]}>Asistencia</Text>
+              <Text style={styles.noticeText}>Tu asistencia de hoy fue registrada</Text>
+              <Text style={styles.noticeTime}>Hoy · 7:05 am</Text>
+            </View>
+          </View>
+
+        </View>
+
+        {/* ══════════════════════════════════════════
+            CERRAR SESIÓN
+            Discreto con solo borde para no competir
+            con el QR. Lleva al index igual que antes.
+        ══════════════════════════════════════════ */}
         <TouchableOpacity
           style={styles.logoutButton}
           onPress={() => router.replace('/')}
         >
-          <Text style={styles.logoutText}>Cerrar Sesión</Text>
+          <Text style={styles.logoutText}>CERRAR SESIÓN</Text>
         </TouchableOpacity>
+
       </ScrollView>
-
-      {/* ----- BLOQUE 6c: OVERLAY (fondo oscuro) ----- */}
-      {/* Solo se renderiza cuando menuOpen === true.
-          Al tocar sobre él se llama a closeMenu() para cerrar
-          el drawer sin necesidad de presionar un botón. */}
-      {menuOpen && (
-        <TouchableWithoutFeedback onPress={closeMenu}>
-          <View style={styles.overlay} />
-        </TouchableWithoutFeedback>
-      )}
-
-      {/* ----- BLOQUE 6d: DRAWER LATERAL ANIMADO ----- */}
-      {/* Animated.View aplica la transformación translateX
-          controlada por drawerAnim para deslizar el panel.
-          Contiene: encabezado con nombre/control + 4 opciones
-          del menú (Inicio, Boleta, Horario, Registros).
-          El item activo se resalta con borderLeft guinda. */}
-      <Animated.View
-        style={[styles.drawer, { transform: [{ translateX: drawerAnim }] }]}
-      >
-        {/* Encabezado del drawer */}
-        <View style={styles.drawerHeader}>
-          <Text style={styles.drawerName}>{nombreCompleto}</Text>
-          <Text style={styles.drawerControl}>{numControl} · {grupo}</Text>
-        </View>
-
-        {/* Opciones del menú */}
-        {[
-          { label: '🏠   Inicio',      key: 'dashboard' },
-          { label: '📋   Boleta',      key: 'boleta'    },
-          { label: '🕐   Horario',     key: 'horario'   },
-          { label: '📅   Registros',   key: 'registros' },
-          { label: '✅   Entrada',  key: 'entrada' },
-        ].map((item) => (
-          <TouchableOpacity
-            key={item.key}
-            style={[
-              styles.drawerItem,
-              activeTab === item.key && styles.drawerItemActive,
-            ]}
-            onPress={() =>
-              navigateTo(
-                item.key as any
-              )
-            }
-          >
-            <Text
-              style={[
-                styles.drawerItemText,
-                activeTab === item.key && styles.drawerItemTextActive,
-              ]}
-            >
-              {item.label}
-            </Text>
-          </TouchableOpacity>
-        ))}
-      </Animated.View>
-
-    </View>
+    </HamburgerAlumno>
   );
 }
-
 
 // ============================================================
 // BLOQUE 7: ESTILOS
 // ============================================================
-// Se mantienen todos los estilos originales y se añaden:
-//
-//  topBar / hamburger / bar / topBarTitle  → barra superior
-//  overlay                                  → fondo oscuro del drawer
-//  drawer / drawerHeader / drawerName /
-//    drawerControl / drawerItem /
-//    drawerItemActive / drawerItemText /
-//    drawerItemTextActive                   → panel lateral
-//
-//  tabContent / tabTitle / tabNote          → contenedor genérico de pestañas
-//  table / tableHeader / tableHeaderText /
-//    tableRow / tableRowAlt / tableCell /
-//    calText                                → estilos de boleta
-//  scheduleItem / scheduleDay / scheduleClass → estilos de horario
-//  recordItem / recordDate / recordStatus /
-//    recordTime / statusPresent /
-//    statusAbsent / statusLate              → estilos de registros
-// ============================================================
 const styles = StyleSheet.create({
 
-  // ---- Estilos originales (sin cambios) ----
+  // Fondo general del ScrollView
   container: {
     flexGrow: 1,
-    backgroundColor: '#000',
+    backgroundColor: '#0a0a0a',
     alignItems: 'center',
     paddingBottom: 60,
-    paddingHorizontal: 20,
-    paddingTop: 20,
+    paddingHorizontal: 18,
+    paddingTop: 18,
   },
-  header: {
-    alignItems: 'center',
-    marginBottom: 30,
-  },
-  greeting: {
-    fontSize: 32,
-    fontWeight: 'bold',
-    color: '#9e2323',
-  },
-  subtitle: {
-    color: '#666',
-    fontSize: 14,
-    letterSpacing: 2,
-    textTransform: 'uppercase',
-  },
-  card: {
+
+  // ── Hero card ──
+  // Fondo con degradado rojizo, bordes redondeados grandes
+  heroCard: {
     width: '100%',
-    backgroundColor: '#111',
-    borderRadius: 15,
+    backgroundColor: '#110808',
+    borderRadius: 20,
     padding: 20,
-    borderLeftWidth: 4,
-    borderLeftColor: '#9e2323',
-    marginBottom: 40,
+    borderWidth: 1,
+    borderColor: '#2a1515',
+    marginBottom: 16,
+    position: 'relative',
+    overflow: 'hidden',
   },
-  infoRow: {
+  // Línea de degradado guinda→rojo→guinda en la parte superior
+  heroLine: {
+    position: 'absolute',
+    top: 0, left: 0, right: 0,
+    height: 2,
+    backgroundColor: '#9e2323',
+  },
+  // Círculo decorativo grande esquina superior derecha
+  heroCircle1: {
+    position: 'absolute',
+    top: -50, right: -50,
+    width: 150, height: 150,
+    borderRadius: 75,
+    backgroundColor: 'rgba(158,35,35,0.06)',
+    borderWidth: 1,
+    borderColor: 'rgba(158,35,35,0.08)',
+  },
+  // Círculo decorativo pequeño esquina inferior izquierda
+  heroCircle2: {
+    position: 'absolute',
+    bottom: -30, left: -20,
+    width: 90, height: 90,
+    borderRadius: 45,
+    backgroundColor: 'rgba(158,35,35,0.04)',
+  },
+  // Fila superior del hero
+  heroTop: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
-    marginBottom: 5,
+    alignItems: 'center',
+    gap: 14,
+    marginBottom: 0,
   },
-  label: {
-    color: '#555',
-    fontWeight: 'bold',
+  avatarWrap: { position: 'relative' },
+  // Avatar circular guinda con sombra de luz
+  avatar: {
+    width: 62,
+    height: 62,
+    borderRadius: 31,
+    backgroundColor: '#9e2323',
+    justifyContent: 'center',
+    alignItems: 'center',
+    borderWidth: 2,
+    borderColor: 'rgba(196,48,48,0.5)',
   },
-  value: {
+  avatarLetter: {
+    fontSize: 24,
+    fontWeight: '900',
     color: '#fff',
+    fontStyle: 'italic',
   },
-  fullName: {
-    color: '#fff',
+  // Punto verde de "activo" en la esquina del avatar
+  avatarStatus: {
+    position: 'absolute',
+    bottom: 1, right: 1,
+    width: 14, height: 14,
+    borderRadius: 7,
+    backgroundColor: '#4caf7d',
+    borderWidth: 2,
+    borderColor: '#0a0a0a',
+  },
+  heroText: { flex: 1 },
+  heroTag: {
+    fontSize: 8,
+    letterSpacing: 2,
+    color: '#9e2323',
+    textTransform: 'uppercase',
+    marginBottom: 4,
+  },
+  heroName: {
     fontSize: 18,
-    marginTop: 10,
-    flexWrap: 'wrap',
-    fontWeight: '600',
+    fontWeight: '900',
+    color: '#fff',
+    fontStyle: 'italic',
+    lineHeight: 20,
+    marginBottom: 10,
   },
+  pillsRow: { flexDirection: 'row', gap: 6, flexWrap: 'wrap' },
+  pillGrupo: {
+    backgroundColor: 'rgba(158,35,35,0.15)',
+    borderWidth: 1,
+    borderColor: 'rgba(158,35,35,0.4)',
+    borderRadius: 20,
+    paddingHorizontal: 12,
+    paddingVertical: 4,
+  },
+  pillGrupoText: { color: '#ff6666', fontSize: 9, fontWeight: '700', letterSpacing: 1 },
+  pillCtrl: {
+    backgroundColor: '#111',
+    borderWidth: 1,
+    borderColor: '#1e1e1e',
+    borderRadius: 20,
+    paddingHorizontal: 12,
+    paddingVertical: 4,
+  },
+  pillCtrlText: { color: '#555', fontSize: 9, letterSpacing: 1 },
+
+  // Línea separadora entre nombre y stats
+  heroStatsDivider: {
+    width: '100%',
+    height: 1,
+    backgroundColor: '#1a1a1a',
+    marginVertical: 14,
+  },
+  // Fila de estadísticas: grado, grupo, turno
+  heroStats: {
+    flexDirection: 'row',
+    justifyContent: 'space-around',
+    alignItems: 'center',
+  },
+  hStat: { flex: 1, alignItems: 'center' },
+  hStatNum: {
+    fontSize: 18,
+    fontWeight: '900',
+    color: '#fff',
+    fontStyle: 'italic',
+  },
+  hStatLabel: {
+    fontSize: 8,
+    letterSpacing: 2,
+    color: '#555',
+    textTransform: 'uppercase',
+    marginTop: 3,
+  },
+  // Separador vertical entre stats
+  hStatSep: {
+    width: 1,
+    height: 30,
+    backgroundColor: '#1a1a1a',
+  },
+
+  // ── Sección QR ──
   qrSection: {
     alignItems: 'center',
     width: '100%',
+    gap: 14,
+    marginBottom: 16,
   },
-  qrInstruction: {
-    color: '#aaa',
-    marginBottom: 20,
-    fontSize: 14,
+  // Fila: título izquierda, chip derecha
+  qrTopRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    width: '100%',
   },
+  qrLabel: {
+    fontSize: 9,
+    letterSpacing: 3,
+    color: '#555',
+    textTransform: 'uppercase',
+  },
+  // Chip verde "ACTIVO"
+  qrChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    backgroundColor: 'rgba(76,175,61,0.1)',
+    borderWidth: 1,
+    borderColor: 'rgba(76,175,61,0.3)',
+    borderRadius: 20,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+  },
+  chipDot: {
+    width: 6, height: 6,
+    borderRadius: 3,
+    backgroundColor: '#4caf7d',
+  },
+  chipText: { color: '#4caf7d', fontSize: 8, fontWeight: '700', letterSpacing: 1 },
+
+  // Capa 1 — borde degradado exterior
+  qrOuter: {
+    padding: 3,
+    borderRadius: 26,
+    borderWidth: 3,
+    borderColor: '#9e2323',
+  },
+  // Capa 2 — separador oscuro
+  qrMid: {
+    backgroundColor: '#0a0a0a',
+    borderRadius: 22,
+    padding: 8,
+  },
+  // Capa 3 — marco interior con esquinas
+  qrFrame: {
+    backgroundColor: '#111',
+    borderRadius: 16,
+    padding: 14,
+    position: 'relative',
+  },
+  // Esquinas decorativas guinda
+  corner: { position: 'absolute', width: 18, height: 18 },
+  cornerTL: { top: 7, left: 7, borderTopWidth: 2, borderLeftWidth: 2, borderColor: '#9e2323', borderTopLeftRadius: 3 },
+  cornerTR: { top: 7, right: 7, borderTopWidth: 2, borderRightWidth: 2, borderColor: '#9e2323', borderTopRightRadius: 3 },
+  cornerBL: { bottom: 7, left: 7, borderBottomWidth: 2, borderLeftWidth: 2, borderColor: '#9e2323', borderBottomLeftRadius: 3 },
+  cornerBR: { bottom: 7, right: 7, borderBottomWidth: 2, borderRightWidth: 2, borderColor: '#9e2323', borderBottomRightRadius: 3 },
+
+  // Fondo blanco con imagen del QR
   qrWrapper: {
     backgroundColor: '#fff',
-    padding: 15,
-    borderRadius: 20,
-    elevation: 10,
+    padding: 10,
+    borderRadius: 10,
   },
-  qrImage: {
-    width: 220,
-    height: 220,
+  qrImage: { width: 220, height: 220 },
+
+  // Tarjeta footer debajo del QR
+  qrFooter: {
+    width: '100%',
+    backgroundColor: '#111',
+    borderRadius: 12,
+    padding: 14,
+    borderWidth: 1,
+    borderColor: '#1a1a1a',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
   },
+  qrFooterName: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#ccc',
+    fontStyle: 'italic',
+    marginBottom: 3,
+  },
+  qrFooterSub: {
+    fontSize: 9,
+    letterSpacing: 2,
+    color: '#444',
+    textTransform: 'uppercase',
+  },
+  qrFooterIcon: { fontSize: 22 },
+
+  // Cerrar sesión discreto
   logoutButton: {
-    marginTop: 40,
-    padding: 20,
+    width: '100%',
+    paddingVertical: 14,
+    borderWidth: 1,
+    borderColor: '#1a1a1a',
+    borderRadius: 10,
+    alignItems: 'center',
   },
   logoutText: {
-    color: '#9e2323',
-    fontWeight: 'bold',
-    textDecorationLine: 'underline',
+    color: '#333',
+    fontSize: 10,
+    letterSpacing: 3,
+    textTransform: 'uppercase',
   },
+  // ── Sección de avisos ──
+noticesSection: {
+  width: '100%',
+  gap: 10,
+  marginBottom: 4,
+},
+// Título de la sección
+noticesTitle: {
+  fontSize: 9,
+  letterSpacing: 3,
+  color: '#555',
+  textTransform: 'uppercase',
+  marginBottom: 4,
+},
+// Tarjeta base de cada aviso
+noticeCard: {
+  width: '100%',
+  backgroundColor: '#111',
+  borderRadius: 12,
+  padding: 14,
+  borderWidth: 1,
+  borderColor: '#1a1a1a',
+  flexDirection: 'row',
+  alignItems: 'flex-start',
+  gap: 12,
+  position: 'relative',
+  overflow: 'hidden',
+},
+// Barra de color izquierda según tipo de aviso
+noticeAccent: {
+  position: 'absolute',
+  top: 0, left: 0, bottom: 0,
+  width: 3,
+  borderTopLeftRadius: 12,
+  borderBottomLeftRadius: 12,
+},
+// Icono con fondo coloreado
+noticeIcon: {
+  width: 36,
+  height: 36,
+  borderRadius: 10,
+  justifyContent: 'center',
+  alignItems: 'center',
+  flexShrink: 0,
+},
+noticeEmoji: { fontSize: 16 },
+noticeBody: { flex: 1 },
+// Label pequeño de tipo (Importante, Evento, etc.)
+noticeLabel: {
+  fontSize: 8,
+  letterSpacing: 2,
+  textTransform: 'uppercase',
+  marginBottom: 3,
+},
+// Texto principal del aviso
+noticeText: {
+  fontSize: 12,
+  color: '#ccc',
+  fontWeight: '600',
+  marginBottom: 4,
+},
+// Hora/fecha del aviso
+noticeTime: {
+  fontSize: 9,
+  color: '#444',
+  letterSpacing: 1,
+},
+noticeRed: {},
+noticeBlue: {},
+noticeGreen: {},
 
-  // ---- Barra superior ----
-  topBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    backgroundColor: '#111',
-    paddingTop: 50,        // espacio para la notch/status bar
-    paddingBottom: 14,
-    paddingHorizontal: 16,
-    borderBottomWidth: 1,
-    borderBottomColor: '#222',
-  },
-  hamburger: {
-    width: 44,
-    height: 44,
-    justifyContent: 'center',
-    gap: 5,
-    paddingLeft: 4,
-  },
-  bar: {
-    width: 24,
-    height: 2,
-    backgroundColor: '#9e2323',
-    borderRadius: 2,
-    marginBottom: 5,
-  },
-  topBarTitle: {
-    color: '#fff',
-    fontSize: 18,
-    fontWeight: '700',
-    flex: 1,
-    textAlign: 'center',
-  },
+// Foto circular de perfil
+avatarPhoto: {
+  width: 62,
+  height: 62,
+  borderRadius: 31,
+  borderWidth: 2,
+  borderColor: 'rgba(196,48,48,0.5)',
+},
 
-  // ---- Overlay (fondo oscuro del drawer) ----
-  overlay: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    width: SCREEN_WIDTH,
-    height: '100%',
-    backgroundColor: 'rgba(0,0,0,0.55)',
-    zIndex: 10,
-  },
-
-  // ---- Drawer lateral ----
-  drawer: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    width: DRAWER_WIDTH,
-    height: '100%',
-    backgroundColor: '#111',
-    zIndex: 20,
-    paddingTop: 60,
-    borderRightWidth: 1,
-    borderRightColor: '#222',
-  },
-  drawerHeader: {
-    paddingHorizontal: 20,
-    paddingBottom: 24,
-    borderBottomWidth: 1,
-    borderBottomColor: '#222',
-    marginBottom: 10,
-  },
-  drawerName: {
-    color: '#fff',
-    fontSize: 16,
-    fontWeight: '700',
-  },
-  drawerControl: {
-    color: '#666',
-    fontSize: 12,
-    marginTop: 4,
-  },
-  drawerItem: {
-    paddingVertical: 16,
-    paddingHorizontal: 20,
-    borderLeftWidth: 3,
-    borderLeftColor: 'transparent',
-  },
-  drawerItemActive: {
-    borderLeftColor: '#9e2323',
-    backgroundColor: '#1a1a1a',
-  },
-  drawerItemText: {
-    color: '#aaa',
-    fontSize: 15,
-  },
-  drawerItemTextActive: {
-    color: '#fff',
-    fontWeight: '700',
-  },
-
-  // ---- Contenedor genérico de pestañas ----
-  tabContent: {
-    width: '100%',
-    paddingTop: 10,
-  },
-  tabTitle: {
-    color: '#9e2323',
-    fontSize: 20,
-    fontWeight: '700',
-    marginBottom: 20,
-  },
-  tabNote: {
-    color: '#444',
-    fontSize: 11,
-    marginTop: 18,
-    textAlign: 'center',
-  },
-
-  // ---- Boleta ----
-  table: {
-    width: '100%',
-    borderRadius: 12,
-    overflow: 'hidden',
-    borderWidth: 1,
-    borderColor: '#222',
-  },
-  tableHeader: {
-    backgroundColor: '#9e2323',
-  },
-  tableHeaderText: {
-    color: '#fff',
-    fontWeight: '700',
-  },
-  tableRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    paddingVertical: 12,
-    paddingHorizontal: 16,
-  },
-  tableRowAlt: {
-    backgroundColor: '#1a1a1a',
-  },
-  tableCell: {
-    color: '#ccc',
-    fontSize: 14,
-  },
-  calText: {
-    color: '#4caf7d',
-    fontWeight: '700',
-  },
-
-  // ---- Horario ----
-  scheduleItem: {
-    backgroundColor: '#111',
-    borderRadius: 12,
-    padding: 14,
-    marginBottom: 10,
-    borderLeftWidth: 3,
-    borderLeftColor: '#9e2323',
-  },
-  scheduleDay: {
-    color: '#fff',
-    fontWeight: '700',
-    fontSize: 15,
-    marginBottom: 6,
-  },
-  scheduleClass: {
-    color: '#999',
-    fontSize: 13,
-    lineHeight: 22,
-  },
-
-  // ---- Registros ----
-  recordItem: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    backgroundColor: '#111',
-    borderRadius: 10,
-    padding: 14,
-    marginBottom: 8,
-  },
-  recordDate: {
-    color: '#aaa',
-    fontSize: 13,
-    flex: 1,
-  },
-  recordStatus: {
-    fontSize: 13,
-    fontWeight: '700',
-    paddingHorizontal: 10,
-    paddingVertical: 3,
-    borderRadius: 20,
-    overflow: 'hidden',
-    textAlign: 'center',
-  },
-  statusPresent: {
-    color: '#4caf7d',
-    backgroundColor: '#0d2e1a',
-  },
-  statusAbsent: {
-    color: '#e05555',
-    backgroundColor: '#2e0d0d',
-  },
-  statusLate: {
-    color: '#f0b429',
-    backgroundColor: '#2e200d',
-  },
-  recordTime: {
-    color: '#666',
-    fontSize: 12,
-    flex: 1,
-    textAlign: 'right',
-  },
 });
-
-
-

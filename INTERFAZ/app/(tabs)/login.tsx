@@ -94,27 +94,38 @@ export default function LoginScreen() {
       const datos = await response.json();
       setLoading(false);
 
-      // Redirige al dashboard según el rol, pasando los datos del usuario
-      if (esMaestro) {
-        router.replace({
-          pathname: "./maestro_dashboard",
-          params: { nombre: datos.n, id: usuarioID }
-        });
-      } else {
-        router.replace({
-          pathname: "/(tabs)/alumno_dashboard",
-          params: { 
-            id: datos.id,
-            nombre: datos.nombre, 
-            apellido_paterno: datos.ap_pat,
-            apellido_materno: datos.ap_mat,
-            grado: datos.grado,
-            grupo: datos.grupo,
-            numControl: usuarioID 
-          }
-        });
-      }
+// ... dentro de manejarLogin, después de const datos = await response.json();
 
+// Redirige al dashboard según el rol, pasando los datos del usuario
+if (esMaestro) {
+  router.replace({
+    pathname: "./maestro_dashboard",
+    params: { 
+      // --- AJUSTE AQUÍ: Coincidir con lo que envía login_maestro en app.py ---
+      nombre: datos.nombreProfesor, 
+      apellido_paterno: datos.ap_paterno,
+      apellido_materno: datos.ap_materno,
+      esAdmin: datos.esAdmin,
+      numEmpleado: usuarioID // Usamos el ID con el que se logueó
+
+    }
+  });
+} else {
+  router.replace({
+      pathname: "./alumno_dashboard",
+      params: { 
+          id: datos.id,
+          nombre: datos.nombre, 
+          apellido_paterno: datos.ap_paterno, // Antes era ap_pat
+          apellido_materno: datos.ap_materno, // Antes era ap_mat
+          // grado: datos.grado, // Nota: Si no incluiste 'grado' en el SELECT, no vendrá aquí
+          grupo: datos.grupo,         // Ahora viene de la tabla grupo
+          aula: datos.aula,           // Nuevo campo disponible
+          especialidad: datos.especialidad, // Nuevo campo disponible
+          numControl: usuarioID 
+      }
+  });
+}
     } catch (error) {
       // Error de red o del servidor inesperado
       setLoading(false);

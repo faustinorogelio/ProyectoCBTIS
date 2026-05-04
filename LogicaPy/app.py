@@ -486,6 +486,107 @@ def obtener_horario(no_control):
 
 
 # ============================================================
+# HORARIO MAESTRO – OBTENER
+# ============================================================
+# Devuelve todas las clases asignadas al maestro.
+# Hace JOIN con grupo para obtener el nombre del grupo.
+# Usa JSON_UNQUOTE porque Horario y Dias son columnas JSON.
+#
+# Respuesta: [ { clase_id, materia, grupo, horario, dias } ]
+# ============================================================
+@app.route('/api/maestro/horario/<no_maestro>', methods=['GET'])
+def obtener_horario_maestro(no_maestro):
+    conexion = obtener_conexion()
+    try:
+        with conexion.cursor() as cursor:
+
+            cursor.execute(
+                "SELECT no_maestro FROM maestros WHERE no_maestro = %s",
+                (no_maestro,)
+            )
+            if not cursor.fetchone():
+                return jsonify({"status": "error", "mensaje": "Maestro no encontrado"}), 404
+
+            sql = """
+                SELECT
+                    cl.clase_id,
+                    cl.materia,
+                    COALESCE(g.grupo, 'Sin grupo')       AS grupo,
+                    JSON_UNQUOTE(COALESCE(cl.Horario, '"--"')) AS horario,
+                    JSON_UNQUOTE(COALESCE(cl.Dias,    '"--"')) AS dias
+                FROM clases cl
+                LEFT JOIN grupo g ON cl.id_grupo = g.id_grupo
+                WHERE cl.maestro_id = %s
+                ORDER BY cl.clase_id ASC
+            """
+            cursor.execute(sql, (no_maestro,))
+            filas = cursor.fetchall()
+
+            clases = []
+            for r in filas:
+                clases.append({
+                    "clase_id": r[0],
+                    "materia":  r[1] or "Sin materia",
+                    "grupo":    r[2],
+                    "horario":  str(r[3]),
+                    "dias":     str(r[4])
+                })
+
+            return jsonify(clases), 200
+
+    except Exception as e:
+        print(f"Error en GET /api/maestro/horario: {e}")
+        return jsonify({"status": "error", "mensaje": str(e)}), 500
+    finally:
+        conexion.close()
+
+
+# ============================================================
+# HORARIO MAESTRO – ACTUALIZAR
+# ============================================================
+# Permite al maestro editar el Horario y los Dias de una
+# clase específica (identificada por clase_id).
+# Solo puede editar sus propias clases (verifica maestro_id).
+#
+# Body JSON esperado: { "horario": "07:00–09:00", "dias": "Lun–Mié" }
+# ============================================================
+@app.route('/api/maestro/horario/<no_maestro>/<int:clase_id>', methods=['PUT'])
+def actualizar_horario_maestro(no_maestro, clase_id):
+    datos = request.json
+    nuevo_horario = datos.get("horario")
+    nuevos_dias   = datos.get("dias")
+
+    if not nuevo_horario or not nuevos_dias:
+        return jsonify({"status": "error", "mensaje": "Faltan campos horario o dias"}), 400
+
+    conexion = obtener_conexion()
+    try:
+        with conexion.cursor() as cursor:
+
+            # Verifica que la clase pertenezca a este maestro
+            cursor.execute(
+                "SELECT clase_id FROM clases WHERE clase_id = %s AND maestro_id = %s",
+                (clase_id, no_maestro)
+            )
+            if not cursor.fetchone():
+                return jsonify({"status": "error", "mensaje": "Clase no encontrada o no autorizada"}), 404
+
+            # Guarda como JSON string porque la columna es de tipo JSON
+            cursor.execute(
+                "UPDATE clases SET Horario = %s, Dias = %s WHERE clase_id = %s",
+                (f'"{nuevo_horario}"', f'"{nuevos_dias}"', clase_id)
+            )
+            conexion.commit()
+            return jsonify({"status": "ok", "mensaje": "Horario actualizado"}), 200
+
+    except Exception as e:
+        print(f"Error en PUT /api/maestro/horario: {e}")
+        return jsonify({"status": "error", "mensaje": str(e)}), 500
+    finally:
+        conexion.close()
+
+
+# ============================================================
 # ARRANQUE
 # ============================================================
 if __name__ == "__main__":

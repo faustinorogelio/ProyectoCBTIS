@@ -411,6 +411,89 @@ def obtener_boleta_alumno(no_control):
  
  
 # ============================================================
+# HORARIO ALUMNO
+# ============================================================
+# Devuelve las clases del grupo al que pertenece el alumno.
+# Se obtiene el id_grupo desde la tabla estudiante usando
+# no_control, y luego se consultan todas las clases de ese
+# grupo junto con el nombre del maestro desde maestros.
+#
+# Respuesta JSON:
+# [
+#   {
+#     "clase_id":    1,
+#     "dia":         "Lunes",
+#     "hora_inicio": "07:00",
+#     "hora_fin":    "08:00",
+#     "materia":     "Matemáticas",
+#     "maestro":     "García López Juan",
+#     "aula":        "A-101"
+#   },
+#   ...
+# ]
+# ============================================================
+@app.route('/api/horario/<no_control>', methods=['GET'])
+def obtener_horario(no_control):
+    conexion = obtener_conexion()
+    try:
+        with conexion.cursor() as cursor:
+
+            # 1. Obtener el id_grupo del alumno
+            cursor.execute(
+                "SELECT id_grupo FROM estudiante WHERE no_control = %s",
+                (no_control,)
+            )
+            fila = cursor.fetchone()
+
+            if not fila:
+                return jsonify({"status": "error", "mensaje": "Alumno no encontrado"}), 404
+
+            id_grupo = fila[0]
+
+            # 2. Consultar las clases de ese grupo con el maestro
+            #    Se hace LEFT JOIN con maestros para que aparezca
+            #    aunque una clase no tenga maestro asignado aún.
+            sql = """
+                SELECT
+                    cl.clase_id,
+                    cl.dia,
+                    cl.hora_inicio,
+                    cl.hora_fin,
+                    cl.materia,
+                    CONCAT(m.nombre, ' ', m.ap_paterno, ' ', COALESCE(m.ap_materno, '')) AS maestro,
+                    cl.aula
+                FROM clases cl
+                LEFT JOIN maestros m ON cl.maestro_id = m.no_maestro
+                WHERE cl.id_grupo = %s
+                ORDER BY
+                    FIELD(cl.dia, 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes'),
+                    cl.hora_inicio
+            """
+            cursor.execute(sql, (id_grupo,))
+            filas = cursor.fetchall()
+
+            horario = []
+            for r in filas:
+                horario.append({
+                    "clase_id":    r[0],
+                    "dia":         r[1],
+                    "hora_inicio": str(r[2]) if r[2] else "--:--",
+                    "hora_fin":    str(r[3]) if r[3] else "--:--",
+                    "materia":     r[4] or "Sin materia",
+                    "maestro":     r[5].strip() if r[5] else "Sin asignar",
+                    "aula":        r[6] or "—"
+                })
+
+            return jsonify(horario), 200
+
+    except Exception as e:
+        print(f"Error en /api/horario: {e}")
+        return jsonify({"status": "error", "mensaje": str(e)}), 500
+    finally:
+        conexion.close()
+
+
+# ============================================================
 # ARRANQUE
 # ============================================================
 if __name__ == "__main__":

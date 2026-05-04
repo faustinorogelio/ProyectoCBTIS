@@ -452,16 +452,16 @@ def obtener_horario(no_control):
 
             # 2. Consultar todas las clases de ese grupo
             sql = """
-                SELECT
-                    cl.clase_id,
-                    cl.materia,
-                    cl.Horario,
-                    cl.Dias,
-                    COALESCE(g.grupo, 'Sin grupo') AS grupo
-                FROM clases cl
-                LEFT JOIN grupo g ON cl.id_grupo = g.id_grupo
-                WHERE cl.id_grupo = %s
-                ORDER BY cl.clase_id ASC
+            SELECT
+                cl.clase_id,
+                cl.materia,
+                JSON_UNQUOTE(cl.Horario),
+                JSON_UNQUOTE(cl.Dias),
+                COALESCE(g.grupo, 'Sin grupo') AS grupo
+            FROM clases cl
+            LEFT JOIN grupo g ON cl.id_grupo = g.id_grupo
+            WHERE cl.id_grupo = %s
+            ORDER BY cl.clase_id ASC
             """
             cursor.execute(sql, (id_grupo,))
             filas = cursor.fetchall()

@@ -9,15 +9,6 @@
 
 // ┌─────────────────────────────────────────────────────────┐
 // │  BLOQUE 1 – IMPORTACIONES                               │
-// │                                                         │
-// │  • useState  → guarda los datos del horario, estado de  │
-// │    carga y mensajes de error como variables reactivas.  │
-// │  • useEffect → ejecuta el fetch UNA vez al montar la    │
-// │    pantalla (equivale a componentDidMount).             │
-// │  • ActivityIndicator → spinner nativo de React Native.  │
-// │  • useLocalSearchParams → lee los parámetros que se     │
-// │    pasaron al navegar hacia esta pantalla con           │
-// │    router.push({ params: { ... } }).                    │
 // └─────────────────────────────────────────────────────────┘
 import React, { useState, useEffect } from 'react';
 import {
@@ -34,86 +25,33 @@ import HamburgerAlumno from '../../../components/HamburgerAlumno';
 
 // ┌─────────────────────────────────────────────────────────┐
 // │  BLOQUE 2 – URL DEL SERVIDOR                            │
-// │                                                         │
-// │  Lee la URL base de Railway desde la variable de        │
-// │  entorno EXPO_PUBLIC_API_URL definida en tu .env        │
-// │                                                         │
-// │  Ejemplo de .env:                                       │
-// │    EXPO_PUBLIC_API_URL=https://TU-APP.up.railway.app    │
-// │                                                         │
-// │  Si prefieres no usar .env por ahora, reemplaza la      │
-// │  línea por:                                             │
-// │    const API_URL = 'https://TU-APP.up.railway.app';     │
 // └─────────────────────────────────────────────────────────┘
 const API_URL = process.env.EXPO_PUBLIC_API_URL ?? 'https://proyectocbtis-production.up.railway.app';
 
 
 // ┌─────────────────────────────────────────────────────────┐
-// │  BLOQUE 3 – TIPO DE DATO (TypeScript)                   │
+// │  BLOQUE 3 – TIPO DE DATO                                │
 // │                                                         │
-// │  ClaseItem describe exactamente los campos que devuelve │
-// │  el endpoint /api/horario/<no_control> en app.py.       │
-// │  Si cambias algún nombre de campo en el backend,        │
-// │  también cámbialo aquí.                                 │
+// │  Refleja exactamente los campos que devuelve el API:    │
+// │  clase_id · materia · horario · dias · grupo            │
+// │  (la tabla clases no tiene columna de día separado,     │
+// │   los días van como string en la columna Dias)          │
 // └─────────────────────────────────────────────────────────┘
 interface ClaseItem {
   clase_id: number;
   materia:  string;
-  horario:  string;
-  dias:     string;
+  horario:  string;   // ej. "07:00–08:00"
+  dias:     string;   // ej. "Lun–Mié–Vie"
   grupo:    string;
 }
 
-// ┌─────────────────────────────────────────────────────────┐
-// │  BLOQUE 4 – ORDEN FIJO DE DÍAS                          │
-// │                                                         │
-// │  Aunque el SQL ya ordena por día, este arreglo se usa   │
-// │  para agrupar la lista plana del API en secciones por   │
-// │  día y garantizar siempre el mismo orden en pantalla.   │
-// └─────────────────────────────────────────────────────────┘
-const ORDEN_DIAS = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes'];
-
 
 // ┌─────────────────────────────────────────────────────────┐
-// │  BLOQUE 5 – HELPER agruparPorDia                        │
-// │                                                         │
-// │  Convierte el arreglo plano que llega del API:          │
-// │    [ {dia:'Lunes',...}, {dia:'Lunes',...},              │
-// │      {dia:'Martes',...} ]                               │
-// │  en un arreglo agrupado listo para renderizar:          │
-// │    [ { dia:'Lunes',  clases:[...] },                    │
-// │      { dia:'Martes', clases:[...] } ]                   │
-// └─────────────────────────────────────────────────────────┘
-function agruparPorDia(clases: ClaseItem[]) {
-  const mapa: Record<string, ClaseItem[]> = {};
-
-  for (const clase of clases) {
-    if (!mapa[clase.dia]) mapa[clase.dia] = [];
-    mapa[clase.dia].push(clase);
-  }
-
-  return ORDEN_DIAS
-    .filter(dia => mapa[dia]?.length > 0)
-    .map(dia => ({ dia, clases: mapa[dia] }));
-}
-
-
-// ┌─────────────────────────────────────────────────────────┐
-// │  BLOQUE 6 – COMPONENTE PRINCIPAL Horario                │
-// │                                                         │
-// │  Flujo general:                                         │
-// │   1. Lee no_control y demás params de navegación.       │
-// │   2. Al montarse, llama a /api/horario/<no_control>.    │
-// │   3. Mientras carga → muestra spinner.                  │
-// │   4. Si falla    → muestra error + botón reintentar.    │
-// │   5. Si no hay datos → avisa al alumno.                 │
-// │   6. Si hay datos → renderiza tarjetas por día.         │
+// │  BLOQUE 4 – COMPONENTE PRINCIPAL                        │
 // └─────────────────────────────────────────────────────────┘
 export default function Horario() {
 
-  // ── 6a. Parámetros de navegación ─────────────────────────
-  // El ternario Array.isArray() normaliza el valor por si
-  // expo-router lo entregara como arreglo en algún edge case.
+  // ── 4a. Parámetros de navegación ─────────────────────────
   const params = useLocalSearchParams();
 
   const nombre = (Array.isArray(params.nombre)
@@ -129,31 +67,24 @@ export default function Horario() {
 
   const nombreCompleto = `${nombre} ${apellido_paterno} ${apellido_materno}`.trim();
 
-  // flatParams: versión plana requerida por HamburgerAlumno
   const flatParams = Object.fromEntries(
     Object.entries(params).map(([k, v]) => [k, Array.isArray(v) ? v[0] : v])
   ) as Record<string, string>;
 
 
-  // ── 6b. Estado local ─────────────────────────────────────
-  // horario   → datos agrupados que se pintan en pantalla
-  // cargando  → true mientras el fetch no termina
-  // error     → string con el mensaje de error, o null
-  const [horario, setHorario]     = useState<{ dia: string; clases: ClaseItem[] }[]>([]);
-  const [cargando, setCargando]   = useState(true);
-  const [error, setError]         = useState<string | null>(null);
+  // ── 4b. Estado local ─────────────────────────────────────
+  // Lista plana de clases — NO se agrupa por día porque la
+  // tabla guarda los días como string en la columna Dias.
+  const [clases,   setClases]   = useState<ClaseItem[]>([]);
+  const [cargando, setCargando] = useState(true);
+  const [error,    setError]    = useState<string | null>(null);
 
 
-  // ── 6c. Función de fetch ──────────────────────────────────
-  // Se define fuera del useEffect para poder llamarla también
-  // desde el botón "Reintentar" sin duplicar código.
+  // ── 4c. Función de fetch ──────────────────────────────────
   const cargarHorario = async () => {
     setCargando(true);
     setError(null);
-
     try {
-      // Llama al endpoint que agregaste en app.py.
-      // numControl viene de los parámetros de navegación.
       const respuesta = await fetch(`${API_URL}/api/horario/${numControl}`);
 
       if (!respuesta.ok) {
@@ -161,8 +92,10 @@ export default function Horario() {
         throw new Error(body.mensaje ?? `Error del servidor (${respuesta.status})`);
       }
 
+      // El API devuelve un arreglo plano de ClaseItem
+      // (NO agrupado por día — la tabla no tiene esa estructura)
       const datos: ClaseItem[] = await respuesta.json();
-      setHorario(agruparPorDia(datos));
+      setClases(datos);
 
     } catch (err: any) {
       setError(err.message ?? 'No se pudo conectar al servidor.');
@@ -172,14 +105,13 @@ export default function Horario() {
   };
 
 
-  // ── 6d. useEffect – dispara el fetch al montar ───────────
-  // El arreglo vacío [] significa "ejecuta esto una sola vez".
+  // ── 4d. useEffect ─────────────────────────────────────────
   useEffect(() => {
     cargarHorario();
   }, []);
 
 
-  // ── 6e. Render: estado de CARGA ──────────────────────────
+  // ── 4e. Render: CARGA ─────────────────────────────────────
   if (cargando) {
     return (
       <HamburgerAlumno
@@ -198,7 +130,7 @@ export default function Horario() {
   }
 
 
-  // ── 6f. Render: estado de ERROR ───────────────────────────
+  // ── 4f. Render: ERROR ─────────────────────────────────────
   if (error) {
     return (
       <HamburgerAlumno
@@ -219,8 +151,8 @@ export default function Horario() {
   }
 
 
-  // ── 6g. Render: sin clases registradas ───────────────────
-  if (horario.length === 0) {
+  // ── 4g. Render: SIN CLASES ───────────────────────────────
+  if (clases.length === 0) {
     return (
       <HamburgerAlumno
         nombre={nombre}
@@ -239,8 +171,10 @@ export default function Horario() {
   }
 
 
-  // ── 6h. Render: horario completo ─────────────────────────
-  // Una tarjeta por día; dentro, una fila por cada clase.
+  // ── 4h. Render: LISTA DE CLASES ──────────────────────────
+  // Una tarjeta por cada clase. No hay agrupación por día
+  // porque la columna Dias contiene todos los días juntos
+  // como un string (ej. "Lun–Mié–Vie").
   return (
     <HamburgerAlumno
       nombre={nombre}
@@ -251,46 +185,30 @@ export default function Horario() {
     >
       <ScrollView contentContainerStyle={styles.container}>
 
-        {/* Título y subtítulo */}
         <Text style={styles.title}>Horario</Text>
         <Text style={styles.subtitle}>Grupo: {grupo}</Text>
 
-        {/* Tarjetas por día */}
-        {horario.map((item, i) => (
+        {clases.map((clase, i) => (
           <View key={i} style={styles.scheduleItem}>
 
-            {/* Nombre del día */}
-            <Text style={styles.scheduleDay}>{item.dia}</Text>
+            {/* Nombre de la materia como encabezado */}
+            <Text style={styles.scheduleDay}>{clase.materia}</Text>
 
-            {/* Filas de clases */}
-            {item.clases.map((clase, j) => (
-              <View
-                key={j}
-                style={[
-                  styles.claseRow,
-                  j < item.clases.length - 1 && styles.claseRowBorder,
-                ]}
-              >
-                {/* Columna horario */}
-                <View style={styles.horaCol}>
-                  <Text style={styles.horaInicio}>{clase.horario}</Text>
-                </View>
-
-                {/* Línea divisora vertical */}
-                <View style={styles.divisor} />
-
-                {/* Columna info */}
-                <View style={styles.infoCol}>
-                  <Text style={styles.materiaTexto}>{clase.materia}</Text>
-                  <Text style={styles.maestroTexto}>{clase.dias}</Text>
-                  <Text style={styles.aulaTexto}>Grupo: {clase.grupo}</Text>
-                </View>
-
+            {/* Fila: horario */}
+            <View style={styles.claseRow}>
+              <View style={styles.horaCol}>
+                <Text style={styles.horaInicio}>{clase.horario}</Text>
               </View>
-            ))}
-          
-          </View>      
+              <View style={styles.divisor} />
+              <View style={styles.infoCol}>
+                <Text style={styles.maestroTexto}>📅 {clase.dias}</Text>
+                <Text style={styles.aulaTexto}>Grupo: {clase.grupo}</Text>
+              </View>
+            </View>
+
+          </View>
         ))}
+
       </ScrollView>
     </HamburgerAlumno>
   );
@@ -298,16 +216,9 @@ export default function Horario() {
 
 
 // ┌─────────────────────────────────────────────────────────┐
-// │  BLOQUE 7 – ESTILOS                                     │
-// │                                                         │
-// │  Mantiene el esquema visual del proyecto:               │
-// │   • Fondo negro  #000 / #111                            │
-// │   • Acento rojo  #9e2323                                │
-// │   • Texto blanco / gris medio / gris oscuro             │
+// │  BLOQUE 5 – ESTILOS                                     │
 // └─────────────────────────────────────────────────────────┘
 const styles = StyleSheet.create({
-
-  // ── Contenedor principal del ScrollView ──────────────────
   container: {
     flexGrow: 1,
     backgroundColor: '#000',
@@ -315,23 +226,17 @@ const styles = StyleSheet.create({
     paddingTop: 20,
     paddingBottom: 60,
   },
-
-  // ── Título de la pantalla ─────────────────────────────────
   title: {
     color: '#9e2323',
     fontSize: 22,
     fontWeight: '700',
     marginBottom: 4,
   },
-
-  // ── Subtítulo con el nombre del grupo ────────────────────
   subtitle: {
     color: '#666',
     fontSize: 13,
     marginBottom: 20,
   },
-
-  // ── Tarjeta de un día completo ────────────────────────────
   scheduleItem: {
     backgroundColor: '#111',
     borderRadius: 12,
@@ -340,31 +245,19 @@ const styles = StyleSheet.create({
     borderLeftWidth: 3,
     borderLeftColor: '#9e2323',
   },
-
-  // ── Nombre del día dentro de la tarjeta ──────────────────
   scheduleDay: {
     color: '#fff',
     fontWeight: '700',
     fontSize: 15,
     marginBottom: 10,
   },
-
-  // ── Fila de una clase individual ─────────────────────────
   claseRow: {
     flexDirection: 'row',
     alignItems: 'flex-start',
-    paddingVertical: 8,
+    paddingVertical: 4,
   },
-
-  // Borde inferior entre clases (excepto la última)
-  claseRowBorder: {
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: '#222',
-  },
-
-  // ── Columna de hora ───────────────────────────────────────
   horaCol: {
-    width: 52,
+    width: 80,
     alignItems: 'center',
     paddingTop: 2,
   },
@@ -373,28 +266,14 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: '700',
   },
-  horaFin: {
-    color: '#555',
-    fontSize: 11,
-    marginTop: 2,
-  },
-
-  // ── Línea divisora vertical entre hora e info ────────────
   divisor: {
     width: 1,
     backgroundColor: '#333',
     marginHorizontal: 10,
     alignSelf: 'stretch',
   },
-
-  // ── Columna de información (materia, maestro, aula) ──────
   infoCol: {
     flex: 1,
-  },
-  materiaTexto: {
-    color: '#fff',
-    fontSize: 14,
-    fontWeight: '600',
   },
   maestroTexto: {
     color: '#888',
@@ -404,10 +283,8 @@ const styles = StyleSheet.create({
   aulaTexto: {
     color: '#555',
     fontSize: 11,
-    marginTop: 2,
+    marginTop: 4,
   },
-
-  // ── Pantallas de estado (carga / error / vacío) ───────────
   centrado: {
     flex: 1,
     justifyContent: 'center',

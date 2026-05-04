@@ -45,7 +45,7 @@ import HamburgerAlumno from '../../../components/HamburgerAlumno';
 // │  línea por:                                             │
 // │    const API_URL = 'https://TU-APP.up.railway.app';     │
 // └─────────────────────────────────────────────────────────┘
-const API_URL = process.env.EXPO_PUBLIC_API_URL ?? 'https://TU-APP.up.railway.app';
+const API_URL = process.env.EXPO_PUBLIC_API_URL ?? 'https://proyectocbtis-production.up.railway.app';
 
 
 // ┌─────────────────────────────────────────────────────────┐

@@ -450,33 +450,32 @@ def obtener_horario(no_control):
 
             id_grupo = fila[0]
 
-            # 2. Consultar las clases de ese grupo con el maestro
-            #    Se hace LEFT JOIN con maestros para que aparezca
-            #    aunque una clase no tenga maestro asignado aún.
+            # 2. Consultar todas las clases de ese grupo
             sql = """
-            SELECT
-                cl.clase_id,
-                cl.materia,
-                cl.Horario,
-                cl.Dias,
-                COALESCE(g.grupo, 'Sin grupo') AS grupo
-            FROM clases cl
-            LEFT JOIN grupo g ON cl.id_grupo = g.id_grupo
-            WHERE cl.id_grupo = %s
-            ORDER BY cl.clase_id ASC
-        """
-        cursor.execute(sql, (id_grupo,))
-        filas = cursor.fetchall()
+                SELECT
+                    cl.clase_id,
+                    cl.materia,
+                    cl.Horario,
+                    cl.Dias,
+                    COALESCE(g.grupo, 'Sin grupo') AS grupo
+                FROM clases cl
+                LEFT JOIN grupo g ON cl.id_grupo = g.id_grupo
+                WHERE cl.id_grupo = %s
+                ORDER BY cl.clase_id ASC
+            """
+            cursor.execute(sql, (id_grupo,))
+            filas = cursor.fetchall()
 
-        horario = []
-        for r in filas:
-            horario.append({
-                "clase_id":    r[0],
-                "materia":     r[1] or "Sin materia",
-                "horario":     str(r[2]) if r[2] else "--",
-                "dias":        str(r[3]) if r[3] else "--",
-                "grupo":       r[4]
-            })
+            horario = []
+            for r in filas:
+                horario.append({
+                    "clase_id": r[0],
+                    "materia":  r[1] or "Sin materia",
+                    "horario":  str(r[2]) if r[2] else "--",
+                    "dias":     str(r[3]) if r[3] else "--",
+                    "grupo":    r[4]
+                })
+
             return jsonify(horario), 200
 
     except Exception as e:

@@ -69,19 +69,17 @@ export default function AdminProtocoloACME() {
     }
     setSubiendoFoto(true);
     try {
+      const respuesta = await fetch(fotoUri);
+      const blob = await respuesta.blob();
       const formData = new FormData();
-      formData.append('foto', {
-        uri: fotoUri,
-        name: 'foto.jpg',
-        type: 'image/jpeg',
-      } as any);
+      formData.append('foto', blob, 'foto.jpg');
 
-      const respuesta = await fetch(`${API_BASE}/api/upload_foto/${noControlFoto.trim()}`, {
+      const res = await fetch(`${API_BASE}/api/upload_foto/${noControlFoto.trim()}`, {
         method: 'POST',
         body: formData,
       });
-      const json = await respuesta.json();
-      if (respuesta.ok) {
+      const json = await res.json();
+      if (res.ok) {
         Alert.alert('✅ Listo', `Foto del alumno ${noControlFoto} actualizada correctamente.`);
         setNoControlFoto('');
         setFotoUri(null);

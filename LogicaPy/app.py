@@ -454,36 +454,29 @@ def obtener_horario(no_control):
             #    Se hace LEFT JOIN con maestros para que aparezca
             #    aunque una clase no tenga maestro asignado aún.
             sql = """
-                SELECT
-                    cl.clase_id,
-                    cl.dia,
-                    cl.hora_inicio,
-                    cl.hora_fin,
-                    cl.materia,
-                    CONCAT(m.nombre, ' ', m.ap_paterno, ' ', COALESCE(m.ap_materno, '')) AS maestro,
-                    cl.aula
-                FROM clases cl
-                LEFT JOIN maestros m ON cl.maestro_id = m.no_maestro
-                WHERE cl.id_grupo = %s
-                ORDER BY
-                    FIELD(cl.dia, 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes'),
-                    cl.hora_inicio
-            """
-            cursor.execute(sql, (id_grupo,))
-            filas = cursor.fetchall()
+            SELECT
+                cl.clase_id,
+                cl.materia,
+                cl.Horario,
+                cl.Dias,
+                COALESCE(g.grupo, 'Sin grupo') AS grupo
+            FROM clases cl
+            LEFT JOIN grupo g ON cl.id_grupo = g.id_grupo
+            WHERE cl.id_grupo = %s
+            ORDER BY cl.clase_id ASC
+        """
+        cursor.execute(sql, (id_grupo,))
+        filas = cursor.fetchall()
 
-            horario = []
-            for r in filas:
-                horario.append({
-                    "clase_id":    r[0],
-                    "dia":         r[1],
-                    "hora_inicio": str(r[2]) if r[2] else "--:--",
-                    "hora_fin":    str(r[3]) if r[3] else "--:--",
-                    "materia":     r[4] or "Sin materia",
-                    "maestro":     r[5].strip() if r[5] else "Sin asignar",
-                    "aula":        r[6] or "—"
-                })
-
+        horario = []
+        for r in filas:
+            horario.append({
+                "clase_id":    r[0],
+                "materia":     r[1] or "Sin materia",
+                "horario":     str(r[2]) if r[2] else "--",
+                "dias":        str(r[3]) if r[3] else "--",
+                "grupo":       r[4]
+            })
             return jsonify(horario), 200
 
     except Exception as e:

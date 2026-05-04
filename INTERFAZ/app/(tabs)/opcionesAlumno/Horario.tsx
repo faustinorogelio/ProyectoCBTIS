@@ -57,15 +57,12 @@ const API_URL = process.env.EXPO_PUBLIC_API_URL ?? 'https://proyectocbtis-produc
 // │  también cámbialo aquí.                                 │
 // └─────────────────────────────────────────────────────────┘
 interface ClaseItem {
-  clase_id:    number;   // PK de la tabla clases
-  dia:         string;   // 'Lunes' | 'Martes' | 'Miércoles' | 'Jueves' | 'Viernes'
-  hora_inicio: string;   // '07:00'
-  hora_fin:    string;   // '08:00'
-  materia:     string;   // nombre de la materia (columna clases.materia)
-  maestro:     string;   // nombre completo del maestro (JOIN con maestros)
-  aula:        string;   // salón
+  clase_id: number;
+  materia:  string;
+  horario:  string;
+  dias:     string;
+  grupo:    string;
 }
-
 
 // ┌─────────────────────────────────────────────────────────┐
 // │  BLOQUE 4 – ORDEN FIJO DE DÍAS                          │
@@ -274,10 +271,9 @@ export default function Horario() {
                   j < item.clases.length - 1 && styles.claseRowBorder,
                 ]}
               >
-                {/* Columna hora */}
+                {/* Columna horario */}
                 <View style={styles.horaCol}>
-                  <Text style={styles.horaInicio}>{clase.hora_inicio}</Text>
-                  <Text style={styles.horaFin}>{clase.hora_fin}</Text>
+                  <Text style={styles.horaInicio}>{clase.horario}</Text>
                 </View>
 
                 {/* Línea divisora vertical */}
@@ -286,16 +282,15 @@ export default function Horario() {
                 {/* Columna info */}
                 <View style={styles.infoCol}>
                   <Text style={styles.materiaTexto}>{clase.materia}</Text>
-                  <Text style={styles.maestroTexto}>{clase.maestro}</Text>
-                  <Text style={styles.aulaTexto}>Aula: {clase.aula}</Text>
+                  <Text style={styles.maestroTexto}>{clase.dias}</Text>
+                  <Text style={styles.aulaTexto}>Grupo: {clase.grupo}</Text>
                 </View>
 
               </View>
             ))}
-
-          </View>
+          
+          </View>      
         ))}
-
       </ScrollView>
     </HamburgerAlumno>
   );

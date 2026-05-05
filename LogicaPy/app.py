@@ -586,6 +586,78 @@ def actualizar_horario_maestro(no_maestro, clase_id):
         conexion.close()
 
 
+@app.route('/api/admin/alumnos', methods=['POST'])
+def agregar_alumno():
+    datos = request.json
+    conexion = obtener_conexion()
+    try:
+        with conexion.cursor() as cursor:
+            # Insertamos los datos básicos. La base de datos genera el ID autoincremental.
+            sql = """INSERT INTO estudiante (no_control, nombre, ap_paterno, ap_materno, id_grupo, contrasena) 
+                     VALUES (%s, %s, %s, %s, %s, %s)"""
+            cursor.execute(sql, (
+                datos.get('no_control'),
+                datos.get('nombre'),
+                datos.get('ap_paterno'),
+                datos.get('ap_materno'),
+                datos.get('id_grupo'),
+                'CBTIS149'  # Contraseña temporal inicial
+            ))
+            nuevo_id = cursor.lastrowid # Obtenemos el ID que acaba de generar la BD
+            conexion.commit()
+            
+            return jsonify({
+                "status": "ok", 
+                "id_para_huella": nuevo_id, # Este es el número que usarás en C#
+                "mensaje": f"Alumno registrado con ID de huella: {nuevo_id}"
+            }), 201
+    finally:
+        conexion.close()
+
+# ============================================================
+# REGISTRO DE ASISTENCIA POR ID DE HUELLA ÚNICO
+# ============================================================
+@app.route('/api/asistencia/huella_directa', methods=['POST'])
+def registrar_asistencia_huella():
+    datos = request.json
+    # Este es el ID que viene del lector (1, 2, 3...)
+    id_huella_sensor = datos.get("huella_id") 
+
+    if not id_huella_sensor:
+        return jsonify({"status": "error", "mensaje": "ID de huella no proporcionado"}), 400
+
+    conexion = obtener_conexion()
+    try:
+        with conexion.cursor() as cursor:
+            # Buscamos al alumno que tiene asignado ese ID de huella específico
+            sql_busqueda = "SELECT estudiante_id, nombre, no_control FROM estudiante WHERE id_huella = %s"
+            cursor.execute(sql_busqueda, (id_huella_sensor,))
+            alumno = cursor.fetchone()
+
+            if alumno:
+                est_id, nombre, no_control = alumno
+                
+                # Insertamos la asistencia vinculada a ese estudiante_id
+                sql_asistencia = "INSERT INTO entrada_huella (estudiante_id, hora_entrada) VALUES (%s, %s)"
+                ahora = datetime.now()
+                cursor.execute(sql_asistencia, (est_id, ahora))
+                
+                conexion.commit()
+                
+                return jsonify({
+                    "status": "ok",
+                    "mensaje": f"Asistencia registrada para {nombre}",
+                    "no_control": no_control,
+                    "hora": ahora.strftime('%H:%M:%S')
+                }), 200
+            else:
+                return jsonify({"status": "error", "mensaje": "ID de huella no asignado a ningún alumno"}), 404
+    except Exception as e:
+        return jsonify({"status": "error", "mensaje": str(e)}), 500
+    finally:
+        conexion.close()
+
+
 # ============================================================
 # ARRANQUE
 # ============================================================

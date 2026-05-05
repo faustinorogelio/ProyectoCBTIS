@@ -403,14 +403,6 @@ def actualizar_nota():
  
  
 # ============================================================
-# CALIFICACIONES — ACTUALIZAR (maestro)
-# ============================================================
-@app.route('/api/maestro/actualizar_nota', methods=['POST'])
-def actualizar_nota():
-    datos_recibidos = request.json
-    lista_alumnos = datos_recibidos.get('alumnos', [])
- 
-# ============================================================
 # BOLETA ALUMNO
 # ============================================================
 @app.route('/api/boleta/<no_control>', methods=['GET'])

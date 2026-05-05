@@ -620,18 +620,19 @@ def agregar_alumno():
 @app.route('/api/asistencia/huella_directa', methods=['POST'])
 def registrar_asistencia_huella():
     datos = request.json
-    # Este es el ID que viene del lector (1, 2, 3...)
-    id_huella_sensor = datos.get("huella_id") 
+    
+    # Ahora esperamos el "id_alumno", que coincide con el ID autoincremental de la BD
+    id_alumno_sensor = datos.get("huella_id") 
 
-    if not id_huella_sensor:
-        return jsonify({"status": "error", "mensaje": "ID de huella no proporcionado"}), 400
+    if not id_alumno_sensor:
+        return jsonify({"status": "error", "mensaje": "ID de alumno no proporcionado"}), 400
 
     conexion = obtener_conexion()
     try:
         with conexion.cursor() as cursor:
-            # Buscamos al alumno que tiene asignado ese ID de huella específico
-            sql_busqueda = "SELECT estudiante_id, nombre, no_control FROM estudiante WHERE id_huella = %s"
-            cursor.execute(sql_busqueda, (id_huella_sensor,))
+            # Buscamos directamente por estudiante_id (la PK de tu tabla)
+            sql_busqueda = "SELECT estudiante_id, nombre, no_control FROM estudiante WHERE estudiante_id = %s"
+            cursor.execute(sql_busqueda, (id_alumno_sensor,))
             alumno = cursor.fetchone()
 
             if alumno:
@@ -651,7 +652,7 @@ def registrar_asistencia_huella():
                     "hora": ahora.strftime('%H:%M:%S')
                 }), 200
             else:
-                return jsonify({"status": "error", "mensaje": "ID de huella no asignado a ningún alumno"}), 404
+                return jsonify({"status": "error", "mensaje": "Alumno no encontrado en la base de datos"}), 404
     except Exception as e:
         return jsonify({"status": "error", "mensaje": str(e)}), 500
     finally:

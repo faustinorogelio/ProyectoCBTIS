@@ -113,8 +113,9 @@ export default function Clases() {
   const [cargando,     setCargando]     = useState(true);
   const [error,        setError]        = useState<string | null>(null);
   const [claseEditar,  setClaseEditar]  = useState<ClaseItem | null>(null);
-  const [editHorario,  setEditHorario]  = useState('');
-  const [editDias,     setEditDias]     = useState('');
+  const [editHoraInicio, setEditHoraInicio] = useState('');
+  const [editHoraFin,    setEditHoraFin]    = useState('');
+  const [editDias,       setEditDias]       = useState('');
   const [guardando,    setGuardando]    = useState(false);
 
 
@@ -156,7 +157,10 @@ export default function Clases() {
   //    actuales de horario y días
   const abrirEditor = (clase: ClaseItem) => {
     setClaseEditar(clase);
-    setEditHorario(clase.horario === '--' ? '' : clase.horario);
+    const partes = (clase.horario === '--' ? '' : clase.horario)
+      .replace('–', '-').split('-');
+    setEditHoraInicio(partes[0]?.trim() ?? '');
+    setEditHoraFin(partes[1]?.trim() ?? '');
     setEditDias(clase.dias === '--' ? '' : clase.dias);
   };
 
@@ -169,10 +173,21 @@ export default function Clases() {
   const guardarCambios = async () => {
     if (!claseEditar) return;
 
-    if (!editHorario.trim() || !editDias.trim()) {
-      Alert.alert('Campos vacíos', 'Completa el horario y los días antes de guardar.');
+    const regexHora = /^([01]\d|2[0-3]):([0-5]\d)$/;
+    if (!editHoraInicio.trim() || !editHoraFin.trim()) {
+      Alert.alert('Campos vacíos', 'Ingresa la hora de inicio y fin.');
       return;
     }
+    if (!regexHora.test(editHoraInicio.trim()) || !regexHora.test(editHoraFin.trim())) {
+      Alert.alert('Formato incorrecto', 'Usa formato 24h: HH:MM\nEjemplo: 07:00  o  13:30');
+      return;
+    }
+    if (!editDias.trim()) {
+      Alert.alert('Campos vacíos', 'Completa los días antes de guardar.');
+      return;
+    }
+
+    const horarioFinal = `${editHoraInicio.trim()}-${editHoraFin.trim()}`;
 
     setGuardando(true);
     try {
@@ -182,7 +197,7 @@ export default function Clases() {
           method: 'PUT',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
-            horario: editHorario.trim(),
+            horario: horarioFinal,
             dias:    editDias.trim(),
           }),
         }
@@ -197,7 +212,7 @@ export default function Clases() {
       setClases(prev =>
         prev.map(c =>
           c.clase_id === claseEditar.clase_id
-            ? { ...c, horario: editHorario.trim(), dias: editDias.trim() }
+            ? { ...c, horario: horarioFinal, dias: editDias.trim() }
             : c
         )
       );
@@ -329,15 +344,34 @@ export default function Clases() {
               {claseEditar?.materia}  ·  {claseEditar?.grupo}
             </Text>
 
-            {/* Campo: Horario */}
-            <Text style={styles.inputLabel}>Horario</Text>
-            <TextInput
-              style={styles.input}
-              value={editHorario}
-              onChangeText={setEditHorario}
-              placeholder="ej. 07:00–09:00"
-              placeholderTextColor="#444"
-            />
+            {/* Campo: Horario — dos campos separados para forzar formato 24h */}
+            <Text style={styles.inputLabel}>Horario (formato 24h)</Text>
+            <View style={{ flexDirection: 'row', gap: 10, marginBottom: 16 }}>
+              <View style={{ flex: 1 }}>
+                <Text style={[styles.inputLabel, { marginBottom: 4 }]}>Inicio</Text>
+                <TextInput
+                  style={styles.input}
+                  value={editHoraInicio}
+                  onChangeText={setEditHoraInicio}
+                  placeholder="07:00"
+                  placeholderTextColor="#444"
+                  keyboardType="numeric"
+                  maxLength={5}
+                />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={[styles.inputLabel, { marginBottom: 4 }]}>Fin</Text>
+                <TextInput
+                  style={styles.input}
+                  value={editHoraFin}
+                  onChangeText={setEditHoraFin}
+                  placeholder="09:00"
+                  placeholderTextColor="#444"
+                  keyboardType="numeric"
+                  maxLength={5}
+                />
+              </View>
+            </View>
 
             {/* Campo: Días */}
             <Text style={styles.inputLabel}>Días</Text>

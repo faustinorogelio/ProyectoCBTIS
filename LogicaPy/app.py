@@ -617,57 +617,54 @@ def agregar_alumno():
 # ============================================================
 # REGISTRO DE ASISTENCIA POR ID DE HUELLA ÚNICO
 # ============================================================
-@app.route('/api/asistencia/huella_directa', methods=['GET', 'POST'])
+@app.route('/api/asistencia/huella_directa', methods=['POST'])
 def registrar_asistencia_huella():
-    datos = request.json
-    id_alumno_sensor = datos.get("huella_id") 
+    datos = request.get_json(silent=True)
+    if not datos:
+        return jsonify({"status": "error", "mensaje": "No se enviaron datos"}), 400
 
-    if not id_alumno_sensor:
-        return jsonify({"status": "error", "mensaje": "ID de alumno no proporcionado"}), 400
+    id_alumno_sensor = datos.get("huella_id") 
 
     conexion = obtener_conexion()
     try:
         with conexion.cursor() as cursor:
             # 1. Verificar existencia del alumno
-            sql_busqueda = "SELECT estudiante_id, nombre FROM estudiante WHERE estudiante_id = %s"
-            cursor.execute(sql_busqueda, (id_alumno_sensor,))
+            cursor.execute("SELECT estudiante_id, nombre FROM estudiante WHERE estudiante_id = %s", (id_alumno_sensor,))
             alumno = cursor.fetchone()
 
             if not alumno:
                 return jsonify({"status": "error", "mensaje": "Alumno no encontrado"}), 404
 
             est_id, nombre = alumno
-
-            # 2. Consultar el último movimiento del alumno para determinar el tipo
-            # Asumiendo que tienes una columna 'tipo' (0=Entrada, 1=Salida)
-            sql_ultimo = """
-                SELECT tipo FROM entrada_huella 
-                WHERE estudiante_id = %s 
-                ORDER BY hora_entrada DESC LIMIT 1
-            """
-            cursor.execute(sql_ultimo, (est_id,))
-            ultimo_movimiento = cursor.fetchone()
-
-            # Lógica del contador/estado: 
-            # Si no hay registros previos o el último fue Salida(1), toca Entrada(0).
-            # Si el último fue Entrada(0), toca Salida(1).
-            nuevo_tipo = 0 if ultimo_movimiento is None or ultimo_movimiento[0] == 1 else 1
-            texto_tipo = "Entrada" if nuevo_tipo == 0 else "Salida"
-
-            # 3. Insertar el nuevo registro con el tipo correspondiente
-            sql_asistencia = """
-                INSERT INTO entrada_huella (estudiante_id, hora_entrada, tipo) 
-                VALUES (%s, %s, %s)
-            """
             ahora = datetime.now()
-            cursor.execute(sql_asistencia, (est_id, ahora, nuevo_tipo))
-            
+
+            # 2. Buscar si el alumno tiene una entrada abierta (donde hora_salida sea NULL)
+            # Ordenamos por ID descendente para agarrar la más reciente
+            sql_buscar_abierta = """
+                SELECT id FROM entrada_huella 
+                WHERE estudiante_id = %s AND hora_salida IS NULL 
+                ORDER BY id DESC LIMIT 1
+            """
+            cursor.execute(sql_buscar_abierta, (est_id,))
+            registro_abierto = cursor.fetchone()
+
+            if registro_abierto:
+                # 3. SI HAY REGISTRO ABIERTO: Actualizamos con la hora de SALIDA
+                id_registro = registro_abierto[0]
+                sql_update = "UPDATE entrada_huella SET hora_salida = %s WHERE id = %s"
+                cursor.execute(sql_update, (ahora, id_registro))
+                texto_tipo = "Salida"
+            else:
+                # 4. NO HAY REGISTRO ABIERTO: Insertamos una nueva ENTRADA
+                sql_insert = "INSERT INTO entrada_huella (estudiante_id, hora_entrada) VALUES (%s, %s)"
+                cursor.execute(sql_insert, (est_id, ahora))
+                texto_tipo = "Entrada"
+
             conexion.commit()
             
             return jsonify({
                 "status": "ok",
                 "mensaje": f"{texto_tipo} registrada para {nombre}",
-                "tipo": nuevo_tipo,
                 "hora": ahora.strftime('%H:%M:%S')
             }), 200
 

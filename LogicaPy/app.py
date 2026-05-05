@@ -617,7 +617,7 @@ def agregar_alumno():
 # ============================================================
 # REGISTRO DE ASISTENCIA POR ID DE HUELLA ÚNICO
 # ============================================================
-@app.route('/api/asistencia/huella_directa', methods=['POST'])
+@app.route('/api/asistencia/huella_directa', methods=['GET','POST'])
 def registrar_asistencia_huella():
     datos = request.get_json(silent=True)
     if not datos:

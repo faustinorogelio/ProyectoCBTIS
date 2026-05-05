@@ -774,6 +774,52 @@ def obtener_registros_asistencia(no_control):
         conexion.close()
 
 
+
+# ============================================================
+# BOLETA DE CALIFICACIONES — OBTENER (alumno)
+# ============================================================
+@app.route('/api/boleta/<no_control>', methods=['GET'])
+def obtener_boleta(no_control):
+    conexion = obtener_conexion()
+    try:
+        with conexion.cursor() as cursor:
+            sql = """
+                SELECT 
+                    cl.materia,
+                    c.primer_parcial,
+                    c.segundo_parcial,
+                    c.tercer_parcial
+                FROM calificaciones c
+                JOIN estudiante e ON c.estudiante_id = e.estudiante_id
+                JOIN clases cl ON cl.clase_id = c.clase_id
+                WHERE e.no_control = %s
+                ORDER BY cl.materia ASC
+            """
+            cursor.execute(sql, (no_control,))
+            filas = cursor.fetchall()
+
+            boleta = []
+            for r in filas:
+                p1 = float(r[1]) if r[1] is not None else 0.0
+                p2 = float(r[2]) if r[2] is not None else 0.0
+                p3 = float(r[3]) if r[3] is not None else 0.0
+                promedio = round((p1 + p2 + p3) / 3, 1)
+                boleta.append({
+                    "materia":  r[0] or "Sin materia",
+                    "p1":       p1,
+                    "p2":       p2,
+                    "p3":       p3,
+                    "promedio": promedio
+                })
+
+            return jsonify(boleta), 200
+
+    except Exception as e:
+        print(f"Error en /api/boleta: {e}")
+        return jsonify({"status": "error", "mensaje": str(e)}), 500
+    finally:
+        conexion.close()
+
 # ============================================================
 # ARRANQUE
 # ============================================================

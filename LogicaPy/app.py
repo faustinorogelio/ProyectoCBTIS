@@ -623,13 +623,12 @@ def registrar_asistencia_huella():
     if not datos:
         return jsonify({"status": "error", "mensaje": "Datos no recibidos"}), 400
 
-    # Este es el ID que viene del sensor (1, 2, etc.)
     id_alumno_sensor = datos.get("huella_id") 
 
     conexion = obtener_conexion()
     try:
         with conexion.cursor() as cursor:
-            # 1. Validamos que el alumno exista
+            # 1. Identificar al alumno
             cursor.execute("SELECT estudiante_id, nombre FROM estudiante WHERE estudiante_id = %s", (id_alumno_sensor,))
             alumno = cursor.fetchone()
 
@@ -639,8 +638,8 @@ def registrar_asistencia_huella():
             est_id, nombre = alumno
             ahora = datetime.now()
 
-            # 2. BUSCAR REGISTRO ABIERTO **ESPECÍFICO DE ESTE ALUMNO**
-            # Agregamos la condición 'estudiante_id = %s' para que la Huella 1 no cierre a la Huella 2
+            # 2. Buscar si este alumno en particular tiene una entrada abierta
+            # Buscamos la hora_entrada más reciente que no tenga salida para ESTE estudiante
             sql_buscar_abierta = """
                 SELECT hora_entrada FROM entrada_huella 
                 WHERE estudiante_id = %s AND hora_salida IS NULL 
@@ -650,29 +649,31 @@ def registrar_asistencia_huella():
             registro_abierto = cursor.fetchone()
 
             if registro_abierto:
-                # 3. CERRAR SALIDA: Solo del alumno actual
-                hora_entrada_ref = registro_abierto[0]
+                # 3. CERRAR SALIDA
+                # Usamos la hora_entrada exacta que acabamos de encontrar para este alumno
+                # El 'LIMIT 1' en el UPDATE es un seguro extra (solo funciona en MySQL/MariaDB)
+                hora_ref = registro_abierto[0]
                 sql_update = """
                     UPDATE entrada_huella 
                     SET hora_salida = %s 
-                    WHERE estudiante_id = %s AND hora_entrada = %s AND hora_salida IS NULL
+                    WHERE estudiante_id = %s 
+                    AND hora_entrada = %s 
+                    AND hora_salida IS NULL 
+                    LIMIT 1
                 """
-                # IMPORTANTE: Pasamos est_id para asegurar que afecte al alumno correcto
-                cursor.execute(sql_update, (ahora, est_id, hora_entrada_ref))
+                cursor.execute(sql_update, (ahora, est_id, hora_ref))
                 texto_tipo = "Salida"
             else:
-                # 4. ABRIR ENTRADA: Nueva fila para este alumno
-                sql_insert = """
-                    INSERT INTO entrada_huella (estudiante_id, hora_entrada) 
-                    VALUES (%s, %s)
-                """
+                # 4. ABRIR ENTRADA
+                sql_insert = "INSERT INTO entrada_huella (estudiante_id, hora_entrada) VALUES (%s, %s)"
                 cursor.execute(sql_insert, (est_id, ahora))
                 texto_tipo = "Entrada"
 
             conexion.commit()
             return jsonify({
                 "status": "ok",
-                "mensaje": f"{texto_tipo} registrada para {nombre}",
+                "mensaje": f"{texto_tipo} para {nombre}",
+                "estudiante_id": est_id,
                 "hora": ahora.strftime('%H:%M:%S')
             }), 200
 

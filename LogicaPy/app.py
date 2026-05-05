@@ -370,45 +370,34 @@ def get_foto(no_control):
  
  
 # ============================================================
-# CALIFICACIONES — OBTENER (maestro)
+# CALIFICACIONES — ACTUALIZAR (maestro)
 # ============================================================
-@app.route('/api/maestro/calificaciones/<no_maestro>', methods=['GET'])
-def obtener_alumnos_maestro(no_maestro):
+@app.route('/api/maestro/actualizar_nota', methods=['POST'])
+def actualizar_nota():
+    datos_recibidos = request.json
+    lista_alumnos = datos_recibidos.get('alumnos', [])
+
     conexion = obtener_conexion()
     try:
         with conexion.cursor() as cursor:
-            sql = """
-                SELECT 
-                    e.no_control,
-                    e.nombre,
-                    e.ap_paterno,
-                    c.primer_parcial,
-                    c.segundo_parcial,
-                    c.tercer_parcial,
-                    c.calificaciones_id
-                FROM calificaciones c
-                JOIN estudiante e ON c.estudiante_id = e.estudiante_id
-                WHERE c.maestro_id = %s
-                GROUP BY c.calificaciones_id
-                ORDER BY e.ap_paterno ASC
-            """
-            cursor.execute(sql, (no_maestro,))
-            resultados = cursor.fetchall()
-
-            lista_alumnos = []
-            for r in resultados:
-                lista_alumnos.append({
-                    "no_control":        r[0],
-                    "nombre":            f"{r[2]} {r[1]}",
-                    "p1":                float(r[3]) if r[3] else 0.0,
-                    "p2":                float(r[4]) if r[4] else 0.0,
-                    "p3":                float(r[5]) if r[5] else 0.0,
-                    "calificaciones_id": r[6]
-                })
-            return jsonify(lista_alumnos), 200
+            for alumno in lista_alumnos:
+                cursor.execute(
+                    """
+                    UPDATE calificaciones 
+                    SET primer_parcial = %s, segundo_parcial = %s, tercer_parcial = %s
+                    WHERE calificaciones_id = %s
+                    """,
+                    (
+                        alumno.get('p1'),
+                        alumno.get('p2'),
+                        alumno.get('p3'),
+                        alumno.get('calificaciones_id')
+                    )
+                )
+            conexion.commit()
+            return jsonify({"status": "success"}), 200
     except Exception as e:
-        print(f"Error: {e}")
-        return jsonify([]), 500
+        return jsonify({"status": "error", "mensaje": str(e)}), 500
     finally:
         conexion.close()
  

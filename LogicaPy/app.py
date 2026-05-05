@@ -153,38 +153,96 @@ def login_alumno():
  
 # ============================================================
 # REGISTRAR ASISTENCIA (por QR)
+# 0 = Ausente | 1 = Presente | 2 = Tardanza (después de 6 min)
 # ============================================================
 @app.route('/api/asistencia/<no_control>/<aleatorio>', methods=['GET', 'POST'])
 def registrar_asistencia(no_control, aleatorio):
     conexion = obtener_conexion()
     try:
         with conexion.cursor() as cursor:
+            # 1. Buscar al alumno y su grupo
             cursor.execute(
-                "SELECT estudiante_id, nombre FROM estudiante WHERE no_control = %s",
+                "SELECT estudiante_id, nombre, id_grupo FROM estudiante WHERE no_control = %s",
                 (no_control,)
             )
             alumno = cursor.fetchone()
- 
-            if alumno is not None:
-                estudiante_db_id = alumno[0]
-                sql_insert = "INSERT INTO asistencia_clase (estudiante_id, clase_id, fecha, presente) VALUES (%s, 1, %s, 1)"
-                ahora = datetime.now()
-                cursor.execute(sql_insert, (estudiante_db_id, ahora))
-                conexion.commit()
- 
-                return jsonify({
-                    "alumno": alumno[1],
-                    "hora": ahora.strftime('%d/%m/%Y %H:%M'),
-                    "mensaje": "Asistencia registrada correctamente"
-                }), 200
-            else:
+
+            if alumno is None:
                 return jsonify({"status": "error", "mensaje": "Alumno no encontrado"}), 404
+
+            estudiante_db_id = alumno[0]
+            nombre_alumno    = alumno[1]
+            id_grupo         = alumno[2]
+            ahora            = datetime.now()
+
+            # 2. Buscar qué clase le toca AHORA según el horario de su grupo
+            cursor.execute(
+                "SELECT clase_id, Horario FROM clases WHERE id_grupo = %s",
+                (id_grupo,)
+            )
+            clases_grupo = cursor.fetchall()
+
+            clase_activa_id  = None
+            minutos_tardanza = 6  # <-- cambia este número si quieres más o menos tolerancia
+
+            for clase in clases_grupo:
+                clase_id = clase[0]
+                horario  = clase[1]  # JSON: "07:00-09:00" o None
+
+                if not horario:
+                    continue
+
+                # Limpiar el string del JSON (quita comillas si las tiene)
+                horario_str = str(horario).strip().strip('"')
+
+                # Separar por guión (acepta – o -)
+                partes = horario_str.replace('–', '-').split('-')
+                if len(partes) < 1:
+                    continue
+
+                try:
+                    hora_inicio = datetime.strptime(partes[0].strip(), '%H:%M').replace(
+                        year=ahora.year, month=ahora.month, day=ahora.day
+                    )
+                    hora_fin = datetime.strptime(partes[1].strip(), '%H:%M').replace(
+                        year=ahora.year, month=ahora.month, day=ahora.day
+                    ) if len(partes) > 1 else None
+                except ValueError:
+                    continue
+
+                # La clase está activa si la hora actual está dentro del rango
+                if hora_inicio <= ahora and (hora_fin is None or ahora <= hora_fin):
+                    clase_activa_id = clase_id
+
+                    # Calcular si es Presente o Tardanza
+                    diferencia_minutos = (ahora - hora_inicio).total_seconds() / 60
+                    estado = 1 if diferencia_minutos <= minutos_tardanza else 2
+                    break
+
+            # Si no encontró clase activa, usar clase_id=1 y marcar Presente
+            if clase_activa_id is None:
+                clase_activa_id = 1
+                estado = 1
+
+            # 3. Insertar el registro
+            cursor.execute(
+                "INSERT INTO asistencia_clase (estudiante_id, clase_id, fecha, presente) VALUES (%s, %s, %s, %s)",
+                (estudiante_db_id, clase_activa_id, ahora, estado)
+            )
+            conexion.commit()
+
+            estado_texto = 'Presente' if estado == 1 else 'Tardanza'
+            return jsonify({
+                "alumno":   nombre_alumno,
+                "hora":     ahora.strftime('%d/%m/%Y %H:%M'),
+                "estado":   estado_texto,
+                "mensaje":  f"Asistencia registrada: {estado_texto}"
+            }), 200
+
     except Exception as e:
         return jsonify({"status": "error", "mensaje": str(e)}), 500
     finally:
         conexion.close()
- 
- 
 # ============================================================
 # HISTORIAL DE ENTRADAS (huella)
 # ============================================================
@@ -681,6 +739,67 @@ def registrar_asistencia_huella():
         return jsonify({"status": "error", "mensaje": str(e)}), 500
     finally:
         conexion.close()
+
+
+# ============================================================
+# REGISTROS DE ASISTENCIA — OBTENER (alumno)
+# Devuelve el historial de asistencia del alumno con estado:
+# 0=Ausente | 1=Presente | 2=Tardanza
+# ============================================================
+@app.route('/api/registros/<no_control>', methods=['GET'])
+def obtener_registros_asistencia(no_control):
+    conexion = obtener_conexion()
+    try:
+        with conexion.cursor() as cursor:
+
+            # Verificar que el alumno existe
+            cursor.execute(
+                "SELECT estudiante_id FROM estudiante WHERE no_control = %s",
+                (no_control,)
+            )
+            fila = cursor.fetchone()
+            if not fila:
+                return jsonify({"status": "error", "mensaje": "Alumno no encontrado"}), 404
+
+            estudiante_id = fila[0]
+
+            # Traer todos sus registros con el nombre de la materia
+            sql = """
+                SELECT 
+                    ac.fecha,
+                    ac.presente,
+                    cl.materia
+                FROM asistencia_clase ac
+                JOIN clases cl ON ac.clase_id = cl.clase_id
+                WHERE ac.estudiante_id = %s
+                ORDER BY ac.fecha DESC
+            """
+            cursor.execute(sql, (estudiante_id,))
+            filas = cursor.fetchall()
+
+            ESTADOS = {0: 'Ausente', 1: 'Presente', 2: 'Tardanza'}
+
+            registros = []
+            for r in filas:
+                fecha_dt  = r[0]   # datetime
+                presente  = r[1]   # 0, 1 o 2
+                materia   = r[2] or 'Sin materia'
+
+                registros.append({
+                    "fecha":   fecha_dt.strftime('%d %b %Y') if fecha_dt else '--',
+                    "hora":    fecha_dt.strftime('%H:%M')    if fecha_dt else '--:--',
+                    "estado":  ESTADOS.get(presente, 'Ausente'),
+                    "materia": materia
+                })
+
+            return jsonify(registros), 200
+
+    except Exception as e:
+        print(f"Error en /api/registros: {e}")
+        return jsonify({"status": "error", "mensaje": str(e)}), 500
+    finally:
+        conexion.close()
+
 
 # ============================================================
 # ARRANQUE

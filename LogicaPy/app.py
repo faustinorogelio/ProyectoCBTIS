@@ -617,19 +617,25 @@ def agregar_alumno():
 # ============================================================
 # REGISTRO DE ASISTENCIA POR ID DE HUELLA ÚNICO
 # ============================================================
-@app.route('/api/asistencia/huella_directa', methods=['GET','POST'])
+@app.route('/api/asistencia/huella_directa', methods=['POST'])
 def registrar_asistencia_huella():
     datos = request.get_json(silent=True)
+    
+    # Manejo de error si no hay JSON (común al probar en navegador)
     if not datos:
-        return jsonify({"status": "error", "mensaje": "No se enviaron datos"}), 400
+        return jsonify({"status": "error", "mensaje": "Se requiere envío de datos JSON"}), 400
 
     id_alumno_sensor = datos.get("huella_id") 
+
+    if not id_alumno_sensor:
+        return jsonify({"status": "error", "mensaje": "ID de alumno no proporcionado"}), 400
 
     conexion = obtener_conexion()
     try:
         with conexion.cursor() as cursor:
-            # 1. Verificar existencia del alumno
-            cursor.execute("SELECT estudiante_id, nombre FROM estudiante WHERE estudiante_id = %s", (id_alumno_sensor,))
+            # 1. Verificar que el alumno exista
+            sql_busqueda = "SELECT estudiante_id, nombre FROM estudiante WHERE estudiante_id = %s"
+            cursor.execute(sql_busqueda, (id_alumno_sensor,))
             alumno = cursor.fetchone()
 
             if not alumno:
@@ -638,33 +644,46 @@ def registrar_asistencia_huella():
             est_id, nombre = alumno
             ahora = datetime.now()
 
-            # 2. Buscar si el alumno tiene una entrada abierta (donde hora_salida sea NULL)
-            # Ordenamos por ID descendente para agarrar la más reciente
+            # 2. BUSCAR REGISTRO ABIERTO (Entró pero no ha salido)
+            # Buscamos el registro más reciente de este alumno donde hora_salida sea NULL
             sql_buscar_abierta = """
-                SELECT id FROM entrada_huella 
+                SELECT hora_entrada FROM entrada_huella 
                 WHERE estudiante_id = %s AND hora_salida IS NULL 
-                ORDER BY id DESC LIMIT 1
+                ORDER BY hora_entrada DESC LIMIT 1
             """
             cursor.execute(sql_buscar_abierta, (est_id,))
             registro_abierto = cursor.fetchone()
 
             if registro_abierto:
-                # 3. SI HAY REGISTRO ABIERTO: Actualizamos con la hora de SALIDA
-                id_registro = registro_abierto[0]
-                sql_update = "UPDATE entrada_huella SET hora_salida = %s WHERE id = %s"
-                cursor.execute(sql_update, (ahora, id_registro))
+                # 3. ACCIÓN: REGISTRAR SALIDA
+                # Actualizamos el renglón donde la hora_entrada coincida con la que encontramos
+                hora_entrada_ref = registro_abierto[0]
+                sql_update = """
+                    UPDATE entrada_huella 
+                    SET hora_salida = %s 
+                    WHERE estudiante_id = %s AND hora_entrada = %s AND hora_salida IS NULL
+                """
+                cursor.execute(sql_update, (ahora, est_id, hora_entrada_ref))
                 texto_tipo = "Salida"
+                tipo_num = 1
             else:
-                # 4. NO HAY REGISTRO ABIERTO: Insertamos una nueva ENTRADA
-                sql_insert = "INSERT INTO entrada_huella (estudiante_id, hora_entrada) VALUES (%s, %s)"
-                cursor.execute(sql_insert, (est_id, ahora))
+                # 4. ACCIÓN: REGISTRAR ENTRADA
+                # No hay registros pendientes, inyectamos una nueva fila
+                sql_insert = """
+                    INSERT INTO entrada_huella (estudiante_id, hora_entrada, tipo) 
+                    VALUES (%s, %s, %s)
+                """
+                # Mantenemos el 'tipo' en 0 para entrada por compatibilidad con tu esquema anterior
+                cursor.execute(sql_insert, (est_id, ahora, 0))
                 texto_tipo = "Entrada"
+                tipo_num = 0
 
             conexion.commit()
             
             return jsonify({
                 "status": "ok",
                 "mensaje": f"{texto_tipo} registrada para {nombre}",
+                "tipo": tipo_num,
                 "hora": ahora.strftime('%H:%M:%S')
             }), 200
 

@@ -403,47 +403,44 @@ def actualizar_nota():
  
  
 # ============================================================
-# BOLETA ALUMNO
+# CALIFICACIONES — OBTENER (maestro)
 # ============================================================
-@app.route('/api/boleta/<no_control>', methods=['GET'])
-def obtener_boleta_alumno(no_control):
+@app.route('/api/maestro/calificaciones/<no_maestro>', methods=['GET'])
+def obtener_alumnos_maestro(no_maestro):
     conexion = obtener_conexion()
-    if conexion is None:
-        return jsonify({"error": "Error de conexión"}), 500
     try:
         with conexion.cursor() as cursor:
             sql = """
                 SELECT 
-                    cl.materia,
+                    e.no_control,
+                    e.nombre,
+                    e.ap_paterno,
                     c.primer_parcial,
                     c.segundo_parcial,
-                    c.tercer_parcial
+                    c.tercer_parcial,
+                    c.calificaciones_id
                 FROM calificaciones c
                 JOIN estudiante e ON c.estudiante_id = e.estudiante_id
-                JOIN clases cl ON cl.clase_id = c.clase_id
-                WHERE e.no_control = %s
-                ORDER BY cl.materia ASC
+                WHERE c.maestro_id = %s
+                ORDER BY e.ap_paterno ASC
             """
-            cursor.execute(sql, (no_control,))
-            rows = cursor.fetchall()
+            cursor.execute(sql, (no_maestro,))
+            resultados = cursor.fetchall()
 
-            boleta = []
-            for r in rows:
-                p1 = float(r[1]) if r[1] is not None else 0.0
-                p2 = float(r[2]) if r[2] is not None else 0.0
-                p3 = float(r[3]) if r[3] is not None else 0.0
-                promedio = round((p1 + p2 + p3) / 3, 1)
-                boleta.append({
-                    "materia":  r[0],
-                    "p1":       p1,
-                    "p2":       p2,
-                    "p3":       p3,
-                    "promedio": promedio
+            lista_alumnos = []
+            for r in resultados:
+                lista_alumnos.append({
+                    "no_control":        r[0],
+                    "nombre":            f"{r[2]} {r[1]}",
+                    "p1":                float(r[3]) if r[3] else 0.0,
+                    "p2":                float(r[4]) if r[4] else 0.0,
+                    "p3":                float(r[5]) if r[5] else 0.0,
+                    "calificaciones_id": r[6]
                 })
-            return jsonify(boleta), 200
+            return jsonify(lista_alumnos), 200
     except Exception as e:
-        print(f"Error al obtener boleta: {e}")
-        return jsonify({"error": str(e)}), 500
+        print(f"Error: {e}")
+        return jsonify([]), 500
     finally:
         conexion.close()
  

@@ -641,7 +641,7 @@ def registrar_asistencia_huella():
             # 2. Buscar si este alumno en particular tiene una entrada abierta
             # Buscamos la hora_entrada más reciente que no tenga salida para ESTE estudiante
             sql_buscar_abierta = """
-                SELECT hora_entrada FROM entrada_huella 
+                SELECT id FROM entrada_huella 
                 WHERE estudiante_id = %s AND hora_salida IS NULL 
                 ORDER BY hora_entrada DESC LIMIT 1
             """
@@ -649,19 +649,15 @@ def registrar_asistencia_huella():
             registro_abierto = cursor.fetchone()
 
             if registro_abierto:
-                # 3. CERRAR SALIDA
-                # Usamos la hora_entrada exacta que acabamos de encontrar para este alumno
-                # El 'LIMIT 1' en el UPDATE es un seguro extra (solo funciona en MySQL/MariaDB)
-                hora_ref = registro_abierto[0]
+                id_registro = registro_abierto[0] # Este es el ID único de la fila
                 sql_update = """
-                    UPDATE entrada_huella 
-                    SET hora_salida = %s 
-                    WHERE estudiante_id = %s 
-                    AND hora_entrada = %s 
-                    AND hora_salida IS NULL 
-                    LIMIT 1
-                """
-                cursor.execute(sql_update, (ahora, est_id, hora_ref))
+                UPDATE entrada_huella 
+                SET hora_salida = %s 
+                WHERE id = %s 
+                    """
+                
+                
+                cursor.execute(sql_update, (ahora, id_registro))
                 texto_tipo = "Salida"
             else:
                 # 4. ABRIR ENTRADA

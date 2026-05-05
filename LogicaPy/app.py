@@ -620,8 +620,6 @@ def agregar_alumno():
 @app.route('/api/asistencia/huella_directa', methods=['POST'])
 def registrar_asistencia_huella():
     datos = request.json
-    
-    # Ahora esperamos el "id_alumno", que coincide con el ID autoincremental de la BD
     id_alumno_sensor = datos.get("huella_id") 
 
     if not id_alumno_sensor:
@@ -630,29 +628,49 @@ def registrar_asistencia_huella():
     conexion = obtener_conexion()
     try:
         with conexion.cursor() as cursor:
-            # Buscamos directamente por estudiante_id (la PK de tu tabla)
-            sql_busqueda = "SELECT estudiante_id, nombre, no_control FROM estudiante WHERE estudiante_id = %s"
+            # 1. Verificar existencia del alumno
+            sql_busqueda = "SELECT estudiante_id, nombre FROM estudiante WHERE estudiante_id = %s"
             cursor.execute(sql_busqueda, (id_alumno_sensor,))
             alumno = cursor.fetchone()
 
-            if alumno:
-                est_id, nombre, no_control = alumno
-                
-                # Insertamos la asistencia vinculada a ese estudiante_id
-                sql_asistencia = "INSERT INTO entrada_huella (estudiante_id, hora_entrada) VALUES (%s, %s)"
-                ahora = datetime.now()
-                cursor.execute(sql_asistencia, (est_id, ahora))
-                
-                conexion.commit()
-                
-                return jsonify({
-                    "status": "ok",
-                    "mensaje": f"Asistencia registrada para {nombre}",
-                    "no_control": no_control,
-                    "hora": ahora.strftime('%H:%M:%S')
-                }), 200
-            else:
-                return jsonify({"status": "error", "mensaje": "Alumno no encontrado en la base de datos"}), 404
+            if not alumno:
+                return jsonify({"status": "error", "mensaje": "Alumno no encontrado"}), 404
+
+            est_id, nombre = alumno
+
+            # 2. Consultar el último movimiento del alumno para determinar el tipo
+            # Asumiendo que tienes una columna 'tipo' (0=Entrada, 1=Salida)
+            sql_ultimo = """
+                SELECT tipo FROM entrada_huella 
+                WHERE estudiante_id = %s 
+                ORDER BY hora_entrada DESC LIMIT 1
+            """
+            cursor.execute(sql_ultimo, (est_id,))
+            ultimo_movimiento = cursor.fetchone()
+
+            # Lógica del contador/estado: 
+            # Si no hay registros previos o el último fue Salida(1), toca Entrada(0).
+            # Si el último fue Entrada(0), toca Salida(1).
+            nuevo_tipo = 0 if ultimo_movimiento is None or ultimo_movimiento[0] == 1 else 1
+            texto_tipo = "Entrada" if nuevo_tipo == 0 else "Salida"
+
+            # 3. Insertar el nuevo registro con el tipo correspondiente
+            sql_asistencia = """
+                INSERT INTO entrada_huella (estudiante_id, hora_entrada, tipo) 
+                VALUES (%s, %s, %s)
+            """
+            ahora = datetime.now()
+            cursor.execute(sql_asistencia, (est_id, ahora, nuevo_tipo))
+            
+            conexion.commit()
+            
+            return jsonify({
+                "status": "ok",
+                "mensaje": f"{texto_tipo} registrada para {nombre}",
+                "tipo": nuevo_tipo,
+                "hora": ahora.strftime('%H:%M:%S')
+            }), 200
+
     except Exception as e:
         return jsonify({"status": "error", "mensaje": str(e)}), 500
     finally:

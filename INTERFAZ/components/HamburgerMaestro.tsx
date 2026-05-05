@@ -87,7 +87,7 @@ export default function HamburgerMaestro({
       clases: '/opcionesMaestro/Clases',
       asistencias: '/opcionesMaestro/Asistencias',
       calificaciones: '/opcionesMaestro/Calificaciones',
-      admin: '/opcionesMaestro/admin', // Ruta añadida
+      admin: '/opcionesMaestro/AdminProtocoloACME', // Ruta añadida
     };
 
     if (rutas[tab]) {

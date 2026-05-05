@@ -224,12 +224,33 @@ def registrar_asistencia(no_control, aleatorio):
                 clase_activa_id = 1
                 estado = 1
 
-            # 3. Insertar el registro
+            # 3. Verificar si ya existe registro HOY para esta clase
+            cursor.execute(
+                """
+                SELECT asistencia_id FROM asistencia_clase 
+                WHERE estudiante_id = %s AND clase_id = %s AND DATE(fecha) = %s
+                """,
+                (estudiante_db_id, clase_activa_id, ahora.date())
+            )
+            ya_existe = cursor.fetchone()
+
+            if ya_existe:
+                estado_texto = 'Presente' if estado == 1 else 'Tardanza'
+                return jsonify({
+                    "alumno":  nombre_alumno,
+                    "hora":    ahora.strftime('%d/%m/%Y %H:%M'),
+                    "estado":  estado_texto,
+                    "mensaje": "Asistencia ya registrada anteriormente"
+                }), 200
+
+            # 4. Insertar el registro (solo si no existe)
             cursor.execute(
                 "INSERT INTO asistencia_clase (estudiante_id, clase_id, fecha, presente) VALUES (%s, %s, %s, %s)",
                 (estudiante_db_id, clase_activa_id, ahora, estado)
             )
             conexion.commit()
+
+
 
             estado_texto = 'Presente' if estado == 1 else 'Tardanza'
             return jsonify({

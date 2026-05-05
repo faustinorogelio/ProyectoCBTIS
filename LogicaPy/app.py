@@ -379,24 +379,31 @@ def obtener_alumnos_maestro(no_maestro):
         with conexion.cursor() as cursor:
             sql = """
                 SELECT 
-                    e.no_control, e.nombre, e.ap_paterno, 
-                    c.primer_parcial, c.segundo_parcial, c.tercer_parcial
-                FROM estudiante e
-                JOIN calificaciones c ON e.estudiante_id = c.estudiante_id
+                    e.no_control,
+                    e.nombre,
+                    e.ap_paterno,
+                    c.primer_parcial,
+                    c.segundo_parcial,
+                    c.tercer_parcial,
+                    c.calificaciones_id
+                FROM calificaciones c
+                JOIN estudiante e ON c.estudiante_id = e.estudiante_id
                 WHERE c.maestro_id = %s
+                GROUP BY c.calificaciones_id
                 ORDER BY e.ap_paterno ASC
             """
             cursor.execute(sql, (no_maestro,))
             resultados = cursor.fetchall()
- 
+
             lista_alumnos = []
             for r in resultados:
                 lista_alumnos.append({
-                    "no_control": r[0],
-                    "nombre": f"{r[2]} {r[1]}",
-                    "p1": float(r[3]) if r[3] else 0.0,
-                    "p2": float(r[4]) if r[4] else 0.0,
-                    "p3": float(r[5]) if r[5] else 0.0
+                    "no_control":        r[0],
+                    "nombre":            f"{r[2]} {r[1]}",
+                    "p1":                float(r[3]) if r[3] else 0.0,
+                    "p2":                float(r[4]) if r[4] else 0.0,
+                    "p3":                float(r[5]) if r[5] else 0.0,
+                    "calificaciones_id": r[6]
                 })
             return jsonify(lista_alumnos), 200
     except Exception as e:
@@ -413,36 +420,6 @@ def obtener_alumnos_maestro(no_maestro):
 def actualizar_nota():
     datos_recibidos = request.json
     lista_alumnos = datos_recibidos.get('alumnos', [])
- 
-    conexion = obtener_conexion()
-    try:
-        with conexion.cursor() as cursor:
-            for alumno in lista_alumnos:
-                cursor.execute(
-                    "SELECT estudiante_id FROM estudiante WHERE no_control = %s",
-                    (alumno.get('no_control'),)
-                )
-                res = cursor.fetchone()
-                if res:
-                    est_id = res[0]
-                    sql_update = """
-                        UPDATE calificaciones 
-                        SET primer_parcial = %s, segundo_parcial = %s, tercer_parcial = %s
-                        WHERE estudiante_id = %s
-                    """
-                    cursor.execute(sql_update, (
-                        alumno.get('p1'),
-                        alumno.get('p2'),
-                        alumno.get('p3'),
-                        est_id
-                    ))
-            conexion.commit()
-            return jsonify({"status": "success"}), 200
-    except Exception as e:
-        return jsonify({"status": "error", "mensaje": str(e)}), 500
-    finally:
-        conexion.close()
- 
  
 # ============================================================
 # BOLETA ALUMNO

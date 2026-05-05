@@ -676,7 +676,7 @@ def registrar_asistencia_huella():
             # 2. Buscar si este alumno en particular tiene una entrada abierta
             # Buscamos la hora_entrada más reciente que no tenga salida para ESTE estudiante
             sql_buscar_abierta = """
-                SELECT id FROM entrada_huella 
+                SELECT entrada_id FROM entrada_huella 
                 WHERE estudiante_id = %s AND hora_salida IS NULL 
                 ORDER BY hora_entrada DESC LIMIT 1
             """

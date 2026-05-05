@@ -456,18 +456,19 @@ def obtener_boleta_alumno(no_control):
         with conexion.cursor() as cursor:
             sql = """
                 SELECT 
-                    cl.materia, 
-                    c.primer_parcial, 
-                    c.segundo_parcial, 
+                    cl.materia,
+                    c.primer_parcial,
+                    c.segundo_parcial,
                     c.tercer_parcial
                 FROM calificaciones c
                 JOIN estudiante e ON c.estudiante_id = e.estudiante_id
-                JOIN clases cl ON c.id_grupo = e.id_grupo
+                JOIN clases cl ON cl.clase_id = c.clase_id
                 WHERE e.no_control = %s
+                ORDER BY cl.materia ASC
             """
             cursor.execute(sql, (no_control,))
             rows = cursor.fetchall()
- 
+
             boleta = []
             for r in rows:
                 p1 = float(r[1]) if r[1] is not None else 0.0
@@ -475,10 +476,10 @@ def obtener_boleta_alumno(no_control):
                 p3 = float(r[3]) if r[3] is not None else 0.0
                 promedio = round((p1 + p2 + p3) / 3, 1)
                 boleta.append({
-                    "materia": r[0],
-                    "p1": p1,
-                    "p2": p2,
-                    "p3": p3,
+                    "materia":  r[0],
+                    "p1":       p1,
+                    "p2":       p2,
+                    "p3":       p3,
                     "promedio": promedio
                 })
             return jsonify(boleta), 200

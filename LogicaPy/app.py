@@ -688,7 +688,7 @@ def registrar_asistencia_huella():
                 sql_update = """
                 UPDATE entrada_huella 
                 SET hora_salida = %s 
-                WHERE id = %s 
+                WHERE entrada_id = %s 
                     """
                 
                 

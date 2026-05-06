@@ -39,26 +39,42 @@ export const FormularioACME = ({ categoria, accion }: Props) => {
       setFotoUri(res.assets[0].uri);
     }
   };
-
   const subirFoto = async (noControl: string) => {
-    if (!fotoUri) return;
-    try {
-      const formDataFoto = new FormData();
-      formDataFoto.append('foto', {
-        uri: fotoUri,
-        type: 'image/jpeg',
-        name: `perfil_${noControl}.jpg`,
-      } as any);
+  if (!fotoUri) return;
 
-      await fetch(`${API_BASE}/api/upload_foto/${noControl}`, {
-        method: 'POST',
-        body: formDataFoto,
-        headers: { 'Content-Type': 'multipart/form-data' },
-      });
-    } catch (e) {
-      console.log("Error subiendo foto:", e);
+  try {
+    const formDataFoto = new FormData();
+
+    // Extraer la extensión del archivo para el mimetype
+    const uriParts = fotoUri.split('.');
+    const fileType = uriParts[uriParts.length - 1];
+
+    formDataFoto.append('foto', {
+      uri: fotoUri,
+      name: `perfil_${noControl}.${fileType}`, // Nombre dinámico
+      type: `image/${fileType === 'jpg' ? 'jpeg' : fileType}`, // Asegurar image/jpeg
+    } as any);
+
+    const res = await fetch(`${API_BASE}/api/upload_foto/${noControl}`, {
+      method: 'POST',
+      body: formDataFoto,
+      headers: {
+        // IMPORTANTE: En React Native, NO definas manualmente 'Content-Type': 'multipart/form-data'
+        // Deja que el navegador/Fetch lo haga automáticamente para incluir el "boundary"
+      },
+    });
+
+    const data = await res.json();
+    console.log("Respuesta del servidor:", data);
+
+    if (!res.ok) {
+      throw new Error(data.mensaje || 'Error al subir foto');
     }
-  };
+  } catch (e) {
+    console.error("Error en subirFoto:", e);
+    throw e; 
+  }
+};
 
   const validarFormulario = () => {
     const llaves = Object.keys(formData);

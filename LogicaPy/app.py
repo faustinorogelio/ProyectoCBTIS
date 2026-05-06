@@ -310,6 +310,7 @@ def obtener_historial(no_control):
 # ============================================================
 @app.route('/api/upload_foto/<no_control>', methods=['POST'])
 def upload_foto(no_control):
+    print(request.files) # <--- AGREGA ESTO para ver los logs en Railway
     if 'foto' not in request.files:
         return jsonify({"status": "error", "mensaje": "No se envió ningún archivo (campo 'foto')"}), 400
  

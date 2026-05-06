@@ -1,11 +1,6 @@
 // ============================================================
 // COMPONENTE REUTILIZABLE: HamburgerAlumno
 // ============================================================
-// Úsalo en cualquier pantalla del alumno como wrapper.
-// Pásale los params del alumno y el contenido de la pantalla
-// como children. El menú y la navegación están aquí.
-// ============================================================
-
 import React, { useState, useRef } from 'react';
 import {
   View,
@@ -21,13 +16,11 @@ import { useRouter, usePathname } from 'expo-router';
 const DRAWER_WIDTH = 260;
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
-// ---- Tipos de las props ----
 interface HamburgerAlumnoProps {
   nombre: string;
   nombreCompleto: string;
   numControl: string;
   grupo: string;
-  /** Todos los params de la ruta (para pasarlos en la navegación) */
   params: Record<string, any>;
   children: React.ReactNode;
 }
@@ -45,28 +38,27 @@ export default function HamburgerAlumno({
   const router = useRouter();
   const pathname = usePathname();
 
-  // ---- Detecta qué sección está activa según la ruta actual ----
   const getActiveTab = (): string => {
-    if (pathname.includes('Boleta')) return 'boleta';
-    if (pathname.includes('Horario')) return 'horario';
+    if (pathname.includes('Boleta'))              return 'boleta';
+    if (pathname.includes('Horario'))             return 'horario';
     if (pathname.includes('registrosAsistencia')) return 'registros';
-    if (pathname.includes('logAsistencia')) return 'entrada';
+    if (pathname.includes('logAsistencia'))       return 'entrada';
+    if (pathname.includes('Ajustes'))             return 'ajustes';
     return 'dashboard';
   };
   const activeTab = getActiveTab();
 
-  // ---- Título dinámico en la top bar ----
   const getTitle = (): string => {
     switch (activeTab) {
       case 'boleta':    return 'Boleta';
       case 'horario':   return 'Horario';
       case 'registros': return 'Registros';
       case 'entrada':   return 'Entrada';
+      case 'ajustes':   return 'Ajustes';
       default:          return `¡Hola, ${nombre}!`;
     }
   };
 
-  // ---- Animación del drawer ----
   const openMenu = () => {
     setMenuOpen(true);
     Animated.timing(drawerAnim, {
@@ -84,21 +76,19 @@ export default function HamburgerAlumno({
     }).start(() => setMenuOpen(false));
   };
 
-  // ---- Navegación entre secciones ----
-  // Parámetros comunes que se pasan a todas las pantallas
-    const sharedParams = {
-      id:               params.id,
-      nombre,
-      apellido_paterno: params.apellido_paterno,
-      apellido_materno: params.apellido_materno,
-      numControl,
-      grado:            params.grado,
-      grupo,
-      turno:            params.turno,
-      activo:           params.activo,
-      especialidad:     params.especialidad ?? '',
-      aula:             params.aula ?? '',
-    };
+  const sharedParams = {
+    id:               params.id,
+    nombre,
+    apellido_paterno: params.apellido_paterno,
+    apellido_materno: params.apellido_materno,
+    numControl,
+    grado:            params.grado,
+    grupo,
+    turno:            params.turno,
+    activo:           params.activo,
+    especialidad:     params.especialidad ?? '',
+    aula:             params.aula ?? '',
+  };
 
   const navigateTo = (tab: string) => {
     closeMenu();
@@ -108,29 +98,29 @@ export default function HamburgerAlumno({
       horario:   '/opcionesAlumno/Horario',
       registros: '/opcionesAlumno/registrosAsistencia',
       entrada:   '/opcionesAlumno/logAsistencia',
+      ajustes:   '/opcionesAlumno/Ajustes',
     };
 
     if (rutas[tab]) {
       router.push({ pathname: rutas[tab] as any, params: sharedParams });
     } else {
-      // Volver a Inicio (dashboard)
       router.push({ pathname: '/alumno_dashboard' as any, params: sharedParams });
     }
   };
 
-  // ---- Opciones del menú ----
   const menuItems = [
     { label: '🏠   Inicio',     key: 'dashboard' },
     { label: '📋   Boleta',     key: 'boleta'    },
     { label: '🕐   Horario',    key: 'horario'   },
     { label: '📅   Registros',  key: 'registros' },
     { label: '✅   Entrada',    key: 'entrada'   },
+    { label: '⚙️   Ajustes',    key: 'ajustes'   },
   ];
 
   return (
     <View style={{ flex: 1, backgroundColor: '#000' }}>
 
-      {/* ---- BARRA SUPERIOR ---- */}
+      {/* BARRA SUPERIOR */}
       <View style={styles.topBar}>
         <TouchableOpacity onPress={openMenu} style={styles.hamburger}>
           <View style={styles.bar} />
@@ -142,25 +132,20 @@ export default function HamburgerAlumno({
           {getTitle()}
         </Text>
 
-        {/* Spacer para centrar el título */}
         <View style={{ width: 44 }} />
       </View>
 
-      {/* ---- CONTENIDO DE LA PANTALLA (children) ---- */}
       {children}
 
-      {/* ---- OVERLAY (fondo oscuro al abrir el menú) ---- */}
       {menuOpen && (
         <TouchableWithoutFeedback onPress={closeMenu}>
           <View style={styles.overlay} />
         </TouchableWithoutFeedback>
       )}
 
-      {/* ---- DRAWER LATERAL ANIMADO ---- */}
       <Animated.View
         style={[styles.drawer, { transform: [{ translateX: drawerAnim }] }]}
       >
-        {/* Encabezado con info del alumno */}
         <View style={styles.drawerHeader}>
           <Text style={styles.drawerName}>{nombreCompleto}</Text>
           <Text style={styles.drawerControl}>
@@ -168,7 +153,6 @@ export default function HamburgerAlumno({
           </Text>
         </View>
 
-        {/* Ítems del menú */}
         {menuItems.map((item) => (
           <TouchableOpacity
             key={item.key}
@@ -194,7 +178,6 @@ export default function HamburgerAlumno({
   );
 }
 
-// ---- ESTILOS ----
 const styles = StyleSheet.create({
   topBar: {
     flexDirection: 'row',

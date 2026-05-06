@@ -642,7 +642,7 @@ def agregar_alumno():
                 datos.get('ap_paterno'),
                 datos.get('ap_materno'),
                 datos.get('id_grupo'),
-                'CBTIS149'  # Contraseña temporal inicial
+                '12345'  # Contraseña temporal inicial
             ))
             nuevo_id = cursor.lastrowid # Obtenemos el ID que acaba de generar la BD
             conexion.commit()
@@ -1075,6 +1075,83 @@ def obtener_boleta(no_control):
         return jsonify({"status": "error", "mensaje": str(e)}), 500
     finally:
         conexion.close()
+
+
+
+# ============================================================
+# CAMBIAR CONTRASEÑA — ALUMNO
+# ============================================================
+@app.route('/api/alumno/cambiar_contrasena', methods=['PUT'])
+def cambiar_contrasena_alumno():
+    datos = request.json
+    no_control        = datos.get('no_control')
+    nueva_contrasena  = datos.get('nueva_contrasena')
+    confirmar         = datos.get('confirmar_contrasena')
+
+    if not no_control or not nueva_contrasena or not confirmar:
+        return jsonify({"status": "error", "mensaje": "Faltan campos"}), 400
+    if nueva_contrasena != confirmar:
+        return jsonify({"status": "error", "mensaje": "Las contraseñas no coinciden"}), 400
+    if len(nueva_contrasena) < 5:
+        return jsonify({"status": "error", "mensaje": "Mínimo 5 dígitos"}), 400
+    if not nueva_contrasena.isdigit():
+        return jsonify({"status": "error", "mensaje": "Solo se permiten números"}), 400
+
+    conexion = obtener_conexion()
+    try:
+        with conexion.cursor() as cursor:
+            cursor.execute(
+                "UPDATE estudiante SET contrasena = %s WHERE no_control = %s",
+                (nueva_contrasena, no_control)
+            )
+            if cursor.rowcount == 0:
+                return jsonify({"status": "error", "mensaje": "Alumno no encontrado"}), 404
+            conexion.commit()
+            return jsonify({"status": "ok", "mensaje": "Contraseña actualizada"}), 200
+    except Exception as e:
+        return jsonify({"status": "error", "mensaje": str(e)}), 500
+    finally:
+        conexion.close()
+
+
+# ============================================================
+# CAMBIAR CONTRASEÑA — MAESTRO
+# ============================================================
+@app.route('/api/maestro/cambiar_contrasena', methods=['PUT'])
+def cambiar_contrasena_maestro():
+    datos = request.json
+    no_maestro        = datos.get('no_maestro')
+    nueva_contrasena  = datos.get('nueva_contrasena')
+    confirmar         = datos.get('confirmar_contrasena')
+
+    if not no_maestro or not nueva_contrasena or not confirmar:
+        return jsonify({"status": "error", "mensaje": "Faltan campos"}), 400
+    if nueva_contrasena != confirmar:
+        return jsonify({"status": "error", "mensaje": "Las contraseñas no coinciden"}), 400
+    if len(nueva_contrasena) < 5:
+        return jsonify({"status": "error", "mensaje": "Mínimo 5 dígitos"}), 400
+    if not nueva_contrasena.isdigit():
+        return jsonify({"status": "error", "mensaje": "Solo se permiten números"}), 400
+
+    conexion = obtener_conexion()
+    try:
+        with conexion.cursor() as cursor:
+            cursor.execute(
+                "UPDATE maestros SET contrasena = %s WHERE no_maestro = %s",
+                (nueva_contrasena, no_maestro)
+            )
+            if cursor.rowcount == 0:
+                return jsonify({"status": "error", "mensaje": "Maestro no encontrado"}), 404
+            conexion.commit()
+            return jsonify({"status": "ok", "mensaje": "Contraseña actualizada"}), 200
+    except Exception as e:
+        return jsonify({"status": "error", "mensaje": str(e)}), 500
+    finally:
+        conexion.close()
+
+
+
+
 
 # ============================================================
 # ARRANQUE

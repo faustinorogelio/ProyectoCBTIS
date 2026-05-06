@@ -621,6 +621,11 @@ def actualizar_horario_maestro(no_maestro, clase_id):
         conexion.close()
 
 
+# ============================================================
+# ACME: ALUMNOS
+# ============================================================
+
+
 @app.route('/api/admin/alumnos', methods=['POST'])
 def agregar_alumno():
     datos = request.json
@@ -648,6 +653,247 @@ def agregar_alumno():
             }), 201
     finally:
         conexion.close()
+
+
+# CONSULTAR (C)
+@app.route('/api/admin/alumnos/<no_control>', methods=['GET'])
+def consultar_alumno(no_control):
+    conexion = obtener_conexion()
+    try:
+        with conexion.cursor() as cursor:
+            cursor.execute("SELECT * FROM estudiante WHERE no_control = %s", (no_control,))
+            alumno = cursor.fetchone()
+            if alumno:
+                return jsonify({"status": "ok", "datos": alumno}), 200
+            return jsonify({"status": "error", "mensaje": "No encontrado"}), 404
+    finally:
+        conexion.close()
+
+# MODIFICAR (M)
+@app.route('/api/admin/alumnos/<no_control>', methods=['PUT'])
+def modificar_alumno(no_control):
+    datos = request.json
+    conexion = obtener_conexion()
+    try:
+        with conexion.cursor() as cursor:
+            sql = """UPDATE estudiante SET nombre=%s, ap_paterno=%s, ap_materno=%s, id_grupo=%s 
+                     WHERE no_control=%s"""
+            cursor.execute(sql, (datos['nombre'], datos['ap_paterno'], datos['ap_materno'], datos['id_grupo'], no_control))
+            conexion.commit()
+            return jsonify({"status": "ok", "mensaje": "Alumno actualizado"}), 200
+    finally:
+        conexion.close()
+
+# ELIMINAR (E)
+@app.route('/api/admin/alumnos/<no_control>', methods=['DELETE'])
+def eliminar_alumno(no_control):
+    conexion = obtener_conexion()
+    try:
+        with conexion.cursor() as cursor:
+            cursor.execute("DELETE FROM estudiante WHERE no_control = %s", (no_control,))
+            conexion.commit()
+            return jsonify({"status": "ok", "mensaje": "Alumno eliminado"}), 200
+    finally:
+        conexion.close()
+
+
+
+# ============================================================
+# ACME: GRUPOS
+# ============================================================
+
+# 1. AGREGAR (A)
+@app.route('/api/admin/grupos', methods=['POST'])
+def agregar_grupo():
+    datos = request.json
+    conexion = obtener_conexion()
+    try:
+        with conexion.cursor() as cursor:
+            # El id_grupo suele ser autoincremental, si no lo es, inclúyelo en el INSERT
+            sql = """INSERT INTO grupo (grupo, aula, especialidad) 
+                     VALUES (%s, %s, %s)"""
+            cursor.execute(sql, (
+                datos.get('grupo'),
+                datos.get('aula'),
+                datos.get('especialidad')
+            ))
+            conexion.commit()
+            return jsonify({"status": "ok", "mensaje": "Grupo creado exitosamente"}), 201
+    except Exception as e:
+        return jsonify({"status": "error", "mensaje": str(e)}), 500
+    finally:
+        conexion.close()
+
+# 2. CONSULTAR (C)
+@app.route('/api/admin/grupos/<int:id_grupo>', methods=['GET'])
+def consultar_grupo(id_grupo):
+    conexion = obtener_conexion()
+    try:
+        with conexion.cursor() as cursor:
+            cursor.execute("SELECT id_grupo, grupo, aula, especialidad FROM grupo WHERE id_grupo = %s", (id_grupo,))
+            fila = cursor.fetchone()
+            if fila:
+                return jsonify({
+                    "id_grupo": fila[0],
+                    "grupo": fila[1],
+                    "aula": fila[2],
+                    "especialidad": fila[3]
+                }), 200
+            return jsonify({"status": "error", "mensaje": "Grupo no encontrado"}), 404
+    finally:
+        conexion.close()
+
+# 3. MODIFICAR (M)
+@app.route('/api/admin/grupos/<int:id_grupo>', methods=['PUT'])
+def modificar_grupo(id_grupo):
+    datos = request.json
+    conexion = obtener_conexion()
+    try:
+        with conexion.cursor() as cursor:
+            sql = """UPDATE grupo 
+                     SET grupo = %s, aula = %s, especialidad = %s 
+                     WHERE id_grupo = %s"""
+            cursor.execute(sql, (
+                datos.get('grupo'),
+                datos.get('aula'),
+                datos.get('especialidad'),
+                id_grupo
+            ))
+            conexion.commit()
+            return jsonify({"status": "ok", "mensaje": "Grupo actualizado correctamente"}), 200
+    except Exception as e:
+        return jsonify({"status": "error", "mensaje": str(e)}), 500
+    finally:
+        conexion.close()
+
+# 4. ELIMINAR (E)
+@app.route('/api/admin/grupos/<int:id_grupo>', methods=['DELETE'])
+def eliminar_grupo(id_grupo):
+    conexion = obtener_conexion()
+    try:
+        with conexion.cursor() as cursor:
+            # Opcional: Verificar si hay alumnos antes de borrar
+            cursor.execute("SELECT COUNT(*) FROM estudiante WHERE id_grupo = %s", (id_grupo,))
+            cantidad = cursor.fetchone()[0]
+            
+            if cantidad > 0:
+                return jsonify({
+                    "status": "error", 
+                    "mensaje": f"No se puede eliminar: hay {cantidad} alumnos inscritos en este grupo."
+                }), 400
+
+            cursor.execute("DELETE FROM grupo WHERE id_grupo = %s", (id_grupo,))
+            conexion.commit()
+            return jsonify({"status": "ok", "mensaje": "Grupo eliminado"}), 200
+    except Exception as e:
+        return jsonify({"status": "error", "mensaje": str(e)}), 500
+    finally:
+        conexion.close()
+
+
+# ============================================================
+# ACME: MAESTROS
+# ============================================================
+
+# 1. AGREGAR (A)
+@app.route('/api/admin/maestros', methods=['POST'])
+def agregar_maestro():
+    datos = request.json
+    conexion = obtener_conexion()
+    try:
+        with conexion.cursor() as cursor:
+            # maestro_id es la PK (Auto_increment)
+            # no_maestro es el número de nómina o control del docente
+            sql = """INSERT INTO maestros (nombre, ap_paterno, ap_materno, contrasena, no_maestro, esAdmin) 
+                     VALUES (%s, %s, %s, %s, %s, %s)"""
+            cursor.execute(sql, (
+                datos.get('nombre'),
+                datos.get('ap_paterno'),
+                datos.get('ap_materno'),
+                datos.get('contrasena', 'MAESTRO123'), # Contraseña por defecto si no se envía
+                datos.get('no_maestro'),
+                datos.get('esAdmin', 0) # 0 por defecto (no admin)
+            ))
+            conexion.commit()
+            return jsonify({"status": "ok", "mensaje": "Maestro registrado correctamente"}), 201
+    except Exception as e:
+        return jsonify({"status": "error", "mensaje": str(e)}), 500
+    finally:
+        conexion.close()
+
+# 2. CONSULTAR (C) - Buscamos por no_maestro que es lo que el admin suele tener a la mano
+@app.route('/api/admin/maestros/<no_maestro>', methods=['GET'])
+def consultar_maestro(no_maestro):
+    conexion = obtener_conexion()
+    try:
+        with conexion.cursor() as cursor:
+            sql = """SELECT maestro_id, nombre, ap_paterno, ap_materno, no_maestro, esAdmin 
+                     FROM maestros WHERE no_maestro = %s"""
+            cursor.execute(sql, (no_maestro,))
+            maestro = cursor.fetchone()
+            if maestro:
+                return jsonify({
+                    "maestro_id": maestro[0],
+                    "nombre": maestro[1],
+                    "ap_paterno": maestro[2],
+                    "ap_materno": maestro[3],
+                    "no_maestro": maestro[4],
+                    "esAdmin": maestro[5]
+                }), 200
+            return jsonify({"status": "error", "mensaje": "Maestro no encontrado"}), 404
+    finally:
+        conexion.close()
+
+# 3. MODIFICAR (M)
+@app.route('/api/admin/maestros/<int:maestro_id>', methods=['PUT'])
+def modificar_maestro(maestro_id):
+    datos = request.json
+    conexion = obtener_conexion()
+    try:
+        with conexion.cursor() as cursor:
+            # Actualizamos basándonos en la Primary Key (maestro_id)
+            sql = """UPDATE maestros 
+                     SET nombre=%s, ap_paterno=%s, ap_materno=%s, no_maestro=%s, esAdmin=%s 
+                     WHERE maestro_id=%s"""
+            cursor.execute(sql, (
+                datos.get('nombre'),
+                datos.get('ap_paterno'),
+                datos.get('ap_materno'),
+                datos.get('no_maestro'),
+                datos.get('esAdmin'),
+                maestro_id
+            ))
+            conexion.commit()
+            return jsonify({"status": "ok", "mensaje": "Datos del docente actualizados"}), 200
+    except Exception as e:
+        return jsonify({"status": "error", "mensaje": str(e)}), 500
+    finally:
+        conexion.close()
+
+# 4. ELIMINAR (E)
+@app.route('/api/admin/maestros/<int:maestro_id>', methods=['DELETE'])
+def eliminar_maestro(maestro_id):
+    conexion = obtener_conexion()
+    try:
+        with conexion.cursor() as cursor:
+            # Verificamos si tiene clases asignadas antes de borrar
+            cursor.execute("SELECT COUNT(*) FROM clases WHERE maestro_id = %s", (maestro_id,))
+            clases_asignadas = cursor.fetchone()[0]
+
+            if clases_asignadas > 0:
+                return jsonify({
+                    "status": "error", 
+                    "mensaje": f"No se puede eliminar: el maestro tiene {clases_asignadas} clases a su cargo."
+                }), 400
+
+            cursor.execute("DELETE FROM maestros WHERE maestro_id = %s", (maestro_id,))
+            conexion.commit()
+            return jsonify({"status": "ok", "mensaje": "Maestro eliminado del sistema"}), 200
+    except Exception as e:
+        return jsonify({"status": "error", "mensaje": str(e)}), 500
+    finally:
+        conexion.close()
+
 
 # ============================================================
 # REGISTRO DE ASISTENCIA POR ID DE HUELLA ÚNICO

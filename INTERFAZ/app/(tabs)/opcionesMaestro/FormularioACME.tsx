@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { View, Text, TextInput, TouchableOpacity, ActivityIndicator, Alert, StyleSheet, ScrollView } from 'react-native';
 import { Categoria, Accion } from './types';
-
+import * as ImagePicker from 'expo-image-picker'; 
 const API_BASE = 'https://proyectocbtis-production.up.railway.app';
 
 interface Props {
@@ -15,6 +15,7 @@ export const FormularioACME = ({ categoria, accion }: Props) => {
   const [cargando, setCargando] = useState(false);
   const [formData, setFormData] = useState<any>({});
 
+  const [fotoUri, setFotoUri] = useState<string | null>(null);
   useEffect(() => {
     setEncontrado(accion === 'A');
     setFormData({});
@@ -92,6 +93,53 @@ export const FormularioACME = ({ categoria, accion }: Props) => {
       setCargando(false);
     }
   };
+// --- LÓGICA DE SELECCIÓN DE IMAGEN ---
+  const seleccionarFoto = async () => {
+    const { granted } = await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (!granted) return Alert.alert('Permiso denegado', 'Necesitamos acceso a tus fotos.');
+
+    const res = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ImagePicker.MediaTypeOptions.Images,
+      allowsEditing: true,
+      aspect: [1, 1],
+      quality: 0.5,
+    });
+  }
+  // --- LÓGICA DE SUBIDA DE FOTO ---
+const subirFoto = async (noControl: string) => {
+  if (!fotoUri) return;
+
+  try {
+    const formDataFoto = new FormData();
+    
+    // IMPORTANTE: El primer argumento debe ser 'foto' 
+    // porque así lo buscas en Python: request.files['foto']
+    formDataFoto.append('foto', {
+      uri: fotoUri,
+      type: 'image/jpeg', // Tu backend acepta jpeg, png o webp
+      name: `perfil_${noControl}.jpg`,
+    } as any);
+
+    const res = await fetch(`${API_BASE}/api/upload_foto/${noControl}`, {
+      method: 'POST',
+      body: formDataFoto,
+      headers: {
+        'Content-Type': 'multipart/form-data',
+      },
+    });
+    
+    const data = await res.json();
+    
+    if (res.ok) {
+      console.log("Foto guardada en la base de datos");
+    } else {
+      Alert.alert("Aviso", "Datos guardados, pero la foto no: " + data.mensaje);
+    }
+  } catch (e) {
+    console.error("Error de red al subir imagen:", e);
+    Alert.alert("Error", "No se pudo conectar con el servidor para subir la foto.");
+  }
+};
 
   const renderCampos = () => {
     const updateField = (key: string, val: string) => setFormData({ ...formData, [key]: val });

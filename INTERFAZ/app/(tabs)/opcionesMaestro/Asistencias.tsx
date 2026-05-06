@@ -57,8 +57,8 @@ export default function Asistencias() {
         const unicas = [...new Set<string>(data.map((a: any) => a.materia))];
         setMaterias(unicas);
 
-        // Si solo hay una materia, seleccionarla directo
-        if (unicas.length === 1) setFiltro(unicas[0]);
+        // Siempre seleccionar la primera materia por defecto
+        if (unicas.length >= 1) setFiltro(unicas[0]);
 
       } catch {
         setError('No se pudo conectar al servidor.');
@@ -105,7 +105,7 @@ export default function Asistencias() {
             style={styles.filtroScroll}
             contentContainerStyle={styles.filtroContainer}
           >
-            {['Todas', ...materias].map((m) => (
+            {materias.map((m) => (
               <TouchableOpacity
                 key={m}
                 style={[styles.filtroChip, filtro === m && styles.filtroChipActive]}

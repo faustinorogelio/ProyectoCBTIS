@@ -1151,7 +1151,54 @@ def cambiar_contrasena_maestro():
 
 
 
+# ============================================================
+# ASISTENCIAS  — MAESTRO
+# ============================================================
+@app.route('/api/maestro/asistencias_hoy/<no_maestro>', methods=['GET'])
+def asistencias_hoy_maestro(no_maestro):
+    hoy = datetime.now().date()
+    conexion = obtener_conexion()
+    try:
+        with conexion.cursor() as cursor:
+            sql = """
+                SELECT 
+                    e.nombre,
+                    e.ap_paterno,
+                    e.ap_materno,
+                    cl.materia,
+                    cl.clase_id,
+                    COALESCE(ac.presente, 0) AS presente
+                FROM clases cl
+                JOIN grupo g ON cl.id_grupo = g.id_grupo
+                JOIN estudiante e ON e.id_grupo = g.id_grupo
+                LEFT JOIN asistencia_clase ac 
+                    ON ac.estudiante_id = e.estudiante_id 
+                    AND ac.clase_id = cl.clase_id 
+                    AND DATE(ac.fecha) = %s
+                WHERE cl.maestro_id = %s
+                ORDER BY cl.materia ASC, e.ap_paterno ASC
+            """
+            cursor.execute(sql, (hoy, no_maestro))
+            filas = cursor.fetchall()
 
+            ESTADOS = {0: 'Ausente', 1: 'Presente', 2: 'Tardanza'}
+
+            resultado = []
+            for r in filas:
+                resultado.append({
+                    "nombre":   f"{r[1]} {r[2]}, {r[0]}",
+                    "materia":  r[3] or "Sin materia",
+                    "clase_id": r[4],
+                    "estado":   ESTADOS.get(int(r[5]), 'Ausente')
+                })
+
+            return jsonify(resultado), 200
+
+    except Exception as e:
+        print(f"Error en /api/maestro/asistencias_hoy: {e}")
+        return jsonify({"status": "error", "mensaje": str(e)}), 500
+    finally:
+        conexion.close()
 
 # ============================================================
 # ARRANQUE

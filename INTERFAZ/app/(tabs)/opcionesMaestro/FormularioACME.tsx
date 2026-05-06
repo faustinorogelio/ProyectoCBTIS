@@ -71,20 +71,27 @@ export const FormularioACME = ({ categoria, accion }: Props) => {
   };
 
   const buscarRegistro = async () => {
-    if (!busqueda) return Alert.alert('Error', 'Ingresa el ID');
-    setCargando(true);
-    try {
-      const res = await fetch(`${API_BASE}/api/admin/${categoria.toLowerCase()}/${busqueda.trim()}`);
-      const data = await res.json();
-      if (res.ok) {
-        setFormData(data.datos || data);
-        setEncontrado(true);
-      } else {
-        Alert.alert('Error', data.mensaje || 'No encontrado');
+  if (!busqueda) return Alert.alert('Error', 'Ingresa el ID');
+  setCargando(true);
+  try {
+    const res = await fetch(`${API_BASE}/api/admin/${categoria.toLowerCase()}/${busqueda.trim()}`);
+    const data = await res.json();
+
+    if (res.ok) {
+      setFormData(data.datos || data);
+      setEncontrado(true);
+
+      // Si es alumno, cargamos la foto directamente de tu nueva ruta get_foto
+      if (categoria.toLowerCase() === 'alumnos') {
+        const urlFoto = `${API_BASE}/api/get_foto/${busqueda.trim()}?t=${new Date().getTime()}`;
+        setFotoUri(urlFoto);
       }
-    } catch (e) { Alert.alert('Error', 'Error de red'); }
-    finally { setCargando(false); }
-  };
+    } else {
+      Alert.alert('Error', data.mensaje);
+    }
+  } catch (e) { Alert.alert('Error', 'Error de red'); }
+  finally { setCargando(false); }
+};
 
   const handleEjecutar = async () => {
     if (!validarFormulario()) return;
@@ -92,31 +99,42 @@ export const FormularioACME = ({ categoria, accion }: Props) => {
 
     const esAlta = accion === 'A';
     const cat = categoria.toLowerCase();
-    const idUrl = cat === 'alumnos' ? formData.no_control : busqueda.trim();
-    const url = esAlta ? `${API_BASE}/api/admin/${cat}` : `${API_BASE}/api/admin/${cat}/${idUrl}`;
+    
+    // Usamos el valor de búsqueda como ID original para la URL
+    const idOriginal = busqueda.trim();
+    const url = esAlta 
+      ? `${API_BASE}/api/admin/${cat}` 
+      : `${API_BASE}/api/admin/${cat}/${idOriginal}`;
 
     try {
+      // PASO 1: Guardar datos (Nombre, Apellidos, etc.)
       const res = await fetch(url, {
         method: esAlta ? 'POST' : 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(formData),
       });
+
       const data = await res.json();
 
       if (res.ok) {
-        // --- AQUÍ SUBIMOS LA FOTO SI ES ALUMNO ---
+        // PASO 2: Si es Alumno y hay una foto nueva seleccionada, subirla
         if (cat === 'alumnos' && fotoUri) {
-          await subirFoto(formData.no_control);
+          // Usamos formData.no_control por si se acaba de crear uno nuevo o se cambió
+          const controlParaFoto = formData.no_control; 
+          await subirFoto(controlParaFoto);
         }
-        Alert.alert('✅ Éxito', 'Registro actualizado correctamente');
+        
+        Alert.alert('✅ Éxito', 'Datos y fotografía actualizados');
         if (esAlta) { setFormData({}); setFotoUri(null); }
       } else {
         Alert.alert('Error', data.mensaje);
       }
-    } catch (e) { Alert.alert('Error', 'Fallo de red'); }
-    finally { setCargando(false); }
+    } catch (e) {
+      Alert.alert('Error', 'Fallo de conexión con el servidor');
+    } finally {
+      setCargando(false);
+    }
   };
-
   const renderCampos = () => {
     const updateField = (key: string, val: string) => setFormData({ ...formData, [key]: val });
 

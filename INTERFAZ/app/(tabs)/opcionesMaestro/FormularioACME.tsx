@@ -1,6 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, TextInput, TouchableOpacity, Image, ActivityIndicator, Alert, StyleSheet, ScrollView } from 'react-native';
-import * as ImagePicker from 'expo-image-picker';
+import { View, Text, TextInput, TouchableOpacity, ActivityIndicator, Alert, StyleSheet, ScrollView } from 'react-native';
 import { Categoria, Accion } from './types';
 
 const API_BASE = 'https://proyectocbtis-production.up.railway.app';
@@ -11,27 +10,32 @@ interface Props {
 }
 
 export const FormularioACME = ({ categoria, accion }: Props) => {
-  // Estados de control
   const [busqueda, setBusqueda] = useState('');
   const [encontrado, setEncontrado] = useState(false);
   const [cargando, setCargando] = useState(false);
-  
-  // Estado para los datos del formulario (dinámico)
   const [formData, setFormData] = useState<any>({});
-  
-  // Estados para fotos
-  const [fotoUri, setFotoUri] = useState<string | null>(null);
-  const [subiendoFoto, setSubiendoFoto] = useState(false);
 
-  // Limpiar el formulario cuando cambie la categoría o la acción
   useEffect(() => {
-    setEncontrado(accion === 'A'); // Si es Agregar, ya lo damos por "encontrado" para mostrar campos
+    setEncontrado(accion === 'A');
     setFormData({});
     setBusqueda('');
-    setFotoUri(null);
   }, [categoria, accion]);
 
-  // --- LÓGICA DE BÚSQUEDA (Para C, M, E) ---
+  // --- VALIDACIÓN DE DATOS ---
+  const validarFormulario = () => {
+    const campos = Object.values(formData);
+    const llaves = Object.keys(formData);
+    
+    // Definir cuántos campos esperamos según la categoría
+    const minCampos = categoria.toLowerCase() === 'alumnos' ? 5 : categoria.toLowerCase() === 'maestros' ? 5 : 3;
+
+    if (llaves.length < minCampos || campos.some(v => v === undefined || v === '')) {
+      Alert.alert('Datos Incompletos', 'Por favor rellena todos los campos antes de continuar.');
+      return false;
+    }
+    return true;
+  };
+
   const buscarRegistro = async () => {
     if (!busqueda) return Alert.alert('Error', 'Ingresa el Identificador');
     setCargando(true);
@@ -41,6 +45,7 @@ export const FormularioACME = ({ categoria, accion }: Props) => {
       const data = await res.json();
 
       if (res.ok) {
+        // Aseguramos que los datos se carguen correctamente al estado
         setFormData(data.datos || data);
         setEncontrado(true);
       } else {
@@ -53,14 +58,20 @@ export const FormularioACME = ({ categoria, accion }: Props) => {
     }
   };
 
-  // --- LÓGICA DE GUARDADO/ACTUALIZACIÓN ---
   const handleEjecutar = async () => {
+    if (!validarFormulario()) return;
+
     setCargando(true);
-    const metodo = accion === 'A' ? 'POST' : 'PUT';
+    const esAlta = accion === 'A';
+    const metodo = esAlta ? 'POST' : 'PUT';
     const cat = categoria.toLowerCase();
-    const url = accion === 'A' 
+    
+    // Para Alumnos la búsqueda es por no_control, para el resto por ID
+    const idUrl = cat === 'alumnos' ? formData.no_control : busqueda.trim();
+    
+    const url = esAlta 
       ? `${API_BASE}/api/admin/${cat}` 
-      : `${API_BASE}/api/admin/${cat}/${busqueda.trim()}`;
+      : `${API_BASE}/api/admin/${cat}/${idUrl}`;
 
     try {
       const res = await fetch(url, {
@@ -69,8 +80,12 @@ export const FormularioACME = ({ categoria, accion }: Props) => {
         body: JSON.stringify(formData),
       });
       const data = await res.json();
-      if (res.ok) Alert.alert('✅ Éxito', data.mensaje);
-      else Alert.alert('Error', data.mensaje);
+      if (res.ok) {
+        Alert.alert('✅ Éxito', data.mensaje || 'Operación realizada');
+        if(esAlta) setFormData({}); // Limpiar si es nuevo
+      } else {
+        Alert.alert('Error de BD', data.mensaje || 'Error al guardar');
+      }
     } catch (e) {
       Alert.alert('Error', 'Fallo de red');
     } finally {
@@ -78,18 +93,17 @@ export const FormularioACME = ({ categoria, accion }: Props) => {
     }
   };
 
-  // --- COMPONENTES DE CAMPOS DINÁMICOS ---
   const renderCampos = () => {
     const updateField = (key: string, val: string) => setFormData({ ...formData, [key]: val });
 
     if (categoria.toLowerCase() === 'alumnos') {
       return (
         <View>
-          <InputField label="NÚMERO DE CONTROL" value={formData.no_control} onChange={(v) => updateField('no_control', v)} />
-          <InputField label="NOMBRE" value={formData.nombre} onChange={(v) => updateField('nombre', v)} />
-          <InputField label="APELLIDO PATERNO" value={formData.ap_paterno} onChange={(v) => updateField('ap_paterno', v)} />
-          <InputField label="APELLIDO MATERNO" value={formData.ap_materno} onChange={(v) => updateField('ap_materno', v)} />
-          <InputField label="ID GRUPO" value={formData.id_grupo?.toString()} onChange={(v) => updateField('id_grupo', v)} />
+          <InputField label="NÚMERO DE CONTROL" value={formData.no_control} onChange={(v: string) => updateField('no_control', v)} />
+          <InputField label="NOMBRE" value={formData.nombre} onChange={(v: string) => updateField('nombre', v)} />
+          <InputField label="APELLIDO PATERNO" value={formData.ap_paterno} onChange={(v: string) => updateField('ap_paterno', v)} />
+          <InputField label="APELLIDO MATERNO" value={formData.ap_materno} onChange={(v: string) => updateField('ap_materno', v)} />
+          <InputField label="ID GRUPO (Número)" value={formData.id_grupo?.toString()} onChange={(v: string) => updateField('id_grupo', v)} keyboardType="numeric" />
         </View>
       );
     }
@@ -97,11 +111,11 @@ export const FormularioACME = ({ categoria, accion }: Props) => {
     if (categoria.toLowerCase() === 'maestros') {
       return (
         <View>
-          <InputField label="NÚMERO DE MAESTRO" value={formData.no_maestro} onChange={(v) => updateField('no_maestro', v)} />
-          <InputField label="NOMBRE" value={formData.nombre} onChange={(v) => updateField('nombre', v)} />
-          <InputField label="APELLIDO PATERNO" value={formData.ap_paterno} onChange={(v) => updateField('ap_paterno', v)} />
-          <InputField label="CONTRASEÑA" value={formData.contrasena} onChange={(v) => updateField('contrasena', v)} />
-          <InputField label="ADMIN (0 o 1)" value={formData.esAdmin?.toString()} onChange={(v) => updateField('esAdmin', v)} />
+          <InputField label="NÚMERO DE MAESTRO" value={formData.no_maestro} onChange={(v: string) => updateField('no_maestro', v)} />
+          <InputField label="NOMBRE" value={formData.nombre} onChange={(v: string) => updateField('nombre', v)} />
+          <InputField label="APELLIDO PATERNO" value={formData.ap_paterno} onChange={(v: string) => updateField('ap_paterno', v)} />
+          <InputField label="CONTRASEÑA" value={formData.contrasena} onChange={(v: string) => updateField('contrasena', v)} secureTextEntry={true} />
+          <InputField label="ADMIN (0=No, 1=Sí)" value={formData.esAdmin?.toString()} onChange={(v: string) => updateField('esAdmin', v)} keyboardType="numeric" />
         </View>
       );
     }
@@ -109,74 +123,68 @@ export const FormularioACME = ({ categoria, accion }: Props) => {
     if (categoria.toLowerCase() === 'grupos') {
       return (
         <View>
-          <InputField label="GRUPO (Ej: 6-A)" value={formData.grupo} onChange={(v) => updateField('grupo', v)} />
-          <InputField label="AULA" value={formData.aula} onChange={(v) => updateField('aula', v)} />
-          <InputField label="ESPECIALIDAD" value={formData.especialidad} onChange={(v) => updateField('especialidad', v)} />
+          <InputField label="NOMBRE DEL GRUPO" value={formData.grupo} onChange={(v: string) => updateField('grupo', v)} />
+          <InputField label="AULA" value={formData.aula} onChange={(v: string) => updateField('aula', v)} />
+          <InputField label="ESPECIALIDAD" value={formData.especialidad} onChange={(v: string) => updateField('especialidad', v)} />
         </View>
       );
     }
   };
 
-  // --- VISTA INICIAL: BUSCADOR ---
   if (!encontrado && (accion === 'M' || accion === 'C' || accion === 'E')) {
     return (
       <View style={styles.formCard}>
-        <Text style={styles.label}>BUSCAR {categoria.toUpperCase()} POR ID</Text>
+        <Text style={styles.label}>BUSCAR {categoria.toUpperCase()} POR ID/CONTROL</Text>
         <TextInput 
           style={styles.input} 
           value={busqueda} 
           onChangeText={setBusqueda} 
-          placeholder="Escriba aquí..." 
+          placeholder="Ej: 213080..." 
           placeholderTextColor="#444"
         />
         <TouchableOpacity style={styles.submitBtn} onPress={buscarRegistro} disabled={cargando}>
-          {cargando ? <ActivityIndicator color="#fff" /> : <Text style={styles.submitBtnText}>BUSCAR PARA {accion}</Text>}
+          {cargando ? <ActivityIndicator color="#fff" /> : <Text style={styles.submitBtnText}>BUSCAR REGISTRO</Text>}
         </TouchableOpacity>
       </View>
     );
   }
 
-  // --- VISTA FINAL: FORMULARIO DE DATOS ---
   return (
     <ScrollView style={styles.formCard}>
-      <Text style={styles.sectionTitle}>DATOS DE {categoria.toUpperCase()}</Text>
-      
+      <Text style={styles.sectionTitle}>EDITANDO: {categoria.toUpperCase()}</Text>
       {renderCampos()}
-
-      {(accion === 'A' || accion === 'M') && (
-        <TouchableOpacity style={[styles.submitBtn, {marginTop: 10}]} onPress={handleEjecutar} disabled={cargando}>
-          <Text style={styles.submitBtnText}>{accion === 'A' ? 'REGISTRAR NUEVO' : 'GUARDAR CAMBIOS'}</Text>
-        </TouchableOpacity>
-      )}
-
-      {/* Solo mostramos gestión de fotos si es alumno y estamos editando */}
-      {categoria.toLowerCase() === 'alumnos' && accion === 'M' && (
-          <Text style={{color: '#444', fontSize: 10, marginTop: 20, textAlign: 'center'}}>
-             La foto se gestiona de forma independiente
-          </Text>
-      )}
+      <TouchableOpacity 
+        style={[styles.submitBtn, {marginTop: 10, backgroundColor: cargando ? '#444' : '#9e2323'}]} 
+        onPress={handleEjecutar} 
+        disabled={cargando}
+      >
+        {cargando ? <ActivityIndicator color="#fff" /> : <Text style={styles.submitBtnText}>CONFIRMAR OPERACIÓN</Text>}
+      </TouchableOpacity>
     </ScrollView>
   );
 };
-// Definimos los tipos de las Props para evitar el error de 'any'
+
 interface InputFieldProps {
   label: string;
   value: string | undefined;
   onChange: (v: string) => void;
+  secureTextEntry?: boolean;
+  keyboardType?: "default" | "numeric";
 }
 
-const InputField = ({ label, value, onChange }: InputFieldProps) => (
+const InputField = ({ label, value, onChange, secureTextEntry, keyboardType }: InputFieldProps) => (
   <View style={{ marginBottom: 15 }}>
     <Text style={styles.label}>{label}</Text>
     <TextInput 
       style={styles.input} 
-      value={value ?? ''} // Si el valor es undefined, ponemos string vacío
+      value={value ?? ''} 
       onChangeText={onChange} 
       placeholderTextColor="#222"
+      secureTextEntry={secureTextEntry}
+      keyboardType={keyboardType || "default"}
     />
   </View>
 );
-
 
 const styles = StyleSheet.create({
   formCard: { backgroundColor: '#0a0a0a', padding: 20, borderRadius: 15, borderWidth: 1, borderColor: '#111' },

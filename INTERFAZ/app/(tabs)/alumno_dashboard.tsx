@@ -50,37 +50,31 @@ export default function DashboardAlumno() {
   // BLOQUE 4: EFECTO DE MONTAJE — sin cambios
   // ============================================================
   useEffect(() => {
+  // Generamos el código aleatorio inicial
+  const nuevoCodigo = Math.random().toString(36).substring(2, 8).toUpperCase();
+  setAleatorio(nuevoCodigo);
+
   const consultarEstadoSimple = async () => {
     try {
-      // Usamos la nueva ruta que solo devuelve el estado
       const respuesta = await fetch(
         `https://proyectocbtis-production.up.railway.app/api/alumno/estado/${numControl}?t=${Date.now()}`
       );
-      
       const data = await respuesta.json();
-      
       if (respuesta.ok) {
-        // Como la respuesta es simple {"enLaEscuela": 1}, la asignación es directa
-        const estaPresente = String(data.enLaEscuela) === "1";
-        setEnLaEscuela(estaPresente);
-        
-        // Debug para que lo veas en tu consola
-        console.log(`Estado actualizado para ${numControl}: ${estaPresente}`);
+        setEnLaEscuela(String(data.enLaEscuela) === "1");
       }
     } catch (e) {
-      console.error("Error al consultar estado:", e);
+      console.error("Error:", e);
     }
   };
 
-  // Ejecución inmediata al cargar
   consultarEstadoSimple();
-
-  // Intervalo cada 10 segundos
   const intervalo = setInterval(consultarEstadoSimple, 10000);
 
   setHasMounted(true);
   return () => clearInterval(intervalo);
 }, [numControl]);
+
   if (!hasMounted) return <View style={{ flex: 1, backgroundColor: '#0a0a0a' }} />;
 
   // ============================================================

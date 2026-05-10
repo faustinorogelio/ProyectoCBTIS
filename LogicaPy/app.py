@@ -1207,6 +1207,26 @@ def asistencias_hoy_maestro(no_maestro):
         return jsonify({"status": "error", "mensaje": str(e)}), 500
     finally:
         conexion.close()
+        
+@app.route('/api/alumno/estado/<no_control>', methods=['GET'])
+def obtener_estado_escuela(no_control):
+    conexion = obtener_conexion()
+    try:
+        with conexion.cursor() as cursor:
+            # Solo pedimos el campo necesario
+            cursor.execute("SELECT enLaEscuela FROM estudiante WHERE no_control = %s", (no_control,))
+            resultado = cursor.fetchone()
+            
+            if resultado is not None:
+                # Retornamos un JSON súper simple
+                return jsonify({"enLaEscuela": resultado[0]}), 200
+            else:
+                return jsonify({"enLaEscuela": 0, "error": "No encontrado"}), 404
+    except Exception as e:
+        return jsonify({"error": str(e)}), 500
+    finally:
+        conexion.close()
+
 
 # ============================================================
 # ARRANQUE

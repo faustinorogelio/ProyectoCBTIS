@@ -49,36 +49,39 @@ export default function DashboardAlumno() {
   // ============================================================
   // BLOQUE 4: EFECTO DE MONTAJE — sin cambios
   // ============================================================
+  
   useEffect(() => {
-  const consultarEstado = async () => {
+  const consultarEstadoSimple = async () => {
     try {
-      // Usamos cache_bust para obligar al servidor a darnos el dato real de la BD
-      const res = await fetch(
-        `https://proyectocbtis-production.up.railway.app/api/admin/alumnos/${numControl}?t=${Date.now()}`,
-        { method: 'GET' }
+      // Usamos la nueva ruta que solo devuelve el estado
+      const respuesta = await fetch(
+        `https://proyectocbtis-production.up.railway.app/api/alumno/estado/${numControl}?t=${Date.now()}`
       );
       
-      if (res.ok) {
-        const data = await res.json();
+      const data = await respuesta.json();
+      
+      if (respuesta.ok) {
+        // Como la respuesta es simple {"enLaEscuela": 1}, la asignación es directa
+        const estaPresente = String(data.enLaEscuela) === "1";
+        setEnLaEscuela(estaPresente);
         
-        // Según tu Python, el campo se llama exactamente 'enLaEscuela'
-        // Lo convertimos a String para que la comparación sea infalible
-        const estadoActual = String(data.enLaEscuela) === "1";
-        
-        setEnLaEscuela(estadoActual);
+        // Debug para que lo veas en tu consola
+        console.log(`Estado actualizado para ${numControl}: ${estaPresente}`);
       }
     } catch (e) {
-      console.error("Error al sincronizar con la BD:", e);
+      console.error("Error al consultar estado:", e);
     }
   };
 
-  consultarEstado();
-  const intervalo = setInterval(consultarEstado, 10000); // 10 segundos
+  // Ejecución inmediata al cargar
+  consultarEstadoSimple();
+
+  // Intervalo cada 10 segundos
+  const intervalo = setInterval(consultarEstadoSimple, 10000);
 
   setHasMounted(true);
   return () => clearInterval(intervalo);
 }, [numControl]);
-
   if (!hasMounted) return <View style={{ flex: 1, backgroundColor: '#0a0a0a' }} />;
 
   // ============================================================

@@ -121,7 +121,8 @@ if (esMaestro) {
           // grado: datos.grado, // Nota: Si no incluiste 'grado' en el SELECT, no vendrá aquí
           grupo: datos.grupo,         // Ahora viene de la tabla grupo
           aula: datos.aula,           // Nuevo campo disponible
-          especialidad: datos.especialidad, // Nuevo campo disponible
+          especialidad: datos.especialidad, 
+          enLaEscuela: datos.enLaEscuela,// Nuevo campo disponible
           numControl: usuarioID 
       }
   });

@@ -929,8 +929,7 @@ def registrar_asistencia_huella():
             est_id, nombre = alumno
             ahora = datetime.now()
 
-            # 2. Buscar si este alumno en particular tiene una entrada abierta
-            # Buscamos la hora_entrada más reciente que no tenga salida para ESTE estudiante
+            # 2. Buscar si este alumno tiene una entrada abierta
             sql_buscar_abierta = """
                 SELECT entrada_id FROM entrada_huella 
                 WHERE estudiante_id = %s AND hora_salida IS NULL 
@@ -940,20 +939,28 @@ def registrar_asistencia_huella():
             registro_abierto = cursor.fetchone()
 
             if registro_abierto:
-                id_registro = registro_abierto[0] # Este es el ID único de la fila
-                sql_update = """
-                UPDATE entrada_huella 
-                SET hora_salida = %s 
-                WHERE entrada_id = %s 
-                    """
+                # --- LÓGICA DE SALIDA ---
+                id_registro = registro_abierto[0]
                 
+                # Actualizar tabla de asistencia
+                sql_update_asistencia = "UPDATE entrada_huella SET hora_salida = %s WHERE entrada_id = %s"
+                cursor.execute(sql_update_asistencia, (ahora, id_registro))
                 
-                cursor.execute(sql_update, (ahora, id_registro))
+                # ACTUALIZAR ESTADO EN TABLA ESTUDIANTE (Salida = 0)
+                sql_update_estado = "UPDATE estudiante SET enLaEscuela = 0 WHERE estudiante_id = %s"
+                cursor.execute(sql_update_estado, (est_id,))
+                
                 texto_tipo = "Salida"
             else:
-                # 4. ABRIR ENTRADA
-                sql_insert = "INSERT INTO entrada_huella (estudiante_id, hora_entrada) VALUES (%s, %s)"
-                cursor.execute(sql_insert, (est_id, ahora))
+                # --- LÓGICA DE ENTRADA ---
+                # Insertar en tabla de asistencia
+                sql_insert_asistencia = "INSERT INTO entrada_huella (estudiante_id, hora_entrada) VALUES (%s, %s)"
+                cursor.execute(sql_insert_asistencia, (est_id, ahora))
+                
+                # ACTUALIZAR ESTADO EN TABLA ESTUDIANTE (Entrada = 1)
+                sql_update_estado = "UPDATE estudiante SET enLaEscuela = 1 WHERE estudiante_id = %s"
+                cursor.execute(sql_update_estado, (est_id,))
+                
                 texto_tipo = "Entrada"
 
             conexion.commit()
@@ -961,14 +968,15 @@ def registrar_asistencia_huella():
                 "status": "ok",
                 "mensaje": f"{texto_tipo} para {nombre}",
                 "estudiante_id": est_id,
-                "hora": ahora.strftime('%H:%M:%S')
+                "hora": ahora.strftime('%H:%M:%S'),
+                "enLaEscuela": 1 if not registro_abierto else 0
             }), 200
 
     except Exception as e:
+        if conexion: conexion.rollback() # Revertir cambios en caso de error
         return jsonify({"status": "error", "mensaje": str(e)}), 500
     finally:
         conexion.close()
-
 
 # ============================================================
 # REGISTROS DE ASISTENCIA — OBTENER (alumno)

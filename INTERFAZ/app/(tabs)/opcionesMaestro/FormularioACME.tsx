@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, TextInput, TouchableOpacity, ActivityIndicator, Alert, StyleSheet, ScrollView, Image } from 'react-native';
+import { View, Text, TextInput, TouchableOpacity, ActivityIndicator, Alert, StyleSheet, ScrollView, Image, Switch } from 'react-native';
 import { Categoria, Accion } from './types';
 import * as ImagePicker from 'expo-image-picker'; 
 
@@ -153,13 +153,19 @@ export const FormularioACME = ({ categoria, accion }: Props) => {
     }
   };
   const renderCampos = () => {
-    const updateField = (key: string, val: string) => setFormData({ ...formData, [key]: val });
+   const updateField = (key: string, val: any) => setFormData({ ...formData, [key]: val });
+    const isReadOnly = accion === 'C' || accion === 'E';
 
     if (categoria.toLowerCase() === 'alumnos') {
       return (
         <View>
           {/* BOTÓN DE FOTO (Solo Alumnos) */}
           <View style={styles.fotoContainer}>
+          <TouchableOpacity 
+              style={styles.fotoCircle} 
+              onPress={seleccionarFoto}
+              disabled={isReadOnly} 
+            ></TouchableOpacity>
             <TouchableOpacity style={styles.fotoCircle} onPress={seleccionarFoto}>
               {fotoUri ? (
                 <Image source={{ uri: fotoUri }} style={styles.fotoImage} />
@@ -167,37 +173,52 @@ export const FormularioACME = ({ categoria, accion }: Props) => {
                 <Text style={styles.fotoText}>📷{'\n'}FOTO</Text>
               )}
             </TouchableOpacity>
-            <Text style={styles.label}>TOCA PARA SELECCIONAR</Text>
+              <Text style={styles.label}>{isReadOnly ? 'VISTA DE PERFIL' : 'TOCA PARA SELECCIONAR'}</Text>
           </View>
 
-          <InputField label="NÚMERO DE CONTROL" value={formData.no_control} onChange={(v: string) => updateField('no_control', v)} />
-          <InputField label="NOMBRE" value={formData.nombre} onChange={(v: string) => updateField('nombre', v)} />
-          <InputField label="APELLIDO PATERNO" value={formData.ap_paterno} onChange={(v: string) => updateField('ap_paterno', v)} />
-          <InputField label="APELLIDO MATERNO" value={formData.ap_materno} onChange={(v: string) => updateField('ap_materno', v)} />
-          <InputField label="ID GRUPO (Número)" value={formData.id_grupo?.toString()} onChange={(v: string) => updateField('id_grupo', v)} keyboardType="numeric" />
+          <InputField label="NÚMERO DE CONTROL" value={formData.no_control} onChange={(v: string) => updateField('no_control', v)} editable={!isReadOnly} />
+          <InputField label="NOMBRE" value={formData.nombre} onChange={(v: string) => updateField('nombre', v)} editable={!isReadOnly} />
+          <InputField label="APELLIDO PATERNO" value={formData.ap_paterno} onChange={(v: string) => updateField('ap_paterno', v)} editable={!isReadOnly} />
+          <InputField label="APELLIDO MATERNO" value={formData.ap_materno} onChange={(v: string) => updateField('ap_materno', v)} editable={!isReadOnly} />
+          <InputField label="ID GRUPO (Número)" value={formData.id_grupo?.toString()} onChange={(v: string) => updateField('id_grupo', v)} keyboardType="numeric" editable={!isReadOnly} />
         </View>
       );
     }
     
     // ... (El código de maestros y grupos queda igual al anterior)
-    if (categoria.toLowerCase() === 'maestros') {
-      return (
+   if (categoria.toLowerCase() === 'maestros') {
+  return (
+    <View>
+      <InputField label="NÚMERO DE MAESTRO" value={formData.no_maestro} onChange={(v: string) => updateField('no_maestro', v)} editable={!isReadOnly} />
+      <InputField label="NOMBRE" value={formData.nombre} onChange={(v: string) => updateField('nombre', v)} editable={!isReadOnly} />
+      <InputField label="APELLIDO PATERNO" value={formData.ap_paterno} onChange={(v: string) => updateField('ap_paterno', v)} editable={!isReadOnly} />
+      <InputField label="CONTRASEÑA" value={formData.contrasena} onChange={(v: string) => updateField('contrasena', v)} secureTextEntry={true} editable={!isReadOnly} />
+      
+      {/* --- CASILLA DE VERIFICACIÓN PARA ADMIN --- */}
+      <View style={styles.checkboxContainer}>
         <View>
-          <InputField label="NÚMERO DE MAESTRO" value={formData.no_maestro} onChange={(v: string) => updateField('no_maestro', v)} />
-          <InputField label="NOMBRE" value={formData.nombre} onChange={(v: string) => updateField('nombre', v)} />
-          <InputField label="APELLIDO PATERNO" value={formData.ap_paterno} onChange={(v: string) => updateField('ap_paterno', v)} />
-          <InputField label="CONTRASEÑA" value={formData.contrasena} onChange={(v: string) => updateField('contrasena', v)} secureTextEntry={true} />
-          <InputField label="ADMIN (0=No, 1=Sí)" value={formData.esAdmin?.toString()} onChange={(v: string) => updateField('esAdmin', v)} keyboardType="numeric" />
+          <Text style={styles.label}>PERMISOS DE ADMINISTRADOR</Text>
+          <Text style={{ color: '#555', fontSize: 10 }}>{formData.esAdmin ? 'TIENE ACCESO TOTAL' : 'ACCESO LIMITADO'}</Text>
         </View>
-      );
-    }
+        <Switch
+          trackColor={{ false: '#222', true: '#9e2323' }}
+          thumbColor={formData.esAdmin ? '#fff' : '#444'}
+          ios_backgroundColor="#222"
+          onValueChange={(value) => updateField('esAdmin', value ? 1 : 0)} // Guardamos como 1 o 0 para tu API
+          value={!!formData.esAdmin} // Convierte 1 en true y 0 en false
+          disabled={isReadOnly}
+        />
+      </View>
+    </View>
+  );
+}
 
     if (categoria.toLowerCase() === 'grupos') {
       return (
         <View>
-          <InputField label="NOMBRE DEL GRUPO" value={formData.grupo} onChange={(v: string) => updateField('grupo', v)} />
-          <InputField label="AULA" value={formData.aula} onChange={(v: string) => updateField('aula', v)} />
-          <InputField label="ESPECIALIDAD" value={formData.especialidad} onChange={(v: string) => updateField('especialidad', v)} />
+          <InputField label="NOMBRE DEL GRUPO" value={formData.grupo} onChange={(v: string) => updateField('grupo', v)} editable={!isReadOnly} />
+          <InputField label="AULA" value={formData.aula} onChange={(v: string) => updateField('aula', v)} editable={!isReadOnly} />
+          <InputField label="ESPECIALIDAD" value={formData.especialidad} onChange={(v: string) => updateField('especialidad', v)} editable={!isReadOnly} />
         </View>
       );
     }
@@ -233,16 +254,20 @@ export const FormularioACME = ({ categoria, accion }: Props) => {
 };
 
 // --- COMPONENTES AUXILIARES ---
-const InputField = ({ label, value, onChange, secureTextEntry, keyboardType }: any) => (
+const InputField = ({ label, value, onChange, secureTextEntry, keyboardType, editable = true }: any) => (
   <View style={{ marginBottom: 15 }}>
     <Text style={styles.label}>{label}</Text>
     <TextInput 
-      style={styles.input} 
+      style={[
+        styles.input, 
+        !editable && { backgroundColor: '#151515', color: '#888', borderColor: '#333' } // Color más oscuro si está bloqueado
+      ]} 
       value={value ?? ''} 
       onChangeText={onChange} 
       placeholderTextColor="#222"
       secureTextEntry={secureTextEntry}
       keyboardType={keyboardType || "default"}
+      editable={editable} // <--- PROPIEDAD CLAVE
     />
   </View>
 );
@@ -254,6 +279,18 @@ const styles = StyleSheet.create({
   input: { backgroundColor: '#000', color: '#fff', padding: 12, borderRadius: 8, borderWidth: 1, borderColor: '#222' },
   submitBtn: { backgroundColor: '#9e2323', padding: 18, borderRadius: 8, alignItems: 'center' },
   submitBtnText: { color: '#fff', fontWeight: '900', letterSpacing: 2 },
+  checkboxContainer: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    backgroundColor: '#000',
+    padding: 15,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: '#222',
+    marginTop: 10,
+    marginBottom: 15
+  },
   // ESTILOS FOTO
   fotoContainer: { alignItems: 'center', marginBottom: 20 },
   fotoCircle: { width: 100, height: 100, borderRadius: 50, backgroundColor: '#111', borderWidth: 2, borderColor: '#9e2323', justifyContent: 'center', alignItems: 'center', overflow: 'hidden' },

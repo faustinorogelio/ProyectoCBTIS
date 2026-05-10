@@ -39,6 +39,7 @@ export default function DashboardAlumno() {
   const especialidad = Array.isArray(params.especialidad) ? params.especialidad[0] : params.especialidad;
   const nombreCompleto = `${nombre} ${apellido_paterno} ${apellido_materno}`.trim();
   const inicial = nombre ? nombre.charAt(0).toUpperCase() : '?';
+  const [enLaEscuela, setEnLaEscuela] = useState(false); // Por defecto fuera
 
   // ============================================================
   // BLOQUE 4: EFECTO DE MONTAJE — sin cambios
@@ -47,8 +48,26 @@ export default function DashboardAlumno() {
     const nuevoCodigo = Math.random().toString(36).substring(2, 8).toUpperCase();
     setAleatorio(nuevoCodigo);
     setHasMounted(true);
-  }, []);
+    const consultarEstado = async () => {
+      try {
+        const res = await fetch(`https://proyectocbtis-production.up.railway.app/api/admin/alumnos/${numControl}`);
+        const data = await res.json();
+        if (res.ok) {
+          // Asumiendo que tu API devuelve { datos: { enLaEscuela: 1/0 } } 
+          // o directamente el objeto del alumno
+          const estado = data.datos ? data.datos.enLaEscuela : data.enLaEscuela;
+          setEnLaEscuela(estado === 1);
+        }
+      } catch (e) {
+        console.error("Error al consultar estado de presencia:", e);
+      }
+    };
 
+    consultarEstado();
+    setHasMounted(true);
+  }, [numControl]);
+
+  
   if (!hasMounted) return <View style={{ flex: 1, backgroundColor: '#0a0a0a' }} />;
 
   // ============================================================
@@ -98,19 +117,21 @@ export default function DashboardAlumno() {
             <View style={styles.avatarWrap}>
               {/* Foto de perfil: carga desde el servidor; si no existe muestra la inicial */}
               <View style={styles.avatarWrap}>
-                {!fotoError ? (
-                  <Image
-                    source={{ uri: `https://proyectocbtis-production.up.railway.app/api/get_foto/${numControl}` }}
-                    style={styles.avatarPhoto}
-                    onError={() => setFotoError(true)}
-                  />
-                ) : (
-                  <View style={styles.avatar}>
-                    <Text style={styles.avatarLetter}>{inicial}</Text>
-                  </View>
-                )}
-                <View style={styles.avatarStatus} />
-              </View>
+                  {!fotoError ? (
+                    <Image
+                      source={{ uri: `https://proyectocbtis-production.up.railway.app/api/get_foto/${numControl}` }}
+                      style={styles.avatarPhoto}
+                      onError={() => setFotoError(true)}
+                    />
+                  ) : (
+                    <View style={styles.avatar}>
+                      <Text style={styles.avatarLetter}>{inicial}</Text>
+                    </View>
+                  )}
+
+                  {/* SOLO SE MUESTRA SI enLaEscuela ES TRUE */}
+                  {enLaEscuela && <View style={styles.avatarStatus} />}
+                </View>
               {/* Punto verde de estado "activo" */}
               <View style={styles.avatarStatus} />
             </View>

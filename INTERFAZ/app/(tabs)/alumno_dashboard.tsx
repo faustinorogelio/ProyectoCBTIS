@@ -39,39 +39,50 @@ export default function DashboardAlumno() {
   const especialidad = Array.isArray(params.especialidad) ? params.especialidad[0] : params.especialidad;
   const nombreCompleto = `${nombre} ${apellido_paterno} ${apellido_materno}`.trim();
   const inicial = nombre ? nombre.charAt(0).toUpperCase() : '?';
-  const valorRecibido = Array.isArray(params.enLaEscuela) 
+  const valorRecibidoRaw = Array.isArray(params.enLaEscuela) 
   ? params.enLaEscuela[0] 
   : params.enLaEscuela;
 
-const [enLaEscuela, setEnLaEscuela] = useState(Number(valorRecibido) === 1);
+const [enLaEscuela, setEnLaEscuela] = useState(String(valorRecibidoRaw) === "1");
   // ============================================================
   // BLOQUE 4: EFECTO DE MONTAJE — sin cambios
   // ============================================================
   useEffect(() => {
-  const nuevoCodigo = Math.random().toString(36).substring(2, 8).toUpperCase();
-  setAleatorio(nuevoCodigo);
+  // Función para refrescar el código aleatorio localmente
+  const generarNuevoAleatorio = () => {
+    setAleatorio(Math.random().toString(36).substring(2, 8).toUpperCase());
+  };
 
   const consultarEstado = async () => {
     try {
-      const res = await fetch(
-        `https://proyectocbtis-production.up.railway.app/api/admin/alumnos/${numControl}?t=${Date.now()}`
+      // Agregamos timestamp para evitar caché del navegador
+      const respuesta = await fetch(
+        `https://proyectocbtis-production.up.railway.app/api/admin/alumnos/${numControl}?cache_bust=${Date.now()}`
       );
-      const data = await res.json();
+      const resJson = await respuesta.json();
       
-      if (res.ok) {
-        // Verificamos si viene dentro de 'datos' o directo en la raíz del JSON
-        const val = data.datos ? data.datos.enLaEscuela : data.enLaEscuela;
+      if (respuesta.ok) {
+        // Extraemos el valor sin importar si viene en .datos o en la raíz
+        const servidorEstado = resJson.datos ? resJson.datos.enLaEscuela : resJson.enLaEscuela;
         
-        // Seteamos true si es 1, false si es 0
-        setEnLaEscuela(val === 1 || val === "1");
+        // Convertimos a string para comparar con seguridad
+        const estaPresente = String(servidorEstado) === "1";
+        
+        // Solo actualizamos si el estado realmente cambió para evitar re-renders infinitos
+        setEnLaEscuela(estaPresente);
       }
     } catch (e) {
-      console.error("Error al sincronizar estado:", e);
+      console.error("Error de sincronización:", e);
     }
   };
 
+  generarNuevoAleatorio();
   consultarEstado();
-  const intervalo = setInterval(consultarEstado, 10000);
+
+  // Intervalo de 10 segundos
+  const intervalo = setInterval(() => {
+    consultarEstado();
+  }, 10000);
 
   setHasMounted(true);
   return () => clearInterval(intervalo);
@@ -212,11 +223,11 @@ const [enLaEscuela, setEnLaEscuela] = useState(Number(valorRecibido) === 1);
 
                 {/* Fondo blanco con imagen QR del servidor */}
                 <View style={styles.qrWrapper}>
-                  <Image
-                    source={{ uri: qrUrl }}
-                    style={styles.qrImage}
-                    key={numControl}
-                  />
+                 <Image
+                  source={{ uri: qrUrl }}
+                  style={styles.qrImage}
+                  key={`${numControl}-${aleatorio}`} // KEY COMBINADA: Fuerza el refresco visual
+          />
                 </View>
               </View>
             </View>

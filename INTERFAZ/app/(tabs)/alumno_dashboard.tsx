@@ -146,6 +146,9 @@ export default function DashboardAlumno() {
             <View style={styles.heroText}>
               <Text style={styles.heroTag}>👩‍🎓 Estudiante · CBTis 149</Text>
               <Text style={styles.heroName}>{nombreCompleto}</Text>
+              <Text style={{ color: 'yellow', fontSize: 10 }}>
+                Estado: {enLaEscuela ? "PRESENTE (1)" : "AUSENTE (0)"} | Recibido: {params.enLaEscuela}
+            </Text>
               <View style={styles.pillsRow}>
                 {/* Pill guinda para el grupo */}
                 <View style={styles.pillGrupo}>
@@ -217,7 +220,7 @@ export default function DashboardAlumno() {
                  <Image
                   source={{ uri: qrUrl }}
                   style={styles.qrImage}
-                  key={`${numControl}-${aleatorio}`} // KEY COMBINADA: Fuerza el refresco visual
+                  key={`${numControl}`}
           />
                 </View>
               </View>
@@ -365,7 +368,7 @@ const styles = StyleSheet.create({
     gap: 14,
     marginBottom: 0,
   },
-  avatarWrap: { position: 'relative' },
+  avatarWrap: { position: 'relative', overflow: "visible", zIndex: 10,},
   // Avatar circular guinda con sombra de luz
   avatar: {
     width: 62,
@@ -385,14 +388,18 @@ const styles = StyleSheet.create({
   },
   // Punto verde de "activo" en la esquina del avatar
   avatarStatus: {
-    position: 'absolute',
-    bottom: 1, right: 1,
-    width: 14, height: 14,
-    borderRadius: 7,
-    backgroundColor: '#4caf7d',
-    borderWidth: 2,
-    borderColor: '#0a0a0a',
-  },
+  position: 'absolute',
+  bottom: 2, 
+  right: 2,
+  width: 16, 
+  height: 16,
+  borderRadius: 8,
+  backgroundColor: '#4caf7d',
+  borderWidth: 3,
+  borderColor: '#110808', // Que coincida con el fondo de la heroCard
+  zIndex: 999, // <--- Obliga a que esté por encima de la foto
+  elevation: 5, // Para Android
+},
   heroText: { flex: 1 },
   heroTag: {
     fontSize: 8,

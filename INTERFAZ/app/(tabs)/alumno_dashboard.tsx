@@ -39,55 +39,46 @@ export default function DashboardAlumno() {
   const especialidad = Array.isArray(params.especialidad) ? params.especialidad[0] : params.especialidad;
   const nombreCompleto = `${nombre} ${apellido_paterno} ${apellido_materno}`.trim();
   const inicial = nombre ? nombre.charAt(0).toUpperCase() : '?';
-  const valorRecibidoRaw = Array.isArray(params.enLaEscuela) 
+  // Dentro del Bloque 3
+  const valorRecibido = Array.isArray(params.enLaEscuela) 
   ? params.enLaEscuela[0] 
   : params.enLaEscuela;
 
-const [enLaEscuela, setEnLaEscuela] = useState(String(valorRecibidoRaw) === "1");
+  // Esto detecta "1" (string) o 1 (number) y lo convierte en un true/false real
+  const [enLaEscuela, setEnLaEscuela] = useState(String(valorRecibido) === "1");
   // ============================================================
   // BLOQUE 4: EFECTO DE MONTAJE — sin cambios
   // ============================================================
   useEffect(() => {
-  // Función para refrescar el código aleatorio localmente
-  const generarNuevoAleatorio = () => {
-    setAleatorio(Math.random().toString(36).substring(2, 8).toUpperCase());
-  };
-
   const consultarEstado = async () => {
     try {
-      // Agregamos timestamp para evitar caché del navegador
-      const respuesta = await fetch(
-        `https://proyectocbtis-production.up.railway.app/api/admin/alumnos/${numControl}?cache_bust=${Date.now()}`
+      // Usamos cache_bust para obligar al servidor a darnos el dato real de la BD
+      const res = await fetch(
+        `https://proyectocbtis-production.up.railway.app/api/admin/alumnos/${numControl}?t=${Date.now()}`,
+        { method: 'GET' }
       );
-      const resJson = await respuesta.json();
       
-      if (respuesta.ok) {
-        // Extraemos el valor sin importar si viene en .datos o en la raíz
-        const servidorEstado = resJson.datos ? resJson.datos.enLaEscuela : resJson.enLaEscuela;
+      if (res.ok) {
+        const data = await res.json();
         
-        // Convertimos a string para comparar con seguridad
-        const estaPresente = String(servidorEstado) === "1";
+        // Según tu Python, el campo se llama exactamente 'enLaEscuela'
+        // Lo convertimos a String para que la comparación sea infalible
+        const estadoActual = String(data.enLaEscuela) === "1";
         
-        // Solo actualizamos si el estado realmente cambió para evitar re-renders infinitos
-        setEnLaEscuela(estaPresente);
+        setEnLaEscuela(estadoActual);
       }
     } catch (e) {
-      console.error("Error de sincronización:", e);
+      console.error("Error al sincronizar con la BD:", e);
     }
   };
 
-  generarNuevoAleatorio();
   consultarEstado();
-
-  // Intervalo de 10 segundos
-  const intervalo = setInterval(() => {
-    consultarEstado();
-  }, 10000);
+  const intervalo = setInterval(consultarEstado, 10000); // 10 segundos
 
   setHasMounted(true);
   return () => clearInterval(intervalo);
 }, [numControl]);
-  
+
   if (!hasMounted) return <View style={{ flex: 1, backgroundColor: '#0a0a0a' }} />;
 
   // ============================================================
@@ -135,22 +126,22 @@ const [enLaEscuela, setEnLaEscuela] = useState(String(valorRecibidoRaw) === "1")
           {/* Fila superior: avatar + nombre + pills */}
           <View style={styles.heroTop}>
             <View style={styles.avatarWrap}>
-              {/* Foto o Inicial */}
-              {!fotoError ? (
-                <Image
-                  source={{ uri: `https://proyectocbtis-production.up.railway.app/api/get_foto/${numControl}` }}
-                  style={styles.avatarPhoto}
-                  onError={() => setFotoError(true)}
-                />
-              ) : (
-                <View style={styles.avatar}>
-                  <Text style={styles.avatarLetter}>{inicial}</Text>
-                </View>
-              )}
+                {/* Foto o Inicial */}
+                {!fotoError ? (
+                  <Image
+                    source={{ uri: `https://proyectocbtis-production.up.railway.app/api/get_foto/${numControl}` }}
+                    style={styles.avatarPhoto}
+                    onError={() => setFotoError(true)}
+                  />
+                ) : (
+                  <View style={styles.avatar}>
+                    <Text style={styles.avatarLetter}>{inicial}</Text>
+                  </View>
+                )}
 
-              {/* PUNTO VERDE: Se muestra u oculta según el estado 'enLaEscuela' */}
-              {enLaEscuela && <View style={styles.avatarStatus} />}
-            </View>
+                {/* EL PUNTO VERDE: Se controla con el estado booleano */}
+                {enLaEscuela && <View style={styles.avatarStatus} />}
+              </View>
 
             <View style={styles.heroText}>
               <Text style={styles.heroTag}>👩‍🎓 Estudiante · CBTis 149</Text>

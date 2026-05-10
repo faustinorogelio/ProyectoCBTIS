@@ -218,13 +218,19 @@ export default function DashboardAlumno() {
                 <View style={[styles.corner, styles.cornerBR]} />
 
                 {/* Fondo blanco con imagen QR del servidor */}
-                <View style={styles.qrWrapper}>
-                 <Image
-                  source={{ uri: qrUrl }}
-                  style={styles.qrImage}
-                  key={`${numControl}`}
-          />
-                </View>
+               <View style={styles.qrWrapper}>
+                        <Image
+                          source={{ 
+                            uri: `https://proyectocbtis-production.up.railway.app/api/get_qr/${numControl}/${aleatorio}`,
+                            cache: 'reload' 
+                          }}
+                          style={styles.qrImage}
+                          // Usamos el aleatorio en la key para que React sepa que DEBE redibujar
+                          key={`${numControl}-${aleatorio}`} 
+                          onLoadStart={() => console.log("Cargando QR...")}
+                          onError={(e) => console.error("Error QR:", e.nativeEvent.error)}
+                        />
+                      </View>
               </View>
             </View>
           </View>

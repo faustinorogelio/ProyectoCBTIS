@@ -49,7 +49,6 @@ export default function DashboardAlumno() {
   // ============================================================
   // BLOQUE 4: EFECTO DE MONTAJE — sin cambios
   // ============================================================
-  
   useEffect(() => {
   const consultarEstadoSimple = async () => {
     try {

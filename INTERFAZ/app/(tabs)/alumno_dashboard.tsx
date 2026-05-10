@@ -143,7 +143,7 @@ export default function DashboardAlumno() {
               <Text style={styles.heroTag}>👩‍🎓 Estudiante · CBTis 149</Text>
               <Text style={styles.heroName}>{nombreCompleto}</Text>
               <Text style={{ color: 'yellow', fontSize: 10 }}>
-                Estado: {enLaEscuela ? "PRESENTE (1)" : "AUSENTE (0)"} | Recibido: {params.enLaEscuela}
+                Estado: {enLaEscuela ? "ESTA EN LA ESCUELA" : "NO ESTA EN LA ESCUELA"} | Recibido: {params.enLaEscuela}
             </Text>
               <View style={styles.pillsRow}>
                 {/* Pill guinda para el grupo */}

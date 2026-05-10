@@ -30,7 +30,42 @@ def requiere_rol(*roles_permitidos):
         return wrapper
     return decorador
  
- 
+@app.route('/api/guardar_token', methods=['POST'])
+def guardar_token():
+    datos = request.json
+    no_control = datos.get('no_control')
+    token = datos.get('token')
+    
+    conexion = obtener_conexion()
+    try:
+        with conexion.cursor() as cursor:
+            # Asegúrate de tener la columna push_token en tu tabla estudiante
+            cursor.execute("UPDATE estudiante SET push_token = %s WHERE no_control = %s", (token, no_control))
+        conexion.commit()
+        return jsonify({"status": "ok"}), 200
+    finally:
+        conexion.close()
+
+
+import requests
+
+def enviar_notificacion_expo(push_token, titulo, mensaje):
+    url = "https://exp.host/--/api/v2/push/send"
+    payload = {
+        "to": push_token,
+        "title": titulo,
+        "body": mensaje,
+        "sound": "default",
+        "data": {"click_action": "FLUTTER_NOTIFICATION_CLICK"}
+    }
+    
+    res = requests.post(url, json=payload)
+    return res.json()
+
+# Ejemplo de uso cuando el alumno registra entrada:
+# token_alumno = "ExponentPushToken[xxxxxxxxxxxxxxxxxxxxxx]"
+# enviar_notificacion_expo(token_alumno, "¡Bienvenido!", "Se ha registrado tu entrada al plantel.")
+
 # ============================================================
 # RUTAS ESTÁTICAS
 # ============================================================
@@ -1207,7 +1242,7 @@ def asistencias_hoy_maestro(no_maestro):
         return jsonify({"status": "error", "mensaje": str(e)}), 500
     finally:
         conexion.close()
-        
+
 @app.route('/api/alumno/estado/<no_control>', methods=['GET'])
 def obtener_estado_escuela(no_control):
     conexion = obtener_conexion()

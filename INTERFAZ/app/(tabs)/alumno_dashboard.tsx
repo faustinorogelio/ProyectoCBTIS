@@ -44,29 +44,40 @@ export default function DashboardAlumno() {
   // ============================================================
   // BLOQUE 4: EFECTO DE MONTAJE — sin cambios
   // ============================================================
-  useEffect(() => {
-    const nuevoCodigo = Math.random().toString(36).substring(2, 8).toUpperCase();
-    setAleatorio(nuevoCodigo);
-    setHasMounted(true);
-    const consultarEstado = async () => {
-      try {
-        const res = await fetch(`https://proyectocbtis-production.up.railway.app/api/admin/alumnos/${numControl}`);
-        const data = await res.json();
-        if (res.ok) {
-          // Asumiendo que tu API devuelve { datos: { enLaEscuela: 1/0 } } 
-          // o directamente el objeto del alumno
-          const estado = data.datos ? data.datos.enLaEscuela : data.enLaEscuela;
-          setEnLaEscuela(estado === 1);
-        }
-      } catch (e) {
-        console.error("Error al consultar estado de presencia:", e);
+useEffect(() => {
+  const nuevoCodigo = Math.random().toString(36).substring(2, 8).toUpperCase();
+  setAleatorio(nuevoCodigo);
+
+  // 1. Definimos la función de consulta
+  const consultarEstado = async () => {
+    try {
+      // Usamos un timestamp (?t=...) para evitar que el teléfono guarde la respuesta vieja en caché
+      const res = await fetch(
+        `https://proyectocbtis-production.up.railway.app/api/admin/alumnos/${numControl}?t=${Date.now()}`
+      );
+      const data = await res.json();
+      
+      if (res.ok) {
+        const estadoActual = data.datos ? data.datos.enLaEscuela : data.enLaEscuela;
+        // Solo actualizamos si el estado es diferente al que tenemos
+        setEnLaEscuela(estadoActual === 1 || estadoActual === "1");
       }
-    };
+    } catch (e) {
+      console.error("Error al sincronizar estado:", e);
+    }
+  };
 
-    consultarEstado();
-    setHasMounted(true);
-  }, [numControl]);
+  // 2. Ejecutar inmediatamente al abrir
+  consultarEstado();
 
+  // 3. Crear el intervalo para consultar cada 10 segundos
+  const intervalo = setInterval(consultarEstado, 10000);
+
+  setHasMounted(true);
+
+  // 4. LIMPIEZA: Muy importante para que el app no se trabe al salir
+  return () => clearInterval(intervalo);
+}, [numControl]);
   
   if (!hasMounted) return <View style={{ flex: 1, backgroundColor: '#0a0a0a' }} />;
 

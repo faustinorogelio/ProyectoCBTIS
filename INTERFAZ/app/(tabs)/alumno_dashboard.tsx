@@ -39,43 +39,41 @@ export default function DashboardAlumno() {
   const especialidad = Array.isArray(params.especialidad) ? params.especialidad[0] : params.especialidad;
   const nombreCompleto = `${nombre} ${apellido_paterno} ${apellido_materno}`.trim();
   const inicial = nombre ? nombre.charAt(0).toUpperCase() : '?';
-  const [enLaEscuela, setEnLaEscuela] = useState(false); // Por defecto fuera
+  const valorRecibido = Array.isArray(params.enLaEscuela) 
+  ? params.enLaEscuela[0] 
+  : params.enLaEscuela;
 
+const [enLaEscuela, setEnLaEscuela] = useState(Number(valorRecibido) === 1);
   // ============================================================
   // BLOQUE 4: EFECTO DE MONTAJE — sin cambios
   // ============================================================
-useEffect(() => {
+  useEffect(() => {
   const nuevoCodigo = Math.random().toString(36).substring(2, 8).toUpperCase();
   setAleatorio(nuevoCodigo);
 
-  // 1. Definimos la función de consulta
   const consultarEstado = async () => {
     try {
-      // Usamos un timestamp (?t=...) para evitar que el teléfono guarde la respuesta vieja en caché
       const res = await fetch(
         `https://proyectocbtis-production.up.railway.app/api/admin/alumnos/${numControl}?t=${Date.now()}`
       );
       const data = await res.json();
       
       if (res.ok) {
-        const estadoActual = data.datos ? data.datos.enLaEscuela : data.enLaEscuela;
-        // Solo actualizamos si el estado es diferente al que tenemos
-        setEnLaEscuela(estadoActual === 1 || estadoActual === "1");
+        // Verificamos si viene dentro de 'datos' o directo en la raíz del JSON
+        const val = data.datos ? data.datos.enLaEscuela : data.enLaEscuela;
+        
+        // Seteamos true si es 1, false si es 0
+        setEnLaEscuela(val === 1 || val === "1");
       }
     } catch (e) {
       console.error("Error al sincronizar estado:", e);
     }
   };
 
-  // 2. Ejecutar inmediatamente al abrir
   consultarEstado();
-
-  // 3. Crear el intervalo para consultar cada 10 segundos
   const intervalo = setInterval(consultarEstado, 10000);
 
   setHasMounted(true);
-
-  // 4. LIMPIEZA: Muy importante para que el app no se trabe al salir
   return () => clearInterval(intervalo);
 }, [numControl]);
   
@@ -126,25 +124,21 @@ useEffect(() => {
           {/* Fila superior: avatar + nombre + pills */}
           <View style={styles.heroTop}>
             <View style={styles.avatarWrap}>
-              {/* Foto de perfil: carga desde el servidor; si no existe muestra la inicial */}
-              <View style={styles.avatarWrap}>
-                  {!fotoError ? (
-                    <Image
-                      source={{ uri: `https://proyectocbtis-production.up.railway.app/api/get_foto/${numControl}` }}
-                      style={styles.avatarPhoto}
-                      onError={() => setFotoError(true)}
-                    />
-                  ) : (
-                    <View style={styles.avatar}>
-                      <Text style={styles.avatarLetter}>{inicial}</Text>
-                    </View>
-                  )}
-
-                  {/* SOLO SE MUESTRA SI enLaEscuela ES TRUE */}
-                  {enLaEscuela && <View style={styles.avatarStatus} />}
+              {/* Foto o Inicial */}
+              {!fotoError ? (
+                <Image
+                  source={{ uri: `https://proyectocbtis-production.up.railway.app/api/get_foto/${numControl}` }}
+                  style={styles.avatarPhoto}
+                  onError={() => setFotoError(true)}
+                />
+              ) : (
+                <View style={styles.avatar}>
+                  <Text style={styles.avatarLetter}>{inicial}</Text>
                 </View>
-              {/* Punto verde de estado "activo" */}
-              <View style={styles.avatarStatus} />
+              )}
+
+              {/* PUNTO VERDE: Se muestra u oculta según el estado 'enLaEscuela' */}
+              {enLaEscuela && <View style={styles.avatarStatus} />}
             </View>
 
             <View style={styles.heroText}>

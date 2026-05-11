@@ -395,7 +395,6 @@ const styles = StyleSheet.create({
     fontSize: 25,
     letterSpacing: 1,
   },
-  // --- PEGA ESTO DENTRO DE styles ---
   checkboxContainer: { 
     flexDirection: 'row', 
     alignItems: 'center', 

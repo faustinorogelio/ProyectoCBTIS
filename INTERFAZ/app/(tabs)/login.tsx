@@ -97,6 +97,11 @@ export default function LoginScreen() {
     // Limpia errores anteriores
     setErrorMsg("");
     
+    // 🛡️ VALIDACIÓN DE TÉRMINOS (Añade esto aquí)
+    if (!aceptarTerminos) {
+      setErrorMsg("Debes aceptar los términos y condiciones.");
+      return;
+    }
     // Valida que ambos campos estén llenos antes de mandar al servidor
     if (!usuarioID || !password) {
       setErrorMsg("Completa todos los campos.");

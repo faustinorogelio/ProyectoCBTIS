@@ -20,13 +20,22 @@ export const ModalLegal = ({ visible, onClose }: Props) => {
           
           <ScrollView style={styles.modalScroll}>
             <Text style={styles.modalText}>
-              {/* Pega aquí todo tu texto legal */}
-              TÉRMINOS Y CONDICIONES Y AVISO DE PRIVACIDAD {"\n\n"}
-              1. USO DE LA APLICACIÓN: Esta aplicación es para uso exclusivo del CBTis 149. {"\n\n"}
-              2. PROTECCIÓN DE DATOS: Sus datos personales son tratados con confidencialidad para fines académicos. {"\n\n"}
-              3. SEGURIDAD: El usuario es responsable de su contraseña. {"\n\n"}
-              4. NOTIFICACIONES: Autoriza el envío de notificaciones push relacionadas con su actividad escolar.
-            </Text>
+  <Text style={{fontWeight: 'bold', color: '#fff'}}>TÉRMINOS Y CONDICIONES{"\n\n"}</Text>
+  
+  1. <Text style={{fontWeight: 'bold', color: '#fff'}}>OBJETIVO:</Text> La presente aplicación tiene como fin facilitar la consulta de boletas y el registro de asistencia para la comunidad del CBTis 149.{"\n\n"}
+  
+  2. <Text style={{fontWeight: 'bold', color: '#fff'}}>USO DE CUENTA:</Text> El acceso es personal e intransferible. El usuario es responsable del resguardo de su número de control y contraseña.{"\n\n"}
+  
+  3. <Text style={{fontWeight: 'bold', color: '#fff'}}>NOTIFICACIONES:</Text> Al aceptar, el usuario autoriza el envío de notificaciones push relacionadas con avisos escolares y actualizaciones de calificaciones.{"\n\n"}
+
+  <Text style={{fontWeight: 'bold', color: '#fff'}}>AVISO DE PRIVACIDAD{"\n\n"}</Text>
+  
+  4. <Text style={{fontWeight: 'bold', color: '#fff'}}>DATOS RECAUDADOS:</Text> El sistema utiliza datos académicos (nombre, grupo, especialidad) provenientes de la base de datos institucional únicamente para fines de consulta.{"\n\n"}
+  
+  5. <Text style={{fontWeight: 'bold', color: '#fff'}}>PROTECCIÓN:</Text> Sus datos no serán compartidos con terceros ajenos a la institución. La seguridad de la información almacenada en Railway sigue protocolos de cifrado estándar.{"\n\n"}
+  
+  6. <Text style={{fontWeight: 'bold', color: '#fff'}}>CONTACTO:</Text> Para aclaraciones sobre sus datos, favor de acudir al departamento de Servicios Escolares del plantel.
+</Text>
           </ScrollView>
           
           <TouchableOpacity style={styles.closeButton} onPress={onClose}>

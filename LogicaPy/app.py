@@ -1277,9 +1277,18 @@ def obtener_estado_escuela(no_control):
         return jsonify({"error": str(e)}), 500
     finally:
         conexion.close()
+# Obtener la ruta de la carpeta actual
+directorio_actual = os.path.dirname(os.path.abspath(__file__))
+ruta_final = os.path.join(directorio_actual, "firebase-key.json")
 
-cred = credentials.Certificate("firebase-key.json")
-firebase_admin.initialize_app(cred)
+# Solo inicializar si el archivo existe
+if os.path.exists(ruta_final):
+    if not firebase_admin._apps:
+        cred = credentials.Certificate(ruta_final)
+        firebase_admin.initialize_app(cred)
+        print("✅ Firebase inicializado correctamente")
+else:
+    print(f"❌ ERROR: El archivo no se encuentra en: {ruta_final}")
 
 # 2. Función para enviar la notificación
 def enviar_push(token_destino, titulo, mensaje):

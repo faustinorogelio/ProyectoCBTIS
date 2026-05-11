@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "606848882938",
+    "project_id": "proyectocbtis-55fd0",
+    "storage_bucket": "proyectocbtis-55fd0.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:606848882938:android:98aa5880f65d6b721a1143",
+        "android_client_info": {
+          "package_name": "com.rogeliofaustino.CBTISAPP"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDA5Dd6soLOvprUqB9ZDsk7GrNeYGA1UrQ"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

@@ -7,3 +7,4 @@ gunicorn
 python-dotenv
 flask-bcrypt
 PyJWT
+firebase-admin

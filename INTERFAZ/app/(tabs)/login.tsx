@@ -51,32 +51,44 @@ export default function LoginScreen() {
 
 
   async function registerForPushNotificationsAsync() {
-    let token;
-    if (Device.isDevice) {
-      const { status: existingStatus } = await Notifications.getPermissionsAsync();
-      let finalStatus = existingStatus;
-      if (existingStatus !== 'granted') {
-        const { status } = await Notifications.requestPermissionsAsync();
-        finalStatus = status;
-      }
-      if (finalStatus !== 'granted') {
-        console.log('Fallo al obtener el token para notificaciones');
-        return null;
-      }
-      // Obtener el token de Expo
-      token = (await Notifications.getExpoPushTokenAsync()).data;
-    } else {
-      console.log('Debes usar un dispositivo físico para notificaciones');
+  let token;
+  if (Device.isDevice) {
+    const { status: existingStatus } = await Notifications.getPermissionsAsync();
+    let finalStatus = existingStatus;
+    if (existingStatus !== 'granted') {
+      const { status } = await Notifications.requestPermissionsAsync();
+      finalStatus = status;
+    }
+    if (finalStatus !== 'granted') {
+      alert('¡Aviso! No recibirás notificaciones porque los permisos fueron denegados.');
+      return null;
     }
 
-    if (Platform.OS === 'android') {
-      Notifications.setNotificationChannelAsync('default', {
-        name: 'default',
-        importance: Notifications.AndroidImportance.MAX,
-      });
+    // 🔔 CAMBIO CLAVE AQUÍ:
+    // Necesitas pasarle el projectId que sacas de tu app.json
+    try {
+      token = (await Notifications.getExpoPushTokenAsync({
+        projectId: "b52a00eb-ca79-4dd6-a487-426402d736f3", // El que tienes en tu app.json
+      })).data;
+      console.log("Token generado:", token);
+    } catch (e) {
+      console.log("Error al generar token:", e);
     }
-    return token;
+
+  } else {
+    console.log('Debes usar un dispositivo físico para notificaciones');
   }
+
+  if (Platform.OS === 'android') {
+    Notifications.setNotificationChannelAsync('default', {
+      name: 'default',
+      importance: Notifications.AndroidImportance.MAX,
+      vibrationPattern: [0, 250, 250, 250],
+      lightColor: '#FF231F7C',
+    });
+  }
+  return token;
+}
 
   // ─── FUNCIÓN DE LOGIN ─────────────────────────────────────────────────────
   const manejarLogin = async () => {

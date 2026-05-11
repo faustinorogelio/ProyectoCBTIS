@@ -25,7 +25,8 @@
       },
       "edgeToEdgeEnabled": true,
       "predictiveBackGestureEnabled": false,
-      "package": "com.rogeliofaustino.CBTISAPP"
+      "package": "com.rogeliofaustino.CBTISAPP",
+      "googleServicesFile": "./google-services.json"
     },
     "web": {
       "output": "static",

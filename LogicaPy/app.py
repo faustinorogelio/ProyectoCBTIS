@@ -7,6 +7,10 @@ import os
 import io
 import base64
 from functools import wraps
+import firebase_admin
+from firebase_admin import credentials, messaging
+
+
  
 # Localizar la carpeta dist
 base_dir = os.path.dirname(os.path.abspath(__file__))
@@ -943,6 +947,7 @@ def eliminar_maestro(no_maestro):
 # ============================================================
 # REGISTRO DE ASISTENCIA POR ID DE HUELLA ÚNICO
 # ============================================================
+
 @app.route('/api/asistencia/huella_directa', methods=['GET','POST'])
 def registrar_asistencia_huella():
     datos = request.get_json(silent=True)
@@ -955,16 +960,21 @@ def registrar_asistencia_huella():
     try:
         with conexion.cursor() as cursor:
             # 1. Identificar al alumno
-            cursor.execute("SELECT estudiante_id, nombre FROM estudiante WHERE estudiante_id = %s", (id_alumno_sensor,))
+            # VERIFICACIÓN: Asegúrate que la columna se llame 'estudiante_id' y no 'id' o 'no_control'
+            # Agregamos push_token para la notificación
+            cursor.execute("SELECT estudiante_id, nombre, push_token FROM estudiante WHERE estudiante_id = %s", (id_alumno_sensor,))
             alumno = cursor.fetchone()
 
             if not alumno:
                 return jsonify({"status": "error", "mensaje": "Alumno no encontrado"}), 404
 
-            est_id, nombre = alumno
+            est_id, nombre, token_alumno = alumno
             ahora = datetime.now()
+            # Formato de hora para el mensaje
+            hora_msg = ahora.strftime('%I:%M %p')
 
-            # 2. Buscar si este alumno tiene una entrada abierta
+            # 2. Buscar si este alumno tiene una entrada abierta en 'entrada_huella'
+            # VERIFICACIÓN: Que la tabla sea 'entrada_huella' y la columna 'hora_salida'
             sql_buscar_abierta = """
                 SELECT entrada_id FROM entrada_huella 
                 WHERE estudiante_id = %s AND hora_salida IS NULL 
@@ -977,26 +987,31 @@ def registrar_asistencia_huella():
                 # --- LÓGICA DE SALIDA ---
                 id_registro = registro_abierto[0]
                 
-                # Actualizar tabla de asistencia
                 sql_update_asistencia = "UPDATE entrada_huella SET hora_salida = %s WHERE entrada_id = %s"
                 cursor.execute(sql_update_asistencia, (ahora, id_registro))
                 
-                # ACTUALIZAR ESTADO EN TABLA ESTUDIANTE (Salida = 0)
+                # VERIFICACIÓN: El campo 'enLaEscuela' debe existir en tu tabla 'estudiante'
                 sql_update_estado = "UPDATE estudiante SET enLaEscuela = 0 WHERE estudiante_id = %s"
                 cursor.execute(sql_update_estado, (est_id,))
                 
                 texto_tipo = "Salida"
+                cuerpo_notif = f"{nombre} ha registrado su SALIDA a las {hora_msg}."
             else:
                 # --- LÓGICA DE ENTRADA ---
-                # Insertar en tabla de asistencia
+                # VERIFICACIÓN: Que las columnas sean 'estudiante_id' y 'hora_entrada'
                 sql_insert_asistencia = "INSERT INTO entrada_huella (estudiante_id, hora_entrada) VALUES (%s, %s)"
                 cursor.execute(sql_insert_asistencia, (est_id, ahora))
                 
-                # ACTUALIZAR ESTADO EN TABLA ESTUDIANTE (Entrada = 1)
                 sql_update_estado = "UPDATE estudiante SET enLaEscuela = 1 WHERE estudiante_id = %s"
                 cursor.execute(sql_update_estado, (est_id,))
                 
                 texto_tipo = "Entrada"
+                cuerpo_notif = f"{nombre} ha registrado su ENTRADA a las {hora_msg}."
+
+            # --- ENVÍO DE NOTIFICACIÓN ---
+            if token_alumno:
+                # Usamos la función enviar_push que definimos antes
+                enviar_push(token_alumno, f"Aviso de {texto_tipo}", cuerpo_notif)
 
             conexion.commit()
             return jsonify({
@@ -1008,10 +1023,11 @@ def registrar_asistencia_huella():
             }), 200
 
     except Exception as e:
-        if conexion: conexion.rollback() # Revertir cambios en caso de error
+        if conexion: conexion.rollback()
+        print(f"Error en huella_directa: {e}") # Log para debug en Railway
         return jsonify({"status": "error", "mensaje": str(e)}), 500
     finally:
-        conexion.close()
+        if conexion: conexion.close()
 
 # ============================================================
 # REGISTROS DE ASISTENCIA — OBTENER (alumno)
@@ -1262,6 +1278,25 @@ def obtener_estado_escuela(no_control):
     finally:
         conexion.close()
 
+cred = credentials.Certificate("firebase-key.json")
+firebase_admin.initialize_app(cred)
+
+# 2. Función para enviar la notificación
+def enviar_push(token_destino, titulo, mensaje):
+    try:
+        message = messaging.Message(
+            notification=messaging.Notification(
+                title=titulo,
+                body=mensaje,
+            ),
+            token=token_destino,
+        )
+        response = messaging.send(message)
+        print('Notificación enviada con éxito:', response)
+        return True
+    except Exception as e:
+        print('Error enviando notificación:', e)
+        return False
 
 # ============================================================
 # ARRANQUE

@@ -11,13 +11,14 @@ import {
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import * as Notifications from 'expo-notifications';
 import * as Device from 'expo-device';
-
+import { ModalLegal } from '../../components/ModalLegal';
 // ─── URL DEL SERVIDOR ─────────────────────────────────────────────────────────
 // Dirección de tu servidor en Railway, se reutiliza en todas las peticiones
 const API_URL = "https://proyectocbtis-production.up.railway.app"; 
 
 export default function LoginScreen() {
-
+  const [modalVisible, setModalVisible] = useState(false);
+  const [aceptarTerminos, setAceptarTerminos] = useState(false);
   // ─── PARÁMETROS Y NAVEGACIÓN ───────────────────────────────────────────────
   // rol recibe 'alumno' o 'maestro' desde el index
   const { rol } = useLocalSearchParams();
@@ -237,6 +238,23 @@ if (esMaestro) {
 
       </View>
 
+      {/* Sección de Aceptación */}
+<View style={styles.checkboxContainer}>
+  <TouchableOpacity 
+    style={[styles.checkbox, aceptarTerminos && styles.checkboxChecked]} 
+    onPress={() => setAceptarTerminos(!aceptarTerminos)}
+  >
+    {aceptarTerminos && <Text style={{color: '#fff', fontSize: 10}}>✓</Text>}
+  </TouchableOpacity>
+  
+  <Text style={styles.checkboxLabel}>
+    He leído y acepto los{' '}
+    <Text style={styles.link} onPress={() => setModalVisible(true)}>
+      Términos y Privacidad
+    </Text>
+  </Text>
+</View>
+
       {/* Mensaje de error — solo aparece si errorMsg tiene texto */}
       {errorMsg ? <Text style={styles.errorText}>{errorMsg}</Text> : null}
 
@@ -261,6 +279,11 @@ if (esMaestro) {
       <TouchableOpacity onPress={() => router.back()} style={styles.backBtn}>
         <Text style={styles.backText}>← Volver</Text>
       </TouchableOpacity>
+
+      <ModalLegal 
+        visible={modalVisible} 
+        onClose={() => setModalVisible(false)} 
+      />
 
     </Animated.View>
   );
@@ -372,4 +395,34 @@ const styles = StyleSheet.create({
     fontSize: 25,
     letterSpacing: 1,
   },
+  // --- PEGA ESTO DENTRO DE styles ---
+  checkboxContainer: { 
+    flexDirection: 'row', 
+    alignItems: 'center', 
+    marginVertical: 15, 
+    width: '100%' 
+  },
+  checkbox: { 
+    width: 20, 
+    height: 20, 
+    borderWidth: 2, 
+    borderColor: '#9e2323', 
+    borderRadius: 4, 
+    marginRight: 10, 
+    justifyContent: 'center', 
+    alignItems: 'center' 
+  },
+  checkboxChecked: { 
+    backgroundColor: '#9e2323' 
+  },
+  checkboxLabel: { 
+    color: '#666', 
+    fontSize: 13 
+  },
+  link: { 
+    color: '#9e2323', 
+    fontWeight: 'bold', 
+    textDecorationLine: 'underline' 
+  },
 });
+

@@ -11,7 +11,9 @@ import {
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import * as Notifications from 'expo-notifications';
 import * as Device from 'expo-device';
-import { ModalLegal } from '../../components/ModalLegal';
+
+import { ModalLegal } from '@/components/ModalLegal';
+
 // ─── URL DEL SERVIDOR ─────────────────────────────────────────────────────────
 // Dirección de tu servidor en Railway, se reutiliza en todas las peticiones
 const API_URL = "https://proyectocbtis-production.up.railway.app"; 
@@ -296,6 +298,34 @@ if (esMaestro) {
 
 // ─── ESTILOS ──────────────────────────────────────────────────────────────────
 const styles = StyleSheet.create({
+  checkboxContainer: { 
+    flexDirection: 'row', 
+    alignItems: 'center', 
+    marginVertical: 15, 
+    width: '100%' 
+  },
+  checkbox: { 
+    width: 20, 
+    height: 20, 
+    borderWidth: 2, 
+    borderColor: '#9e2323', 
+    borderRadius: 4, 
+    marginRight: 10, 
+    justifyContent: 'center', 
+    alignItems: 'center' 
+  },
+  checkboxChecked: { 
+    backgroundColor: '#9e2323' 
+  },
+  checkboxLabel: { 
+    color: '#666', 
+    fontSize: 13 
+  },
+  link: { 
+    color: '#9e2323', 
+    fontWeight: 'bold', 
+    textDecorationLine: 'underline' 
+  },
 
   // Fondo negro, contenido alineado a la izquierda y centrado verticalmente
   container: {
@@ -399,34 +429,7 @@ const styles = StyleSheet.create({
     color: '#444444',
     fontSize: 25,
     letterSpacing: 1,
-  },
-  checkboxContainer: { 
-    flexDirection: 'row', 
-    alignItems: 'center', 
-    marginVertical: 15, 
-    width: '100%' 
-  },
-  checkbox: { 
-    width: 20, 
-    height: 20, 
-    borderWidth: 2, 
-    borderColor: '#9e2323', 
-    borderRadius: 4, 
-    marginRight: 10, 
-    justifyContent: 'center', 
-    alignItems: 'center' 
-  },
-  checkboxChecked: { 
-    backgroundColor: '#9e2323' 
-  },
-  checkboxLabel: { 
-    color: '#666', 
-    fontSize: 13 
-  },
-  link: { 
-    color: '#9e2323', 
-    fontWeight: 'bold', 
-    textDecorationLine: 'underline' 
+
   },
 });
 

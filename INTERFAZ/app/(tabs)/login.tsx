@@ -266,7 +266,7 @@ if (esMaestro) {
             <Text style={styles.buttonText}>INICIAR SESIÓN</Text>
           )}
         </TouchableOpacity>
-        <Text style={styles.checkboxLabel}>He leído y acepto las condiciones.</Text>
+        <Text style={styles.checkboxLabel}>Acepto los términos y condiciones</Text>
       </View>
 
       {/* Mensaje de error — solo aparece si errorMsg tiene texto */}
@@ -341,7 +341,10 @@ const styles = StyleSheet.create({
   },
   checkboxLabel: { 
     color: '#666', 
-    fontSize: 13 
+    fontSize: 13,
+    flex: 1,           // <--- IMPORTANTE: Toma el espacio sobrante
+    flexWrap: 'wrap',  // <--- IMPORTANTE: Hace que el texto baje al siguiente renglón
+    lineHeight: 16,
   },
   link: { 
     color: '#9e2323', 

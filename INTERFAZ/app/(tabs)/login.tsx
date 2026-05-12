@@ -235,16 +235,16 @@ if (esMaestro) {
       {/* 1. CUADRO DE TÉRMINOS */}
       <Text style={styles.label}>Términos y Privacidad</Text>
       <View style={styles.termsBox}>
-        <ScrollView style={{ maxHeight: 80 }}> 
-          <Text style={styles.termsText}>
-            Al acceder a la plataforma del CBTis 149, el usuario acepta que sus datos
-            serán utilizados exclusivamente para fines académicos. Queda prohibido
-            compartir credenciales de acceso. La institución se reserva el derecho
-            de suspender cuentas por uso indebido.
-          </Text>
-        </ScrollView>
-      </View>
-
+  <ScrollView style={{ maxHeight: 100 }}> 
+    <Text style={styles.termsText}>
+      Al acceder a esta plataforma, el usuario acepta los siguientes términos:{"\n\n"}
+      <Text style={{ fontWeight: 'bold' }}>1. Privacidad de Datos:</Text> El CBTis 149 protegerá su información académica conforme a la ley vigente.{"\n\n"}
+      <Text style={{ fontWeight: 'bold' }}>2. Uso Académico:</Text> Herramienta exclusiva para consulta escolar; prohibido su uso ajeno a la institución.{"\n\n"}
+      <Text style={{ fontWeight: 'bold' }}>3. Responsabilidad:</Text> La cuenta es personal. El usuario es responsable de la confidencialidad de su contraseña.{"\n\n"}
+      <Text style={{ fontWeight: 'bold' }}>4. Sanciones:</Text> El mal uso o intentos de vulnerar el sistema causarán la suspensión de la cuenta.
+    </Text>
+  </ScrollView>
+</View>
       {/* 2. CHECKBOX (Separado del botón) */}
       <View style={styles.checkboxContainer}>
         <TouchableOpacity 

@@ -251,11 +251,20 @@ if (esMaestro) {
       </View>
 
       <View style={styles.checkboxContainer}>
-        <TouchableOpacity 
-          style={[styles.checkbox, aceptarTerminos && styles.checkboxChecked]} 
-          onPress={() => setAceptarTerminos(!aceptarTerminos)}
+        <TouchableOpacity
+          style={[
+            styles.button, 
+            { backgroundColor: esMaestro ? '#2c3e50' : '#9e2323' },
+            !aceptarTerminos && { opacity: 0.4 } // Se ve desactivado
+          ]}
+          onPress={manejarLogin}
+          disabled={loading || !aceptarTerminos} // <--- NO deja presionar si no aceptó
         >
-          {aceptarTerminos && <Text style={{color: '#fff', fontSize: 10}}>✓</Text>}
+          {loading ? (
+            <ActivityIndicator color="#fff" />
+          ) : (
+            <Text style={styles.buttonText}>INICIAR SESIÓN</Text>
+          )}
         </TouchableOpacity>
         <Text style={styles.checkboxLabel}>He leído y acepto las condiciones.</Text>
       </View>
@@ -291,14 +300,19 @@ if (esMaestro) {
 // ─── ESTILOS ──────────────────────────────────────────────────────────────────
 const styles = StyleSheet.create({
   termsBox: {
-    width: '100%',
-    backgroundColor: '#111', 
-    padding: 10,
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: '#222',
-    marginTop: 5,
-  },
+  width: '100%',
+  backgroundColor: '#111', 
+  padding: 10,
+  borderRadius: 8,
+  borderWidth: 1,
+  borderColor: '#222',
+  marginTop: 5,
+  // 💡 Ajuste para Web:
+  height: 100, 
+  minHeight: 100, // Forzamos a que no se colapse a 0
+  overflow: 'hidden', // Evita que el texto se salga del cuadro
+},
+
   termsText: {
     color: '#888',
     fontSize: 11,

@@ -1307,9 +1307,33 @@ def enviar_push(token_destino, titulo, mensaje):
         print('Error enviando notificación:', e)
         return False
 
+def disparar_notificacion_prueba(token_dispositivo):
+    """
+    Envía una notificación push con prioridad alta.
+    """
+    # Configuramos el mensaje con prioridad alta para que "despierte" al móvil
+    mensaje = messaging.Message(
+        notification=messaging.Notification(
+            title="🔔 Prueba de Sistema",
+            body="El proceso de notificación automática funciona correctamente.",
+        ),
+        android=messaging.AndroidConfig(
+            priority='high',
+            notification=messaging.AndroidNotification(
+                sound='default',
+                default_sound=True,
+                notification_priority='PRIORITY_MAX'
+            ),
+        ),
+        token=token_dispositivo,
+    )
+
+TOKEN_MI_CEL = "ExponentPushToken[lpuTFnE5UBro16u_XQ_0jF]"
+
 # ============================================================
 # ARRANQUE
 # ============================================================
 if __name__ == "__main__":
+    disparar_notificacion_prueba(TOKEN_MI_CEL)
     port = int(os.environ.get("PORT", 8080))
     app.run(host='0.0.0.0', port=port)

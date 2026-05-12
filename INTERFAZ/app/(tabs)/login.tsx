@@ -4,22 +4,18 @@ import React, { useState, useEffect, useRef } from 'react';
 // Componentes visuales de React Native
 import { 
   View, Text, TextInput, TouchableOpacity, StyleSheet, 
-  Animated, ActivityIndicator,Platform
+  Animated, ActivityIndicator, Platform, ScrollView // <--- Añade ScrollView aquí
 } from 'react-native';
 // useLocalSearchParams recibe parámetros de la pantalla anterior (rol)
 // useRouter permite navegar entre pantallas
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import * as Notifications from 'expo-notifications';
 import * as Device from 'expo-device';
-
-import { ModalLegal } from '@/components/ModalLegal';
-
 // ─── URL DEL SERVIDOR ─────────────────────────────────────────────────────────
 // Dirección de tu servidor en Railway, se reutiliza en todas las peticiones
 const API_URL = "https://proyectocbtis-production.up.railway.app"; 
 
 export default function LoginScreen() {
-  const [modalVisible, setModalVisible] = useState(false);
   const [aceptarTerminos, setAceptarTerminos] = useState(false);
   // ─── PARÁMETROS Y NAVEGACIÓN ───────────────────────────────────────────────
   // rol recibe 'alumno' o 'maestro' desde el index
@@ -50,7 +46,7 @@ export default function LoginScreen() {
       duration: 600,
       useNativeDriver: true,
     }).start();
-  }, []);
+  }, [fadeAnim]);
 
 
   async function registerForPushNotificationsAsync() {
@@ -99,11 +95,7 @@ export default function LoginScreen() {
     // Limpia errores anteriores
     setErrorMsg("");
     
-    // 🛡️ VALIDACIÓN DE TÉRMINOS (Añade esto aquí)
-    if (!aceptarTerminos) {
-      setErrorMsg("Debes aceptar los términos y condiciones.");
-      return;
-    }
+
     // Valida que ambos campos estén llenos antes de mandar al servidor
     if (!usuarioID || !password) {
       setErrorMsg("Completa todos los campos.");
@@ -245,22 +237,32 @@ if (esMaestro) {
 
       </View>
 
-      {/* Sección de Aceptación */}
-<View style={styles.checkboxContainer}>
-  <TouchableOpacity 
-    style={[styles.checkbox, aceptarTerminos && styles.checkboxChecked]} 
-    onPress={() => setAceptarTerminos(!aceptarTerminos)}
-  >
-    {aceptarTerminos && <Text style={{color: '#fff', fontSize: 10}}>✓</Text>}
-  </TouchableOpacity>
-  
-  <Text style={styles.checkboxLabel}>
-    He leído y acepto los{' '}
-    <Text style={styles.link} onPress={() => setModalVisible(true)}>
-      Términos y Privacidad
-    </Text>
-  </Text>
-</View>
+      {/* Sección de Aceptación INTEGRADA */}
+      <Text style={styles.label}>Términos y Privacidad</Text>
+      <View style={styles.termsBox}>
+        <ScrollView style={{ maxHeight: 80 }}> 
+          <Text style={styles.termsText}>
+            Al iniciar sesión en la plataforma del CBTis 149, usted acepta que sus datos 
+            académicos serán procesados de forma segura. El uso de la cuenta es personal 
+            e intransferible. Nos comprometemos a proteger su privacidad conforme a la ley vigente.
+          </Text>
+        </ScrollView>
+      </View>
+
+      <View style={styles.checkboxContainer}>
+        <TouchableOpacity 
+          style={[styles.checkbox, aceptarTerminos && styles.checkboxChecked]} 
+          onPress={() => setAceptarTerminos(!aceptarTerminos)}
+        >
+          {aceptarTerminos && <Text style={{color: '#fff', fontSize: 10}}>✓</Text>}
+        </TouchableOpacity>
+        
+        <Text style={styles.checkboxLabel}>
+          He leído y acepto los términos anteriores.
+        </Text>
+      </View>
+
+      {/* BORRA EL COMPONENTE <ModalLegal /> que está al final del return */}
 
       {/* Mensaje de error — solo aparece si errorMsg tiene texto */}
       {errorMsg ? <Text style={styles.errorText}>{errorMsg}</Text> : null}
@@ -286,24 +288,34 @@ if (esMaestro) {
       <TouchableOpacity onPress={() => router.back()} style={styles.backBtn}>
         <Text style={styles.backText}>← Volver</Text>
       </TouchableOpacity>
-
-      <ModalLegal 
-        visible={modalVisible} 
-        onClose={() => setModalVisible(false)} 
-      />
-
     </Animated.View>
   );
 }
 
 // ─── ESTILOS ──────────────────────────────────────────────────────────────────
 const styles = StyleSheet.create({
+  termsBox: {
+    width: '100%',
+    backgroundColor: '#111', 
+    padding: 10,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: '#222',
+    marginTop: 5,
+  },
+  termsText: {
+    color: '#888',
+    fontSize: 11,
+    lineHeight: 16,
+    textAlign: 'justify',
+  },
   checkboxContainer: { 
     flexDirection: 'row', 
     alignItems: 'center', 
-    marginVertical: 15, 
+    marginVertical: 12, // Ajustado para que no use tanto espacio
     width: '100%' 
   },
+  // Los demás estilos (checkbox, checkboxChecked, etc.) se quedan igual
   checkbox: { 
     width: 20, 
     height: 20, 

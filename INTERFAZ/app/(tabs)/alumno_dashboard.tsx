@@ -238,61 +238,7 @@ export default function DashboardAlumno() {
             <Text style={styles.qrFooterIcon}>🎓</Text>
           </View>
 
-        </View>
-        {/* ══════════════════════════════════════════
-            AVISOS DEL DÍA
-            Sección nueva debajo del QR.
-            Cada tarjeta tiene: acento de color izquierdo,
-            icono con fondo, título del aviso y horario.
-            Los colores cambian según el tipo de aviso:
-              guinda  → importante/urgente
-              azul    → eventos próximos
-              verde   → confirmaciones
-        ══════════════════════════════════════════ */}
-        <View style={styles.noticesSection}>
-          <Text style={styles.noticesTitle}>Avisos del día</Text>
-
-          {/* Aviso importante — acento guinda */}
-          <View style={[styles.noticeCard, styles.noticeRed]}>
-            <View style={[styles.noticeAccent, { backgroundColor: '#9e2323' }]} />
-            <View style={[styles.noticeIcon, { backgroundColor: 'rgba(158,35,35,0.12)' }]}>
-              <Text style={styles.noticeEmoji}>📢</Text>
-            </View>
-            <View style={styles.noticeBody}>
-              <Text style={[styles.noticeLabel, { color: '#9e2323' }]}>Importante</Text>
-              <Text style={styles.noticeText}>Examen parcial de Matemáticas</Text>
-              <Text style={styles.noticeTime}>Hoy · Aula 12 · 9:00 am</Text>
-            </View>
-          </View>
-
-          {/* Evento próximo — acento azul */}
-          <View style={[styles.noticeCard, styles.noticeBlue]}>
-            <View style={[styles.noticeAccent, { backgroundColor: '#2c3e50' }]} />
-            <View style={[styles.noticeIcon, { backgroundColor: 'rgba(44,62,80,0.2)' }]}>
-              <Text style={styles.noticeEmoji}>📅</Text>
-            </View>
-            <View style={styles.noticeBody}>
-              <Text style={[styles.noticeLabel, { color: '#5b8db8' }]}>Próximo evento</Text>
-              <Text style={styles.noticeText}>Semana cultural CBTis 149</Text>
-              <Text style={styles.noticeTime}>Lun 28 Abr · Todo el día</Text>
-            </View>
-          </View>
-
-          {/* Confirmación asistencia — acento verde */}
-          <View style={[styles.noticeCard, styles.noticeGreen]}>
-            <View style={[styles.noticeAccent, { backgroundColor: '#1a6b3c' }]} />
-            <View style={[styles.noticeIcon, { backgroundColor: 'rgba(26,107,60,0.15)' }]}>
-              <Text style={styles.noticeEmoji}>✅</Text>
-            </View>
-            <View style={styles.noticeBody}>
-              <Text style={[styles.noticeLabel, { color: '#4caf7d' }]}>Asistencia</Text>
-              <Text style={styles.noticeText}>Tu asistencia de hoy fue registrada</Text>
-              <Text style={styles.noticeTime}>Hoy · 7:05 am</Text>
-            </View>
-          </View>
-
-        </View>
-
+      </View>
         {/* ══════════════════════════════════════════
             CERRAR SESIÓN
             Discreto con solo borde para no competir

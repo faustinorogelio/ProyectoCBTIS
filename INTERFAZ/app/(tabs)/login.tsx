@@ -4,20 +4,19 @@ import React, { useState, useEffect, useRef } from 'react';
 // Componentes visuales de React Native
 import { 
   View, Text, TextInput, TouchableOpacity, StyleSheet, 
-  Animated, ActivityIndicator,Platform
+  Animated, ActivityIndicator, Platform, ScrollView // <--- Añade ScrollView aquí
 } from 'react-native';
 // useLocalSearchParams recibe parámetros de la pantalla anterior (rol)
 // useRouter permite navegar entre pantallas
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import * as Notifications from 'expo-notifications';
 import * as Device from 'expo-device';
-
 // ─── URL DEL SERVIDOR ─────────────────────────────────────────────────────────
 // Dirección de tu servidor en Railway, se reutiliza en todas las peticiones
 const API_URL = "https://proyectocbtis-production.up.railway.app"; 
 
 export default function LoginScreen() {
-
+  const [aceptarTerminos, setAceptarTerminos] = useState(false);
   // ─── PARÁMETROS Y NAVEGACIÓN ───────────────────────────────────────────────
   // rol recibe 'alumno' o 'maestro' desde el index
   const { rol } = useLocalSearchParams();
@@ -47,7 +46,7 @@ export default function LoginScreen() {
       duration: 600,
       useNativeDriver: true,
     }).start();
-  }, []);
+  }, [fadeAnim]);
 
 
   async function registerForPushNotificationsAsync() {
@@ -96,6 +95,7 @@ export default function LoginScreen() {
     // Limpia errores anteriores
     setErrorMsg("");
     
+
     // Valida que ambos campos estén llenos antes de mandar al servidor
     if (!usuarioID || !password) {
       setErrorMsg("Completa todos los campos.");
@@ -196,11 +196,10 @@ if (esMaestro) {
   };
 
   // ─── VISTA ────────────────────────────────────────────────────────────────
-  return (
-    // Animated.View aplica el fadeAnim — toda la pantalla aparece con fade
+    return (
     <Animated.View style={[styles.container, { opacity: fadeAnim }]}>
 
-      {/* Etiqueta pequeña roja — cambia según el rol */}
+      {/* Etiqueta roja */}
       <Text style={styles.tag}>
         {esMaestro ? "PERSONAL DOCENTE" : "ESTUDIANTES"}
       </Text>
@@ -208,10 +207,8 @@ if (esMaestro) {
       {/* Título principal */}
       <Text style={styles.title}>CBTis 149.</Text>
 
-      {/* Contenedor de los inputs */}
+      {/* Contenedor de inputs */}
       <View style={styles.inputContainer}>
-
-        {/* PRIMERO — Número según rol */}
         <Text style={styles.label}>
           {esMaestro ? "Número de Maestro" : "Número de Control"}
         </Text>
@@ -219,34 +216,59 @@ if (esMaestro) {
           style={styles.input}
           placeholder="Ej. 123456"
           placeholderTextColor="#444"
-          keyboardType="numeric"       // Abre teclado numérico en móvil
+          keyboardType="numeric"
           value={usuarioID}
-          onChangeText={setUsuarioID}  // Actualiza el estado al escribir
+          onChangeText={setUsuarioID}
         />
 
-        {/* DESPUÉS — Contraseña */}
         <Text style={styles.label}>Contraseña</Text>
         <TextInput
           style={styles.input}
           placeholder="••••••••"
           placeholderTextColor="#444"
-          secureTextEntry={true}      // Oculta los caracteres escritos
+          secureTextEntry={true}
           value={password}
-          onChangeText={setPassword}  // Actualiza el estado al escribir
+          onChangeText={setPassword}
         />
-
       </View>
 
-      {/* Mensaje de error — solo aparece si errorMsg tiene texto */}
+      {/* 1. CUADRO DE TÉRMINOS */}
+      <Text style={styles.label}>Términos y Privacidad</Text>
+      <View style={styles.termsBox}>
+  <ScrollView style={{ maxHeight: 100 }}> 
+    <Text style={styles.termsText}>
+      Al acceder a esta plataforma, el usuario acepta los siguientes términos:{"\n\n"}
+      <Text style={{ fontWeight: 'bold' }}>1. Privacidad de Datos:</Text> El CBTis 149 protegerá su información académica conforme a la ley vigente.{"\n\n"}
+      <Text style={{ fontWeight: 'bold' }}>2. Uso Académico:</Text> Herramienta exclusiva para consulta escolar; prohibido su uso ajeno a la institución.{"\n\n"}
+      <Text style={{ fontWeight: 'bold' }}>3. Responsabilidad:</Text> La cuenta es personal. El usuario es responsable de la confidencialidad de su contraseña.{"\n\n"}
+      <Text style={{ fontWeight: 'bold' }}>4. Sanciones:</Text> El mal uso o intentos de vulnerar el sistema causarán la suspensión de la cuenta.
+    </Text>
+  </ScrollView>
+</View>
+      {/* 2. CHECKBOX (Separado del botón) */}
+      <View style={styles.checkboxContainer}>
+        <TouchableOpacity 
+          style={[styles.checkbox, aceptarTerminos && styles.checkboxChecked]} 
+          onPress={() => setAceptarTerminos(!aceptarTerminos)}
+        >
+          {aceptarTerminos && <Text style={{color: '#fff', fontSize: 10}}>✓</Text>}
+        </TouchableOpacity>
+        <Text style={styles.checkboxLabel}>He leído y acepto las condiciones.</Text>
+      </View>
+
+      {/* Mensaje de error */}
       {errorMsg ? <Text style={styles.errorText}>{errorMsg}</Text> : null}
 
-      {/* Botón de login — guinda para alumno, azul oscuro para maestro */}
+      {/* 3. BOTÓN ÚNICO (Con validación de términos) */}
       <TouchableOpacity
-        style={[styles.button, { backgroundColor: esMaestro ? '#2c3e50' : '#9e2323' }]}
-        onPress={manejarLogin}   // Llama a la función de login
-        disabled={loading}       // Se desactiva mientras carga para evitar doble envío
+        style={[
+          styles.button, 
+          { backgroundColor: esMaestro ? '#2c3e50' : '#9e2323' },
+          (!aceptarTerminos || loading) && { opacity: 0.5 } // Se ve opaco si no aceptó
+        ]}
+        onPress={manejarLogin}
+        disabled={loading || !aceptarTerminos} // No funciona si no aceptó
       >
-        {/* Muestra spinner mientras carga, texto cuando está listo */}
         {loading ? (
           <ActivityIndicator color="#fff" />
         ) : (
@@ -254,10 +276,8 @@ if (esMaestro) {
         )}
       </TouchableOpacity>
 
-      {/* Línea divisora decorativa */}
       <View style={styles.divider} />
 
-      {/* Botón volver — regresa a la pantalla anterior sin necesitar ruta */}
       <TouchableOpacity onPress={() => router.back()} style={styles.backBtn}>
         <Text style={styles.backText}>← Volver</Text>
       </TouchableOpacity>
@@ -268,6 +288,59 @@ if (esMaestro) {
 
 // ─── ESTILOS ──────────────────────────────────────────────────────────────────
 const styles = StyleSheet.create({
+  termsBox: {
+  width: '100%',
+  backgroundColor: '#111', 
+  padding: 10,
+  borderRadius: 8,
+  borderWidth: 1,
+  borderColor: '#222',
+  marginTop: 5,
+  // 💡 Ajuste para Web:
+  height: 100, 
+  minHeight: 100, // Forzamos a que no se colapse a 0
+  overflow: 'hidden', // Evita que el texto se salga del cuadro
+},
+
+  termsText: {
+    color: '#888',
+    fontSize: 11,
+    lineHeight: 16,
+    textAlign: 'justify',
+  },
+checkboxContainer: { 
+    flexDirection: 'row', 
+    alignItems: 'center', 
+    marginVertical: 12,
+    width: '100%',      // <--- Ocupa todo el ancho
+    paddingRight: 10,   // <--- Deja un pequeño margen al final
+  },
+  // Los demás estilos (checkbox, checkboxChecked, etc.) se quedan igual
+  checkbox: { 
+    width: 20, 
+    height: 20, 
+    borderWidth: 2, 
+    borderColor: '#9e2323', 
+    borderRadius: 4, 
+    marginRight: 10, 
+    justifyContent: 'center', 
+    alignItems: 'center' 
+  },
+  checkboxChecked: { 
+    backgroundColor: '#9e2323' 
+  },
+  checkboxLabel: { 
+    color: '#666', 
+    fontSize: 13,
+    flex: 1,           // <--- IMPORTANTE: Toma el espacio sobrante
+    flexWrap: 'wrap',  // <--- IMPORTANTE: Hace que el texto baje al siguiente renglón
+    lineHeight: 16,
+  },
+  link: { 
+    color: '#9e2323', 
+    fontWeight: 'bold', 
+    textDecorationLine: 'underline' 
+  },
 
   // Fondo negro, contenido alineado a la izquierda y centrado verticalmente
   container: {
@@ -371,5 +444,7 @@ const styles = StyleSheet.create({
     color: '#444444',
     fontSize: 25,
     letterSpacing: 1,
+
   },
 });
+

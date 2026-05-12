@@ -237,14 +237,15 @@ if (esMaestro) {
 
       </View>
 
-      {/* Sección de Aceptación INTEGRADA */}
+{/* --- BLOQUE DE TÉRMINOS --- */}
       <Text style={styles.label}>Términos y Privacidad</Text>
       <View style={styles.termsBox}>
         <ScrollView style={{ maxHeight: 80 }}> 
           <Text style={styles.termsText}>
-            Al iniciar sesión en la plataforma del CBTis 149, usted acepta que sus datos 
-            académicos serán procesados de forma segura. El uso de la cuenta es personal 
-            e intransferible. Nos comprometemos a proteger su privacidad conforme a la ley vigente.
+            Al acceder a la plataforma del CBTis 149, el usuario acepta que sus datos
+            serán utilizados exclusivamente para fines académicos. Queda prohibido
+            compartir credenciales de acceso. La institución se reserva el derecho
+            de suspender cuentas por uso indebido.
           </Text>
         </ScrollView>
       </View>
@@ -256,13 +257,8 @@ if (esMaestro) {
         >
           {aceptarTerminos && <Text style={{color: '#fff', fontSize: 10}}>✓</Text>}
         </TouchableOpacity>
-        
-        <Text style={styles.checkboxLabel}>
-          He leído y acepto los términos anteriores.
-        </Text>
+        <Text style={styles.checkboxLabel}>He leído y acepto las condiciones.</Text>
       </View>
-
-      {/* BORRA EL COMPONENTE <ModalLegal /> que está al final del return */}
 
       {/* Mensaje de error — solo aparece si errorMsg tiene texto */}
       {errorMsg ? <Text style={styles.errorText}>{errorMsg}</Text> : null}

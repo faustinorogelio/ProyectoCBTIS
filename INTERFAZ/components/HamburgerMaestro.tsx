@@ -2,10 +2,6 @@
 // COMPONENTE REUTILIZABLE: HamburgerMaestro
 // components/HamburgerMaestro.tsx
 // ============================================================
-// Úsalo en cualquier pantalla del maestro como wrapper.
-// Pásale los datos del maestro y el contenido como children.
-// ============================================================
-
 import React, { useState, useRef } from 'react';
 import {
   View,
@@ -43,14 +39,14 @@ export default function HamburgerMaestro({
   const router = useRouter();
   const pathname = usePathname();
 
-  // --- NUEVO: Detectar si es Admin desde los params ---
   const esAdmin = String(params?.esAdmin) === '1';
 
   const getActiveTab = (): string => {
-    if (pathname.includes('Clases')) return 'clases';
-    if (pathname.includes('Asistencias')) return 'asistencias';
-    if (pathname.includes('Calificaciones')) return 'calificaciones';
-    if (pathname.includes('admin')) return 'admin'; // Nueva ruta
+    if (pathname.includes('Clases'))          return 'clases';
+    if (pathname.includes('Asistencias'))     return 'asistencias';
+    if (pathname.includes('Calificaciones'))  return 'calificaciones';
+    if (pathname.includes('admin'))           return 'admin';
+    if (pathname.includes('Ajustes'))         return 'ajustes';
     return 'dashboard';
   };
   const activeTab = getActiveTab();
@@ -84,10 +80,11 @@ export default function HamburgerMaestro({
     closeMenu();
 
     const rutas: Record<string, string> = {
-      clases: '/opcionesMaestro/Clases',
-      asistencias: '/opcionesMaestro/Asistencias',
+      clases:         '/opcionesMaestro/Clases',
+      asistencias:    '/opcionesMaestro/Asistencias',
       calificaciones: '/opcionesMaestro/Calificaciones',
-      admin: '/opcionesMaestro/admin', // Ruta añadida
+      admin:          '/opcionesMaestro/AdminProtocoloACME',
+      ajustes:        '/opcionesMaestro/Ajustes',
     };
 
     if (rutas[tab]) {
@@ -97,15 +94,14 @@ export default function HamburgerMaestro({
     }
   };
 
-  // --- Opciones del menú dinámicas ---
   const menuItems = [
-    { label: '🏠   Inicio', key: 'dashboard' },
-    { label: '📚   Clases', key: 'clases' },
-    { label: '📅   Asistencias', key: 'asistencias' },
-    { label: '📊   Calificaciones', key: 'calificaciones' },
+    { label: '🏠   Inicio',          key: 'dashboard'      },
+    { label: '📚   Clases',          key: 'clases'         },
+    { label: '📅   Asistencias',     key: 'asistencias'    },
+    { label: '📊   Calificaciones',  key: 'calificaciones' },
+    { label: '⚙️   Ajustes',         key: 'ajustes'        },
   ];
 
-  // Si es admin, añadimos la opción de Panel Admin al final
   if (esAdmin) {
     menuItems.push({ label: '🛡️   Panel Admin', key: 'admin' });
   }
@@ -134,11 +130,9 @@ export default function HamburgerMaestro({
       {/* DRAWER LATERAL */}
       <Animated.View style={[styles.drawer, { transform: [{ translateX: drawerAnim }] }]}>
         <View style={styles.drawerHeader}>
-          {/* Título dinámico */}
           <Text style={[styles.drawerRole, esAdmin && { color: '#3498db' }]}>
             {esAdmin ? '🛡️ Administrador' : '👨‍🏫 Maestro'}
           </Text>
-          
           <Text style={styles.drawerName}>{n} {ap}</Text>
           <View style={[styles.drawerBadge, esAdmin && { borderColor: '#3498db' }]}>
             <Text style={[styles.drawerBadgeText, esAdmin && { color: '#3498db' }]}>
@@ -154,7 +148,6 @@ export default function HamburgerMaestro({
             style={[
               styles.drawerItem,
               activeTab === item.key && styles.drawerItemActive,
-              // Color de fondo especial si el tab activo es admin
               activeTab === 'admin' && item.key === 'admin' && { backgroundColor: '#0a1a2a', borderLeftColor: '#3498db' }
             ]}
             onPress={() => navigateTo(item.key)}
@@ -175,7 +168,6 @@ export default function HamburgerMaestro({
   );
 }
 
-// ---- ESTILOS ----
 const styles = StyleSheet.create({
   topBar: {
     flexDirection: 'row',

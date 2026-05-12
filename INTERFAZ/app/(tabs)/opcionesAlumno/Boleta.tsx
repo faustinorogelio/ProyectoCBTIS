@@ -78,16 +78,15 @@ useEffect(() => {
           <ActivityIndicator size="large" color="#9e2323" style={{ marginTop: 50 }} />
         ) : (
           <View style={styles.table}>
-            {/* Encabezado (Se queda igual) */}
+            {/* Encabezado */}
             <View style={[styles.tableRow, styles.tableHeader]}>
               <Text style={[styles.tableCell, styles.tableHeaderText, { flex: 2 }]}>Materia</Text>
-              <Text style={[styles.tableCell, styles.tableHeaderText]}>Nota</Text>
-              <Text style={[styles.tableCell, styles.tableHeaderText]}>Parcial</Text>
+              <Text style={[styles.tableCell, styles.tableHeaderText, styles.centrado]}>P1</Text>
+              <Text style={[styles.tableCell, styles.tableHeaderText, styles.centrado]}>P2</Text>
+              <Text style={[styles.tableCell, styles.tableHeaderText, styles.centrado]}>P3</Text>
+              <Text style={[styles.tableCell, styles.tableHeaderText, styles.centrado]}>Prom</Text>
             </View>
 
-            {/* -------------------------------------------------------------
-                PARTE 4: EL MAPEO REAL (Sustituye a los ejemplos estáticos)
-                ------------------------------------------------------------- */}
             {calificaciones.length > 0 ? (
               calificaciones.map((row, i) => (
                 <View
@@ -95,8 +94,10 @@ useEffect(() => {
                   style={[styles.tableRow, i % 2 !== 0 && styles.tableRowAlt]}
                 >
                   <Text style={[styles.tableCell, { flex: 2 }]}>{row.materia}</Text>
-                  <Text style={[styles.tableCell, styles.calText]}>{row.nota}</Text>
-                  <Text style={styles.tableCell}>P{row.parcial}</Text>
+                  <Text style={[styles.tableCell, styles.centrado, styles.calText]}>{row.p1}</Text>
+                  <Text style={[styles.tableCell, styles.centrado, styles.calText]}>{row.p2}</Text>
+                  <Text style={[styles.tableCell, styles.centrado, styles.calText]}>{row.p3}</Text>
+                  <Text style={[styles.tableCell, styles.centrado, styles.promedioText]}>{row.promedio}</Text>
                 </View>
               ))
             ) : (
@@ -122,6 +123,8 @@ const styles = StyleSheet.create({
   tableRow: { flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 12, paddingHorizontal: 16 },
   tableRowAlt: { backgroundColor: '#1a1a1a' },
   tableCell: { color: '#ccc', fontSize: 13, flex: 1 },
+  centrado: { textAlign: 'center' },
   calText: { color: '#4caf7d', fontWeight: '700' },
+  promedioText: { color: '#f0b429', fontWeight: '700', textAlign: 'center' },
   note: { color: '#444', fontSize: 11, marginTop: 18, textAlign: 'center' },
 });

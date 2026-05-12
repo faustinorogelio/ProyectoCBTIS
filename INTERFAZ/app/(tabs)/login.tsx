@@ -4,11 +4,13 @@ import React, { useState, useEffect, useRef } from 'react';
 // Componentes visuales de React Native
 import { 
   View, Text, TextInput, TouchableOpacity, StyleSheet, 
-  Animated, ActivityIndicator
+  Animated, ActivityIndicator,Platform
 } from 'react-native';
 // useLocalSearchParams recibe parámetros de la pantalla anterior (rol)
 // useRouter permite navegar entre pantallas
 import { useLocalSearchParams, useRouter } from 'expo-router';
+import * as Notifications from 'expo-notifications';
+import * as Device from 'expo-device';
 
 // ─── URL DEL SERVIDOR ─────────────────────────────────────────────────────────
 // Dirección de tu servidor en Railway, se reutiliza en todas las peticiones
@@ -46,6 +48,47 @@ export default function LoginScreen() {
       useNativeDriver: true,
     }).start();
   }, []);
+
+
+  async function registerForPushNotificationsAsync() {
+  let token;
+  if (Device.isDevice) {
+    const { status: existingStatus } = await Notifications.getPermissionsAsync();
+    let finalStatus = existingStatus;
+    if (existingStatus !== 'granted') {
+      const { status } = await Notifications.requestPermissionsAsync();
+      finalStatus = status;
+    }
+    if (finalStatus !== 'granted') {
+      alert('¡Aviso! No recibirás notificaciones porque los permisos fueron denegados.');
+      return null;
+    }
+
+    // 🔔 CAMBIO CLAVE AQUÍ:
+    // Necesitas pasarle el projectId que sacas de tu app.json
+    try {
+      token = (await Notifications.getExpoPushTokenAsync({
+        projectId: "b52a00eb-ca79-4dd6-a487-426402d736f3", // El que tienes en tu app.json
+      })).data;
+      console.log("Token generado:", token);
+    } catch (e) {
+      console.log("Error al generar token:", e);
+    }
+
+  } else {
+    console.log('Debes usar un dispositivo físico para notificaciones');
+  }
+
+  if (Platform.OS === 'android') {
+    Notifications.setNotificationChannelAsync('default', {
+      name: 'default',
+      importance: Notifications.AndroidImportance.MAX,
+      vibrationPattern: [0, 250, 250, 250],
+      lightColor: '#FF231F7C',
+    });
+  }
+  return token;
+}
 
   // ─── FUNCIÓN DE LOGIN ─────────────────────────────────────────────────────
   const manejarLogin = async () => {
@@ -92,6 +135,23 @@ export default function LoginScreen() {
 
       // Login exitoso — apaga el spinner
       const datos = await response.json();
+      if (!esMaestro) {
+        try {
+          const token = await registerForPushNotificationsAsync();
+          if (token) {
+            // Guardamos el token en la base de datos vinculándolo al alumno
+            await fetch(`${API_URL}/api/guardar_token`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ no_control: usuarioID, token: token })
+            });
+            console.log("Token guardado correctamente:", token);
+          }
+        } catch (tokenErr) {
+          console.log("Error silencioso al registrar token:", tokenErr);
+          // No bloqueamos el login si falla el token, el alumno debe poder entrar
+        }
+      }
       setLoading(false);
 
 // ... dentro de manejarLogin, después de const datos = await response.json();
@@ -121,7 +181,8 @@ if (esMaestro) {
           // grado: datos.grado, // Nota: Si no incluiste 'grado' en el SELECT, no vendrá aquí
           grupo: datos.grupo,         // Ahora viene de la tabla grupo
           aula: datos.aula,           // Nuevo campo disponible
-          especialidad: datos.especialidad, // Nuevo campo disponible
+          especialidad: datos.especialidad, 
+          enLaEscuela: datos.enLaEscuela,// Nuevo campo disponible
           numControl: usuarioID 
       }
   });

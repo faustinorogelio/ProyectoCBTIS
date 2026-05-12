@@ -1,14 +1,16 @@
 // ============================================================
-// opcionesMaestro/Asistencias.tsx
-// ============================================================
-// Pantalla de asistencias del maestro.
-// Usa HamburgerMaestro para el menú lateral.
+// opcionesMaestro/Asistencias.tsx — CONECTADO AL API
 // ============================================================
 
 import React, { useState, useEffect } from 'react';
-import { View, Text, StyleSheet, ScrollView } from 'react-native';
+import {
+  View, Text, StyleSheet, ScrollView,
+  ActivityIndicator, TouchableOpacity,
+} from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
 import HamburgerMaestro from '../../../components/HamburgerMaestro';
+
+const API = 'https://proyectocbtis-production.up.railway.app';
 
 export default function Asistencias() {
   const [hasMounted, setHasMounted] = useState(false);
@@ -27,22 +29,51 @@ export default function Asistencias() {
     Object.entries(params).map(([k, v]) => [k, Array.isArray(v) ? v[0] : String(v)])
   );
 
+  // ── Estado ──
+  const [todos, setTodos]           = useState<any[]>([]);
+  const [materias, setMaterias]     = useState<string[]>([]);
+  const [filtro, setFiltro]         = useState<string>('Todas');
+  const [loading, setLoading]       = useState(true);
+  const [error, setError]           = useState('');
+
   useEffect(() => { setHasMounted(true); }, []);
+
+  useEffect(() => {
+    if (!hasMounted || !numEmpleado) return;
+
+    const fetchAsistencias = async () => {
+      try {
+        const res  = await fetch(`${API}/api/maestro/asistencias_hoy/${numEmpleado}`);
+        const data = await res.json();
+
+        if (!res.ok) {
+          setError(data.mensaje || 'Error al cargar asistencias.');
+          return;
+        }
+
+        setTodos(data);
+
+        // Extraer lista única de materias para el filtro
+        const unicas = [...new Set<string>(data.map((a: any) => a.materia))];
+        setMaterias(unicas);
+
+        // Siempre seleccionar la primera materia por defecto
+        if (unicas.length >= 1) setFiltro(unicas[0]);
+
+      } catch {
+        setError('No se pudo conectar al servidor.');
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchAsistencias();
+  }, [hasMounted, numEmpleado]);
+
   if (!hasMounted) return <View style={{ flex: 1, backgroundColor: '#0a0a0a' }} />;
 
-  // ── Aquí va tu lógica real de fetch de asistencias ──
-  // const [asistencias, setAsistencias] = useState([]);
-  // useEffect(() => { fetch(...).then(...) }, []);
-
-  const asistencias = [
-    { nombre: 'García López, Ana',       estado: 'Presente' },
-    { nombre: 'Martínez Ruiz, Carlos',   estado: 'Tardanza' },
-    { nombre: 'Pérez Torres, Diana',     estado: 'Presente' },
-    { nombre: 'López Hernández, Emilio', estado: 'Ausente'  },
-    { nombre: 'Ramírez Cruz, Fernanda',  estado: 'Presente' },
-    { nombre: 'Sánchez Morales, Gael',   estado: 'Presente' },
-    { nombre: 'Torres Ávila, Hana',      estado: 'Ausente'  },
-  ];
+  // ── Filtrar por materia seleccionada ──
+  const asistencias = filtro === 'Todas' ? todos : todos.filter(a => a.materia === filtro);
 
   const presentes = asistencias.filter(a => a.estado === 'Presente').length;
   const ausentes  = asistencias.filter(a => a.estado === 'Ausente').length;
@@ -66,34 +97,70 @@ export default function Asistencias() {
 
         <Text style={styles.title}>📅  Asistencias – Hoy</Text>
 
-        {/* ── RESUMEN: 3 cajas de colores ── */}
-        <View style={styles.summaryRow}>
-          <View style={[styles.summaryBox, styles.summaryPresent]}>
-            <Text style={styles.summaryNum}>{presentes}</Text>
-            <Text style={styles.summaryLabel}>Presentes</Text>
-          </View>
-          <View style={[styles.summaryBox, styles.summaryAbsent]}>
-            <Text style={styles.summaryNum}>{ausentes}</Text>
-            <Text style={styles.summaryLabel}>Ausentes</Text>
-          </View>
-          <View style={[styles.summaryBox, styles.summaryLate]}>
-            <Text style={styles.summaryNum}>{tardanzas}</Text>
-            <Text style={styles.summaryLabel}>Tardanzas</Text>
-          </View>
-        </View>
+        {/* ── FILTRO POR MATERIA (solo si hay más de una) ── */}
+        {materias.length > 1 && (
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            style={styles.filtroScroll}
+            contentContainerStyle={styles.filtroContainer}
+          >
+            {materias.map((m) => (
+              <TouchableOpacity
+                key={m}
+                style={[styles.filtroChip, filtro === m && styles.filtroChipActive]}
+                onPress={() => setFiltro(m)}
+              >
+                <Text style={[styles.filtroText, filtro === m && styles.filtroTextActive]}>
+                  {m}
+                </Text>
+              </TouchableOpacity>
+            ))}
+          </ScrollView>
+        )}
 
-        {/* ── LISTA DE ALUMNOS ──
-            Reemplaza `asistencias` con tus datos reales del API */}
-        {asistencias.map((item, i) => (
-          <View key={i} style={styles.attendanceItem}>
-            <Text style={styles.attendanceName}>{item.nombre}</Text>
-            <Text style={[styles.attendanceStatus, getStatusStyle(item.estado)]}>
-              {item.estado}
-            </Text>
-          </View>
-        ))}
+        {loading ? (
+          <ActivityIndicator size="large" color="#9e2323" style={{ marginTop: 60 }} />
+        ) : error ? (
+          <Text style={styles.errorText}>{error}</Text>
+        ) : (
+          <>
+            {/* ── RESUMEN ── */}
+            <View style={styles.summaryRow}>
+              <View style={[styles.summaryBox, styles.summaryPresent]}>
+                <Text style={styles.summaryNum}>{presentes}</Text>
+                <Text style={styles.summaryLabel}>Presentes</Text>
+              </View>
+              <View style={[styles.summaryBox, styles.summaryAbsent]}>
+                <Text style={styles.summaryNum}>{ausentes}</Text>
+                <Text style={styles.summaryLabel}>Ausentes</Text>
+              </View>
+              <View style={[styles.summaryBox, styles.summaryLate]}>
+                <Text style={styles.summaryNum}>{tardanzas}</Text>
+                <Text style={styles.summaryLabel}>Tardanzas</Text>
+              </View>
+            </View>
 
-        <Text style={styles.note}>* Datos de ejemplo — conecta tu API aquí</Text>
+            {/* ── LISTA ── */}
+            {asistencias.length === 0 ? (
+              <Text style={styles.note}>No hay alumnos registrados para esta clase.</Text>
+            ) : (
+              asistencias.map((item, i) => (
+                <View key={i} style={styles.attendanceItem}>
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.attendanceName}>{item.nombre}</Text>
+                    {materias.length > 1 && (
+                      <Text style={styles.attendanceMateria}>{item.materia}</Text>
+                    )}
+                  </View>
+                  <Text style={[styles.attendanceStatus, getStatusStyle(item.estado)]}>
+                    {item.estado}
+                  </Text>
+                </View>
+              ))
+            )}
+          </>
+        )}
 
       </ScrollView>
     </HamburgerMaestro>
@@ -111,7 +178,34 @@ const styles = StyleSheet.create({
     color: '#9e2323',
     fontSize: 20,
     fontWeight: '700',
-    marginBottom: 20,
+    marginBottom: 16,
+  },
+  filtroScroll: {
+    marginBottom: 16,
+  },
+  filtroContainer: {
+    gap: 8,
+    paddingRight: 8,
+  },
+  filtroChip: {
+    paddingHorizontal: 14,
+    paddingVertical: 7,
+    borderRadius: 20,
+    borderWidth: 1,
+    borderColor: '#333',
+    backgroundColor: '#111',
+  },
+  filtroChipActive: {
+    backgroundColor: '#9e2323',
+    borderColor: '#9e2323',
+  },
+  filtroText: {
+    color: '#666',
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  filtroTextActive: {
+    color: '#fff',
   },
   summaryRow: {
     flexDirection: 'row',
@@ -151,7 +245,11 @@ const styles = StyleSheet.create({
   attendanceName: {
     color: '#ccc',
     fontSize: 13,
-    flex: 1,
+  },
+  attendanceMateria: {
+    color: '#444',
+    fontSize: 11,
+    marginTop: 2,
   },
   attendanceStatus: {
     fontSize: 11,
@@ -165,6 +263,12 @@ const styles = StyleSheet.create({
   statusPresent: { color: '#4caf7d', backgroundColor: '#0d2e1a' },
   statusAbsent:  { color: '#e05555', backgroundColor: '#2e0d0d' },
   statusLate:    { color: '#f0b429', backgroundColor: '#2e200d' },
+  errorText: {
+    color: '#e05555',
+    textAlign: 'center',
+    marginTop: 40,
+    fontSize: 14,
+  },
   note: {
     color: '#333',
     fontSize: 11,

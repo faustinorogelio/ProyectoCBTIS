@@ -1,46 +1,58 @@
-// ============================================================
-// opcionesAlumno/registrosAsistencia.tsx
-// ============================================================
-// Pantalla de registros de asistencia del alumno.
-// Usa HamburgerAlumno para el menú lateral.
-// ============================================================
-
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import {
-  View,
-  Text,
-  StyleSheet,
-  ScrollView,
+  View, Text, StyleSheet,
+  ScrollView, ActivityIndicator,
 } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
 import HamburgerAlumno from '../../../components/HamburgerAlumno';
 
+// ── Cambia esta URL por la de tu Railway si es necesario ──
+const BASE_URL = '';   // vacío = misma URL base donde corre Flask
+
+type Registro = {
+  fecha:   string;
+  estado:  'Presente' | 'Tardanza' | 'Ausente';
+  hora:    string;
+  materia: string;
+};
+
 export default function RegistrosAsistencia() {
   const params = useLocalSearchParams();
 
-  const nombre = (Array.isArray(params.nombre) ? params.nombre[0] : params.nombre) || '';
+  const nombre           = (Array.isArray(params.nombre)           ? params.nombre[0]           : params.nombre)           || '';
   const apellido_paterno = (Array.isArray(params.apellido_paterno) ? params.apellido_paterno[0] : params.apellido_paterno) || '';
   const apellido_materno = (Array.isArray(params.apellido_materno) ? params.apellido_materno[0] : params.apellido_materno) || '';
-  const numControl = (Array.isArray(params.numControl) ? params.numControl[0] : params.numControl) || '';
-  const grupo  = (Array.isArray(params.grupo)  ? params.grupo[0]  : params.grupo)  || '';
-  const nombreCompleto = `${nombre} ${apellido_paterno} ${apellido_materno}`.trim();
+  const numControl       = (Array.isArray(params.numControl)       ? params.numControl[0]       : params.numControl)       || '';
+  const grupo            = (Array.isArray(params.grupo)            ? params.grupo[0]            : params.grupo)            || '';
+  const nombreCompleto   = `${nombre} ${apellido_paterno} ${apellido_materno}`.trim();
 
   const flatParams = Object.fromEntries(
     Object.entries(params).map(([k, v]) => [k, Array.isArray(v) ? v[0] : v])
   ) as Record<string, string>;
 
-  // ── Aquí va tu lógica real de fetch de registros ──
-  // const [registros, setRegistros] = useState([]);
-  // useEffect(() => { fetch(...).then(...) }, []);
+  // ── Estado para los registros reales ──
+  const [registros, setRegistros] = useState<Registro[]>([]);
+  const [cargando, setCargando]   = useState(true);
+  const [error, setError]         = useState('');
 
-  // Ejemplo de datos — reemplaza con tu API
-  const registros = [
-    { fecha: '21 Abr 2026', estado: 'Presente',  hora: '07:02' },
-    { fecha: '22 Abr 2026', estado: 'Tardanza',  hora: '07:18' },
-    { fecha: '23 Abr 2026', estado: 'Ausente',   hora: '--:--' },
-    { fecha: '24 Abr 2026', estado: 'Presente',  hora: '06:58' },
-    { fecha: '25 Abr 2026', estado: 'Presente',  hora: '07:01' },
-  ];
+  useEffect(() => {
+    if (!numControl) return;
+
+    fetch(`${BASE_URL}/api/registros/${numControl}`)
+      .then(res => {
+        if (!res.ok) throw new Error(`Error ${res.status}`);
+        return res.json();
+      })
+      .then((data: Registro[]) => {
+        setRegistros(data);
+        setCargando(false);
+      })
+      .catch(err => {
+        setError('No se pudieron cargar los registros.');
+        setCargando(false);
+        console.error(err);
+      });
+  }, [numControl]);
 
   const getStatusStyle = (estado: string) => {
     if (estado === 'Presente') return styles.statusPresent;
@@ -60,19 +72,34 @@ export default function RegistrosAsistencia() {
 
         <Text style={styles.title}>Registros de Asistencia</Text>
 
-        {/* ── LISTA DE REGISTROS ──
-            Reemplaza `registros` con tus datos reales del API */}
-        {registros.map((item, i) => (
+        {/* Cargando */}
+        {cargando && (
+          <ActivityIndicator color="#9e2323" style={{ marginTop: 30 }} />
+        )}
+
+        {/* Error */}
+        {!cargando && error !== '' && (
+          <Text style={styles.errorText}>{error}</Text>
+        )}
+
+        {/* Sin registros */}
+        {!cargando && error === '' && registros.length === 0 && (
+          <Text style={styles.note}>No hay registros de asistencia aún.</Text>
+        )}
+
+        {/* Lista real */}
+        {!cargando && registros.map((item, i) => (
           <View key={i} style={styles.recordItem}>
-            <Text style={styles.recordDate}>{item.fecha}</Text>
+            <View style={styles.recordLeft}>
+              <Text style={styles.recordDate}>{item.fecha}</Text>
+              <Text style={styles.recordMateria}>{item.materia}</Text>
+            </View>
             <Text style={[styles.recordStatus, getStatusStyle(item.estado)]}>
               {item.estado}
             </Text>
             <Text style={styles.recordTime}>{item.hora}</Text>
           </View>
         ))}
-
-        <Text style={styles.note}>* Datos de ejemplo — conecta tu API aquí</Text>
 
       </ScrollView>
     </HamburgerAlumno>
@@ -102,10 +129,18 @@ const styles = StyleSheet.create({
     padding: 14,
     marginBottom: 8,
   },
+  recordLeft: {
+    flex: 1,
+    flexDirection: 'column',
+  },
   recordDate: {
     color: '#aaa',
     fontSize: 13,
-    flex: 1,
+  },
+  recordMateria: {
+    color: '#555',
+    fontSize: 11,
+    marginTop: 2,
   },
   recordStatus: {
     fontSize: 13,
@@ -131,12 +166,19 @@ const styles = StyleSheet.create({
   recordTime: {
     color: '#666',
     fontSize: 12,
-    flex: 1,
+    flex: 0,
     textAlign: 'right',
+    marginLeft: 8,
   },
   note: {
     color: '#444',
     fontSize: 11,
+    marginTop: 18,
+    textAlign: 'center',
+  },
+  errorText: {
+    color: '#e05555',
+    fontSize: 13,
     marginTop: 18,
     textAlign: 'center',
   },

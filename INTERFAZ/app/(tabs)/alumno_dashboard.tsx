@@ -16,6 +16,7 @@ export default function DashboardAlumno() {
   // ============================================================
   const [hasMounted, setHasMounted] = useState(false);
   const [aleatorio, setAleatorio]   = useState('');
+  const [fotoError, setFotoError]   = useState(false);
   const params = useLocalSearchParams();
   const router = useRouter();
 
@@ -38,15 +39,41 @@ export default function DashboardAlumno() {
   const especialidad = Array.isArray(params.especialidad) ? params.especialidad[0] : params.especialidad;
   const nombreCompleto = `${nombre} ${apellido_paterno} ${apellido_materno}`.trim();
   const inicial = nombre ? nombre.charAt(0).toUpperCase() : '?';
+  // Dentro del Bloque 3
+  const valorRecibido = Array.isArray(params.enLaEscuela) 
+  ? params.enLaEscuela[0] 
+  : params.enLaEscuela;
 
+  // Esto detecta "1" (string) o 1 (number) y lo convierte en un true/false real
+  const [enLaEscuela, setEnLaEscuela] = useState(String(valorRecibido) === "1");
   // ============================================================
   // BLOQUE 4: EFECTO DE MONTAJE — sin cambios
   // ============================================================
   useEffect(() => {
-    const nuevoCodigo = Math.random().toString(36).substring(2, 8).toUpperCase();
-    setAleatorio(nuevoCodigo);
-    setHasMounted(true);
-  }, []);
+  // Generamos el código aleatorio inicial
+  const nuevoCodigo = Math.random().toString(36).substring(2, 8).toUpperCase();
+  setAleatorio(nuevoCodigo);
+
+  const consultarEstadoSimple = async () => {
+    try {
+      const respuesta = await fetch(
+        `https://proyectocbtis-production.up.railway.app/api/alumno/estado/${numControl}?t=${Date.now()}`
+      );
+      const data = await respuesta.json();
+      if (respuesta.ok) {
+        setEnLaEscuela(String(data.enLaEscuela) === "1");
+      }
+    } catch (e) {
+      console.error("Error:", e);
+    }
+  };
+
+  consultarEstadoSimple();
+  const intervalo = setInterval(consultarEstadoSimple, 10000);
+
+  setHasMounted(true);
+  return () => clearInterval(intervalo);
+}, [numControl]);
 
   if (!hasMounted) return <View style={{ flex: 1, backgroundColor: '#0a0a0a' }} />;
 
@@ -95,21 +122,29 @@ export default function DashboardAlumno() {
           {/* Fila superior: avatar + nombre + pills */}
           <View style={styles.heroTop}>
             <View style={styles.avatarWrap}>
-              {/* Círculo guinda con inicial del alumno y sombra */}
-              <View style={styles.avatarWrap}>
-                <Image
-                  source={require('../../assets/images/analisamelculo.jpeg')}
-                  style={styles.avatarPhoto}
-                />
-                <View style={styles.avatarStatus} />
+                {/* Foto o Inicial */}
+                {!fotoError ? (
+                  <Image
+                    source={{ uri: `https://proyectocbtis-production.up.railway.app/api/get_foto/${numControl}` }}
+                    style={styles.avatarPhoto}
+                    onError={() => setFotoError(true)}
+                  />
+                ) : (
+                  <View style={styles.avatar}>
+                    <Text style={styles.avatarLetter}>{inicial}</Text>
+                  </View>
+                )}
+
+                {/* EL PUNTO VERDE: Se controla con el estado booleano */}
+                {enLaEscuela && <View style={styles.avatarStatus} />}
               </View>
-              {/* Punto verde de estado "activo" */}
-              <View style={styles.avatarStatus} />
-            </View>
 
             <View style={styles.heroText}>
               <Text style={styles.heroTag}>👩‍🎓 Estudiante · CBTis 149</Text>
               <Text style={styles.heroName}>{nombreCompleto}</Text>
+              <Text style={{ color: 'yellow', fontSize: 10 }}>
+                Estado: {enLaEscuela ? "ESTA EN LA ESCUELA" : "NO ESTA EN LA ESCUELA"} | Recibido: {params.enLaEscuela}
+            </Text>
               <View style={styles.pillsRow}>
                 {/* Pill guinda para el grupo */}
                 <View style={styles.pillGrupo}>
@@ -177,13 +212,19 @@ export default function DashboardAlumno() {
                 <View style={[styles.corner, styles.cornerBR]} />
 
                 {/* Fondo blanco con imagen QR del servidor */}
-                <View style={styles.qrWrapper}>
-                  <Image
-                    source={{ uri: qrUrl }}
-                    style={styles.qrImage}
-                    key={numControl}
-                  />
-                </View>
+               <View style={styles.qrWrapper}>
+                        <Image
+                          source={{ 
+                            uri: `https://proyectocbtis-production.up.railway.app/api/get_qr/${numControl}/${aleatorio}`,
+                            cache: 'reload' 
+                          }}
+                          style={styles.qrImage}
+                          // Usamos el aleatorio en la key para que React sepa que DEBE redibujar
+                          key={`${numControl}-${aleatorio}`} 
+                          onLoadStart={() => console.log("Cargando QR...")}
+                          onError={(e) => console.error("Error QR:", e.nativeEvent.error)}
+                        />
+                      </View>
               </View>
             </View>
           </View>
@@ -329,7 +370,7 @@ const styles = StyleSheet.create({
     gap: 14,
     marginBottom: 0,
   },
-  avatarWrap: { position: 'relative' },
+  avatarWrap: { position: 'relative', overflow: "visible", zIndex: 10,},
   // Avatar circular guinda con sombra de luz
   avatar: {
     width: 62,
@@ -349,14 +390,18 @@ const styles = StyleSheet.create({
   },
   // Punto verde de "activo" en la esquina del avatar
   avatarStatus: {
-    position: 'absolute',
-    bottom: 1, right: 1,
-    width: 14, height: 14,
-    borderRadius: 7,
-    backgroundColor: '#4caf7d',
-    borderWidth: 2,
-    borderColor: '#0a0a0a',
-  },
+  position: 'absolute',
+  bottom: 2, 
+  right: 2,
+  width: 16, 
+  height: 16,
+  borderRadius: 8,
+  backgroundColor: '#4caf7d',
+  borderWidth: 3,
+  borderColor: '#110808', // Que coincida con el fondo de la heroCard
+  zIndex: 999, // <--- Obliga a que esté por encima de la foto
+  elevation: 5, // Para Android
+},
   heroText: { flex: 1 },
   heroTag: {
     fontSize: 8,

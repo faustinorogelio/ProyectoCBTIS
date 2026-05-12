@@ -196,11 +196,10 @@ if (esMaestro) {
   };
 
   // ─── VISTA ────────────────────────────────────────────────────────────────
-  return (
-    // Animated.View aplica el fadeAnim — toda la pantalla aparece con fade
+    return (
     <Animated.View style={[styles.container, { opacity: fadeAnim }]}>
 
-      {/* Etiqueta pequeña roja — cambia según el rol */}
+      {/* Etiqueta roja */}
       <Text style={styles.tag}>
         {esMaestro ? "PERSONAL DOCENTE" : "ESTUDIANTES"}
       </Text>
@@ -208,10 +207,8 @@ if (esMaestro) {
       {/* Título principal */}
       <Text style={styles.title}>CBTis 149.</Text>
 
-      {/* Contenedor de los inputs */}
+      {/* Contenedor de inputs */}
       <View style={styles.inputContainer}>
-
-        {/* PRIMERO — Número según rol */}
         <Text style={styles.label}>
           {esMaestro ? "Número de Maestro" : "Número de Control"}
         </Text>
@@ -219,25 +216,23 @@ if (esMaestro) {
           style={styles.input}
           placeholder="Ej. 123456"
           placeholderTextColor="#444"
-          keyboardType="numeric"       // Abre teclado numérico en móvil
+          keyboardType="numeric"
           value={usuarioID}
-          onChangeText={setUsuarioID}  // Actualiza el estado al escribir
+          onChangeText={setUsuarioID}
         />
 
-        {/* DESPUÉS — Contraseña */}
         <Text style={styles.label}>Contraseña</Text>
         <TextInput
           style={styles.input}
           placeholder="••••••••"
           placeholderTextColor="#444"
-          secureTextEntry={true}      // Oculta los caracteres escritos
+          secureTextEntry={true}
           value={password}
-          onChangeText={setPassword}  // Actualiza el estado al escribir
+          onChangeText={setPassword}
         />
-
       </View>
 
-{/* --- BLOQUE DE TÉRMINOS --- */}
+      {/* 1. CUADRO DE TÉRMINOS */}
       <Text style={styles.label}>Términos y Privacidad</Text>
       <View style={styles.termsBox}>
         <ScrollView style={{ maxHeight: 80 }}> 
@@ -250,35 +245,30 @@ if (esMaestro) {
         </ScrollView>
       </View>
 
+      {/* 2. CHECKBOX (Separado del botón) */}
       <View style={styles.checkboxContainer}>
-        <TouchableOpacity
-          style={[
-            styles.button, 
-            { backgroundColor: esMaestro ? '#2c3e50' : '#9e2323' },
-            !aceptarTerminos && { opacity: 0.4 } // Se ve desactivado
-          ]}
-          onPress={manejarLogin}
-          disabled={loading || !aceptarTerminos} // <--- NO deja presionar si no aceptó
+        <TouchableOpacity 
+          style={[styles.checkbox, aceptarTerminos && styles.checkboxChecked]} 
+          onPress={() => setAceptarTerminos(!aceptarTerminos)}
         >
-          {loading ? (
-            <ActivityIndicator color="#fff" />
-          ) : (
-            <Text style={styles.buttonText}>INICIAR SESIÓN</Text>
-          )}
+          {aceptarTerminos && <Text style={{color: '#fff', fontSize: 10}}>✓</Text>}
         </TouchableOpacity>
-        <Text style={styles.checkboxLabel}>Acepto los términos y condiciones</Text>
+        <Text style={styles.checkboxLabel}>He leído y acepto las condiciones.</Text>
       </View>
 
-      {/* Mensaje de error — solo aparece si errorMsg tiene texto */}
+      {/* Mensaje de error */}
       {errorMsg ? <Text style={styles.errorText}>{errorMsg}</Text> : null}
 
-      {/* Botón de login — guinda para alumno, azul oscuro para maestro */}
+      {/* 3. BOTÓN ÚNICO (Con validación de términos) */}
       <TouchableOpacity
-        style={[styles.button, { backgroundColor: esMaestro ? '#2c3e50' : '#9e2323' }]}
-        onPress={manejarLogin}   // Llama a la función de login
-        disabled={loading}       // Se desactiva mientras carga para evitar doble envío
+        style={[
+          styles.button, 
+          { backgroundColor: esMaestro ? '#2c3e50' : '#9e2323' },
+          (!aceptarTerminos || loading) && { opacity: 0.5 } // Se ve opaco si no aceptó
+        ]}
+        onPress={manejarLogin}
+        disabled={loading || !aceptarTerminos} // No funciona si no aceptó
       >
-        {/* Muestra spinner mientras carga, texto cuando está listo */}
         {loading ? (
           <ActivityIndicator color="#fff" />
         ) : (
@@ -286,13 +276,12 @@ if (esMaestro) {
         )}
       </TouchableOpacity>
 
-      {/* Línea divisora decorativa */}
       <View style={styles.divider} />
 
-      {/* Botón volver — regresa a la pantalla anterior sin necesitar ruta */}
       <TouchableOpacity onPress={() => router.back()} style={styles.backBtn}>
         <Text style={styles.backText}>← Volver</Text>
       </TouchableOpacity>
+
     </Animated.View>
   );
 }
@@ -319,11 +308,12 @@ const styles = StyleSheet.create({
     lineHeight: 16,
     textAlign: 'justify',
   },
-  checkboxContainer: { 
+checkboxContainer: { 
     flexDirection: 'row', 
     alignItems: 'center', 
-    marginVertical: 12, // Ajustado para que no use tanto espacio
-    width: '100%' 
+    marginVertical: 12,
+    width: '100%',      // <--- Ocupa todo el ancho
+    paddingRight: 10,   // <--- Deja un pequeño margen al final
   },
   // Los demás estilos (checkbox, checkboxChecked, etc.) se quedan igual
   checkbox: { 

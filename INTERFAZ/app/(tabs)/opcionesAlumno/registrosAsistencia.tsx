@@ -15,10 +15,9 @@ type Registro = {
   materia: string;
 };
 
-// Devuelve lunes y domingo de la semana actual
 function semanaActual() {
   const hoy    = new Date();
-  const dia    = hoy.getDay(); // 0=dom, 1=lun...
+  const dia    = hoy.getDay();
   const lunes  = new Date(hoy);
   lunes.setDate(hoy.getDate() - (dia === 0 ? 6 : dia - 1));
   lunes.setHours(0, 0, 0, 0);
@@ -29,7 +28,6 @@ function semanaActual() {
 }
 
 function parsearFecha(fechaStr: string): Date {
-  // Formato esperado: "13 May 2026"
   return new Date(fechaStr);
 }
 
@@ -57,24 +55,30 @@ export default function RegistrosAsistencia() {
     if (!numControl) return;
     fetch(`${BASE_URL}/api/registros/${numControl}`)
       .then(res => { if (!res.ok) throw new Error(`Error ${res.status}`); return res.json(); })
-      .then((data: Registro[]) => { setRegistros(data.slice().reverse()); setCargando(false); })
+      .then((data: Registro[]) => { setRegistros(data); setCargando(false); })
       .catch(() => { setError('No se pudieron cargar los registros.'); setCargando(false); });
   }, [numControl]);
 
   const { lunes, domingo } = semanaActual();
 
-  const semana    = registros.filter(r => {
-    const f = parsearFecha(r.fecha);
-    return f >= lunes && f <= domingo;
-  });
-  const historial = registros.filter(r => {
-    const f = parsearFecha(r.fecha);
-    return f < lunes;
-  });
+  const semana = registros
+    .filter(r => { const f = parsearFecha(r.fecha); return f >= lunes && f <= domingo; })
+    .sort((a, b) => {
+      const diff = parsearFecha(b.fecha).getTime() - parsearFecha(a.fecha).getTime();
+      if (diff !== 0) return diff;
+      return b.hora.localeCompare(a.hora); // si misma fecha, hora más reciente arriba
+    });
+
+  const historial = registros
+    .filter(r => { const f = parsearFecha(r.fecha); return f < lunes; })
+    .sort((a, b) => {
+      const diff = parsearFecha(b.fecha).getTime() - parsearFecha(a.fecha).getTime();
+      if (diff !== 0) return diff;
+      return b.hora.localeCompare(a.hora);
+    });
 
   const lista = pestana === 'semana' ? semana : historial;
 
-  // Materias únicas del conjunto actual
   const materias = ['Todas', ...Array.from(new Set(lista.map(r => r.materia)))];
 
   const listaFiltrada = filtroMateria === 'Todas'

@@ -3,6 +3,7 @@ from procesos.generarqr import *
 from conexiones.conexion import obtener_conexion
 from datetime import datetime
 from flask_cors import CORS
+from apscheduler.schedulers.background import BackgroundScheduler
 import os
 import io
 import base64
@@ -1381,6 +1382,77 @@ def disparar_notificacion_prueba(token_dispositivo):
     )
 
 TOKEN_MI_CEL = "ExponentPushToken[lpuTFnE5UBro16u_XQ_0jF]"
+
+# ============================================================
+# JOB — REGISTRAR AUSENTES AUTOMÁTICAMENTE
+# ============================================================
+def registrar_ausentes_automatico():
+    ahora = datetime.now()
+    hoy   = ahora.date()
+    hora_actual = ahora.strftime('%H:%M')
+
+    conexion = obtener_conexion()
+    try:
+        with conexion.cursor() as cursor:
+            # Buscar clases cuyo horario ya terminó hoy
+            cursor.execute("SELECT clase_id, id_grupo, Horario FROM clases WHERE Horario IS NOT NULL")
+            clases = cursor.fetchall()
+
+            for clase in clases:
+                clase_id, id_grupo, horario = clase
+                if not horario:
+                    continue
+                try:
+                    partes = horario.replace('"', '').replace('–', '-').split('-')
+                    if len(partes) < 2:
+                        continue
+                    hora_fin = partes[1].strip()
+                    # Solo procesar si la clase ya terminó
+                    if hora_actual < hora_fin:
+                        continue
+                except Exception:
+                    continue
+
+                # Obtener alumnos del grupo
+                cursor.execute(
+                    "SELECT estudiante_id FROM estudiante WHERE id_grupo = %s",
+                    (id_grupo,)
+                )
+                alumnos = cursor.fetchall()
+
+                for (estudiante_id,) in alumnos:
+                    # Verificar si ya tiene registro hoy para esta clase
+                    cursor.execute(
+                        """
+                        SELECT asistencia_id FROM asistencia_clase
+                        WHERE estudiante_id = %s AND clase_id = %s AND DATE(fecha) = %s
+                        """,
+                        (estudiante_id, clase_id, hoy)
+                    )
+                    existe = cursor.fetchone()
+                    if not existe:
+                        # Insertar ausente automático
+                        cursor.execute(
+                            """
+                            INSERT INTO asistencia_clase (estudiante_id, clase_id, fecha, presente)
+                            VALUES (%s, %s, %s, 0)
+                            """,
+                            (estudiante_id, clase_id, ahora)
+                        )
+
+            conexion.commit()
+    except Exception as e:
+        print(f"Error en job ausentes: {e}")
+    finally:
+        conexion.close()
+
+
+# ============================================================
+# SCHEDULER — inicia con gunicorn y con python directo
+# ============================================================
+_scheduler = BackgroundScheduler()
+_scheduler.add_job(registrar_ausentes_automatico, 'interval', minutes=1)
+_scheduler.start()
 
 # ============================================================
 # ARRANQUE

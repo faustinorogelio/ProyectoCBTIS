@@ -8,3 +8,4 @@ python-dotenv
 flask-bcrypt
 PyJWT
 firebase-admin
+APScheduler==3.10.4

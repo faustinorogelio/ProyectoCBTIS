@@ -292,6 +292,7 @@ const styles = StyleSheet.create({
   filtroContainer: {
     gap: 8,
     paddingRight: 8,
+    alignItems: 'flex-start',
   },
   filtroChip: {
     paddingHorizontal: 14,

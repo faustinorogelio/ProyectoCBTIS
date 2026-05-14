@@ -115,7 +115,15 @@ export default function Clases() {
   const [claseEditar,  setClaseEditar]  = useState<ClaseItem | null>(null);
   const [editHoraInicio, setEditHoraInicio] = useState('');
   const [editHoraFin,    setEditHoraFin]    = useState('');
-  const [editDias,       setEditDias]       = useState('');
+  const DIAS_SEMANA = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie'];
+
+  const [editDias, setEditDias] = useState<string[]>([]);
+
+  const toggleDia = (dia: string) => {
+    setEditDias(prev =>
+      prev.includes(dia) ? prev.filter(d => d !== dia) : [...prev, dia]
+    );
+  };
   const [guardando,    setGuardando]    = useState(false);
 
 
@@ -161,7 +169,9 @@ export default function Clases() {
       .replace('–', '-').split('-');
     setEditHoraInicio(partes[0]?.trim() ?? '');
     setEditHoraFin(partes[1]?.trim() ?? '');
-    setEditDias(clase.dias === '--' ? '' : clase.dias);
+    const diasStr = clase.dias === '--' ? '' : clase.dias;
+    const diasArr = diasStr ? diasStr.replace(/–/g, '-').split('-').map((d: string) => d.trim()).filter(Boolean) : [];
+    setEditDias(diasArr);
   };
 
 
@@ -182,12 +192,13 @@ export default function Clases() {
       Alert.alert('Formato incorrecto', 'Usa formato 24h: HH:MM\nEjemplo: 07:00  o  13:30');
       return;
     }
-    if (!editDias.trim()) {
-      Alert.alert('Campos vacíos', 'Completa los días antes de guardar.');
+    if (editDias.length === 0) {
+      Alert.alert('Campos vacíos', 'Selecciona al menos un día antes de guardar.');
       return;
     }
 
     const horarioFinal = `${editHoraInicio.trim()}-${editHoraFin.trim()}`;
+    const diasFinal = editDias.join('-');
 
     setGuardando(true);
     try {
@@ -198,7 +209,7 @@ export default function Clases() {
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             horario: horarioFinal,
-            dias:    editDias.trim(),
+            dias:    diasFinal,
           }),
         }
       );
@@ -212,7 +223,7 @@ export default function Clases() {
       setClases(prev =>
         prev.map(c =>
           c.clase_id === claseEditar.clase_id
-            ? { ...c, horario: horarioFinal, dias: editDias.trim() }
+            ? { ...c, horario: horarioFinal, dias: diasFinal }
             : c
         )
       );
@@ -375,13 +386,19 @@ export default function Clases() {
 
             {/* Campo: Días */}
             <Text style={styles.inputLabel}>Días</Text>
-            <TextInput
-              style={styles.input}
-              value={editDias}
-              onChangeText={setEditDias}
-              placeholder="ej. Lun–Mié–Vie"
-              placeholderTextColor="#444"
-            />
+            <View style={styles.diasRow}>
+              {DIAS_SEMANA.map(dia => (
+                <TouchableOpacity
+                  key={dia}
+                  style={[styles.diaBtn, editDias.includes(dia) && styles.diaBtnActive]}
+                  onPress={() => toggleDia(dia)}
+                >
+                  <Text style={[styles.diaBtnText, editDias.includes(dia) && styles.diaBtnTextActive]}>
+                    {dia}
+                  </Text>
+                </TouchableOpacity>
+              ))}
+            </View>
 
             {/* Botones del modal */}
             <View style={styles.modalBtns}>
@@ -635,5 +652,31 @@ const styles = StyleSheet.create({
     color: '#fff',
     fontSize: 14,
     fontWeight: '700',
+  },
+  diasRow: {
+    flexDirection: 'row',
+    gap: 8,
+    marginBottom: 16,
+    flexWrap: 'wrap',
+  },
+  diaBtn: {
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: 20,
+    borderWidth: 1,
+    borderColor: '#333',
+    backgroundColor: '#1a1a1a',
+  },
+  diaBtnActive: {
+    backgroundColor: '#9e2323',
+    borderColor: '#9e2323',
+  },
+  diaBtnText: {
+    color: '#666',
+    fontSize: 13,
+    fontWeight: '600',
+  },
+  diaBtnTextActive: {
+    color: '#fff',
   },
 });

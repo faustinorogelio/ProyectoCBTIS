@@ -57,7 +57,7 @@ export default function RegistrosAsistencia() {
     if (!numControl) return;
     fetch(`${BASE_URL}/api/registros/${numControl}`)
       .then(res => { if (!res.ok) throw new Error(`Error ${res.status}`); return res.json(); })
-      .then((data: Registro[]) => { setRegistros(data); setCargando(false); })
+      .then((data: Registro[]) => { setRegistros(data.slice().reverse()); setCargando(false); })
       .catch(() => { setError('No se pudieron cargar los registros.'); setCargando(false); });
   }, [numControl]);
 

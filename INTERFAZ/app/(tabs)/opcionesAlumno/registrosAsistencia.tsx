@@ -173,7 +173,7 @@ export default function RegistrosAsistencia() {
 
 const styles = StyleSheet.create({
   container: {
-    flexGrow: 1, backgroundColor: '#000',
+    flexGrow: 0, backgroundColor: '#000',
     paddingHorizontal: 20, paddingTop: 20, paddingBottom: 60,
   },
   title: {

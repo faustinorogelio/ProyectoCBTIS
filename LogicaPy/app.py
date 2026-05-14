@@ -10,6 +10,8 @@ import base64
 from functools import wraps
 import firebase_admin
 from firebase_admin import credentials, messaging
+from flask_limiter import Limiter
+from flask_limiter.util import get_remote_address
 
 
  
@@ -20,6 +22,31 @@ dist_folder = os.path.abspath(os.path.join(base_dir, "..", "INTERFAZ", "dist"))
 app = Flask(__name__, static_folder=dist_folder, static_url_path='')
 CORS(app)
  
+def get_user_identifier():
+    if request.path in ['/api/login_alumno/', '/api/login_maestro/']:
+        datos = request.get_json(silent=True) or {}
+        user_id = datos.get("id")
+        if user_id:
+            return f"login:{user_id}"
+    no_control = request.headers.get("X-No-Control")
+    if no_control:
+        return f"user:{no_control}"
+    return get_remote_address()
+
+limiter = Limiter(
+    get_user_identifier,
+    app=app,
+    default_limits=["300 per day", "30 per minute"],
+    storage_uri="memory://"
+)
+
+@app.errorhandler(429)
+def ratelimit_handler(e):
+    return jsonify({
+        "status": "error",
+        "code": 429,
+        "mensaje": "Demasiadas solicitudes. Por favor espera un momento e intenta de nuevo."
+    }), 429
  
 # ============================================================
 # DECORADOR DE ROL
@@ -110,6 +137,7 @@ def manejar_qr(no_control, aleatorio):
 # LOGIN MAESTRO
 # ============================================================
 @app.route('/api/login_maestro/', methods=['POST'])
+@limiter.limit("5 per 2 minutes")
 def ingresarMaestro():
     datos = request.json
     numero_Maestro = datos.get("id")
@@ -146,6 +174,7 @@ def ingresarMaestro():
 # LOGIN ALUMNO
 # ============================================================
 @app.route('/api/login_alumno/', methods=['POST'])
+@limiter.limit("5 per 2 minutes")
 def login_alumno():
     datos = request.json
     no_control = datos.get("id")

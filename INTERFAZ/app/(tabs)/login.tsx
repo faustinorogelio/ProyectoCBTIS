@@ -6,9 +6,21 @@ import {
   Animated, ActivityIndicator, Platform, ScrollView // <--- Añade ScrollView aquí
 } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
+<<<<<<< HEAD
 import * as Notifications from 'expo-notifications';
 import * as Device from 'expo-device';
 //  URL
+=======
+// AsyncStorage guarda datos localmente en el dispositivo (persiste aunque se cierre la app)
+import AsyncStorage from '@react-native-async-storage/async-storage';
+// useApi detecta automáticamente el error 429 y expone el estado para mostrar RateLimitScreen
+import { useApi } from '../../hooks/useApi';
+// RateLimitScreen muestra el overlay con cuenta regresiva cuando el backend bloquea al usuario
+import RateLimitScreen from '../../components/RateLimitScreen';
+
+// ─── URL DEL SERVIDOR ─────────────────────────────────────────────────────────
+// Dirección de tu servidor en Railway, se reutiliza en todas las peticiones
+>>>>>>> 10629fa (Agregar rate limiter)
 const API_URL = "https://proyectocbtis-production.up.railway.app"; 
 
 export default function LoginScreen() {
@@ -21,8 +33,20 @@ export default function LoginScreen() {
   // true si es maestro, false si es alumno
   const esMaestro = rol === 'maestro';
 
+<<<<<<< HEAD
   //  ESTADOS 
   // Guarda el número de control
+=======
+  // ─── RATE LIMITER ─────────────────────────────────────────────────────────
+  // fetchApi reemplaza fetch — detecta 429 automáticamente
+  // rateLimited se vuelve true cuando el backend bloquea al usuario
+  // setRateLimited permite resetear el estado cuando termina la cuenta regresiva
+  // retryAfter son los segundos que debe esperar el usuario
+  const { fetchApi, rateLimited, setRateLimited, retryAfter } = useApi();
+
+  // ─── ESTADOS ──────────────────────────────────────────────────────────────
+  // Guarda el número de control o nómina que escribe el usuario
+>>>>>>> 10629fa (Agregar rate limiter)
   const [usuarioID, setUsuarioID] = useState("");
   // Controla si mostrar el spinner de carga
   const [loading, setLoading] = useState(false);
@@ -97,13 +121,32 @@ export default function LoginScreen() {
     try {
       // Elige la ruta del servidor según si es maestro o alumno
       const endpoint = esMaestro ? `/api/login_maestro/` : `/api/login_alumno/`;
+<<<<<<< HEAD
       // Manda el número y contraseña al servidor en formato JSON
       const response = await fetch(`${API_URL}${endpoint}`, {
+=======
+      
+      // fetchApi reemplaza fetch — si el servidor responde 429 lo detecta
+      // automáticamente, pone rateLimited en true y regresa null
+      const response = await fetchApi(`${API_URL}${endpoint}`, {
+>>>>>>> 10629fa (Agregar rate limiter)
         method: "POST",
-        headers: {'Content-Type': 'application/json'},
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ id: usuarioID, password: password })
       });
+<<<<<<< HEAD
       if (response.status ===404) {
+=======
+
+      // null significa que fue bloqueado por rate limit — RateLimitScreen aparece solo
+      if (!response) {
+        setLoading(false);
+        return;
+      }
+
+      // 404 = el usuario no existe en la base de datos
+      if (response.status === 404) {
+>>>>>>> 10629fa (Agregar rate limiter)
         setErrorMsg(esMaestro ? "Número de maestro no encontrado" : "El alumno no existe");
         setLoading(false);
         return;
@@ -132,6 +175,36 @@ export default function LoginScreen() {
       }
       setLoading(false);
 
+<<<<<<< HEAD
+=======
+      // Guardamos el no_control en AsyncStorage para que useApi lo mande
+      // como header X-No-Control en todas las peticiones futuras,
+      // así el rate limiter identifica al usuario por su ID y no por IP
+      if (!esMaestro) {
+        await AsyncStorage.setItem('no_control', usuarioID);
+      }
+
+      // Redirige al dashboard según el rol, pasando los datos del usuario
+      if (esMaestro) {
+        router.replace({
+          pathname: "./maestro_dashboard",
+          params: { nombre: datos.n, id: usuarioID }
+        });
+      } else {
+        router.replace({
+          pathname: "/(tabs)/alumno_dashboard",
+          params: { 
+            id: datos.id,
+            nombre: datos.nombre, 
+            apellido_paterno: datos.ap_pat,
+            apellido_materno: datos.ap_mat,
+            grado: datos.grado,
+            grupo: datos.grupo,
+            numControl: usuarioID 
+          }
+        });
+      }
+>>>>>>> 10629fa (Agregar rate limiter)
 
 if (esMaestro) {
   router.replace({
@@ -172,6 +245,19 @@ if (esMaestro) {
     return (
     <Animated.View style={[styles.container, { opacity: fadeAnim }]}>
 
+<<<<<<< HEAD
+=======
+      {/* Overlay de rate limit — aparece automáticamente cuando rateLimited es true
+          Se cierra solo cuando termina la cuenta regresiva */}
+      {rateLimited && (
+        <RateLimitScreen
+          retryAfter={retryAfter}
+          onDismiss={() => setRateLimited(false)}
+        />
+      )}
+
+      {/* Etiqueta pequeña roja — cambia según el rol */}
+>>>>>>> 10629fa (Agregar rate limiter)
       <Text style={styles.tag}>
         {esMaestro ? "PERSONAL DOCENTE" : "ESTUDIANTES"}
       </Text>

@@ -5,7 +5,7 @@
 import React, { useState, useEffect } from 'react';
 import {
   View, Text, StyleSheet, ScrollView,
-  ActivityIndicator, TouchableOpacity,
+  ActivityIndicator, TouchableOpacity, Alert,
 } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
 import HamburgerMaestro from '../../../components/HamburgerMaestro';
@@ -35,6 +35,8 @@ export default function Asistencias() {
   const [filtro, setFiltro]         = useState<string>('Todas');
   const [loading, setLoading]       = useState(true);
   const [error, setError]           = useState('');
+  const [editando, setEditando]     = useState(false);
+  const [guardando, setGuardando]   = useState(false);
 
   useEffect(() => { setHasMounted(true); }, []);
 
@@ -79,10 +81,55 @@ export default function Asistencias() {
   const ausentes  = asistencias.filter(a => a.estado === 'Ausente').length;
   const tardanzas = asistencias.filter(a => a.estado === 'Tardanza').length;
 
+  const getStatusTextStyle = (estado: string) => {
+    if (estado === 'Presente') return { color: '#4caf7d', fontWeight: '700' as const };
+    if (estado === 'Ausente')  return { color: '#e05555', fontWeight: '700' as const };
+    return { color: '#f0b429', fontWeight: '700' as const };
+  };
+
   const getStatusStyle = (estado: string) => {
     if (estado === 'Presente') return styles.statusPresent;
     if (estado === 'Ausente')  return styles.statusAbsent;
     return styles.statusLate;
+  };
+
+  const ESTADOS = ['Presente', 'Tardanza', 'Ausente'];
+
+  const toggleEstado = (index: number) => {
+    const globalIndex = todos.findIndex((_, i) => {
+      const lista = filtro === 'Todas' ? todos : todos.filter(a => a.materia === filtro);
+      return lista[index] === todos[i];
+    });
+    const lista = filtro === 'Todas' ? todos : todos.filter(a => a.materia === filtro);
+    const item = lista[index];
+    const actualIdx = todos.indexOf(item);
+    const currentIdx = ESTADOS.indexOf(item.estado);
+    const nextEstado = ESTADOS[(currentIdx + 1) % ESTADOS.length];
+    const nuevos = [...todos];
+    nuevos[actualIdx] = { ...item, estado: nextEstado };
+    setTodos(nuevos);
+  };
+
+  const guardarLista = async () => {
+    setGuardando(true);
+    try {
+      const lista = filtro === 'Todas' ? todos : todos.filter(a => a.materia === filtro);
+      const resp = await fetch(`${API}/api/maestro/pasar_lista`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ alumnos: lista }),
+      });
+      if (resp.ok) {
+        Alert.alert('✅ Guardado', 'Lista de asistencia guardada correctamente.');
+        setEditando(false);
+      } else {
+        Alert.alert('Error', 'No se pudo guardar la lista.');
+      }
+    } catch {
+      Alert.alert('Error', 'No se pudo conectar al servidor.');
+    } finally {
+      setGuardando(false);
+    }
   };
 
   return (
@@ -95,7 +142,27 @@ export default function Asistencias() {
     >
       <ScrollView contentContainerStyle={styles.container}>
 
-        <Text style={styles.title}>📅  Asistencias – Hoy</Text>
+        <View style={styles.headerRow}>
+          <Text style={styles.title}>📅  Asistencias – Hoy</Text>
+          {!loading && !error && (
+            editando ? (
+              <TouchableOpacity
+                style={[styles.btnAccion, styles.btnGuardar]}
+                onPress={guardarLista}
+                disabled={guardando}
+              >
+                <Text style={styles.btnAccionText}>{guardando ? 'Guardando...' : 'GUARDAR 💾'}</Text>
+              </TouchableOpacity>
+            ) : (
+              <TouchableOpacity
+                style={[styles.btnAccion, styles.btnPasarLista]}
+                onPress={() => setEditando(true)}
+              >
+                <Text style={styles.btnAccionText}>PASAR LISTA ✏️</Text>
+              </TouchableOpacity>
+            )
+          )}
+        </View>
 
         {/* ── FILTRO POR MATERIA (solo si hay más de una) ── */}
         {materias.length > 1 && (
@@ -153,9 +220,18 @@ export default function Asistencias() {
                       <Text style={styles.attendanceMateria}>{item.materia}</Text>
                     )}
                   </View>
-                  <Text style={[styles.attendanceStatus, getStatusStyle(item.estado)]}>
-                    {item.estado}
-                  </Text>
+                  {editando ? (
+                    <TouchableOpacity
+                      style={[styles.attendanceStatus, getStatusStyle(item.estado), styles.toggleBtn]}
+                      onPress={() => toggleEstado(i)}
+                    >
+                      <Text style={getStatusTextStyle(item.estado)}>{item.estado} ↕</Text>
+                    </TouchableOpacity>
+                  ) : (
+                    <Text style={[styles.attendanceStatus, getStatusStyle(item.estado)]}>
+                      {item.estado}
+                    </Text>
+                  )}
                 </View>
               ))
             )}
@@ -168,6 +244,36 @@ export default function Asistencias() {
 }
 
 const styles = StyleSheet.create({
+  headerRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 16,
+  },
+  btnAccion: {
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: 6,
+    borderWidth: 1,
+  },
+  btnPasarLista: {
+    backgroundColor: '#1a1a1a',
+    borderColor: '#9e2323',
+  },
+  btnGuardar: {
+    backgroundColor: '#9e2323',
+    borderColor: '#9e2323',
+  },
+  btnAccionText: {
+    color: '#fff',
+    fontSize: 11,
+    fontWeight: '900',
+  },
+  toggleBtn: {
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 20,
+  },
   container: {
     flexGrow: 1,
     backgroundColor: '#0a0a0a',

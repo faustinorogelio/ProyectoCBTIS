@@ -1226,7 +1226,10 @@ def asistencias_hoy_maestro(no_maestro):
                     e.ap_materno,
                     cl.materia,
                     cl.clase_id,
-                    COALESCE(ac.presente, 0) AS presente
+                    COALESCE(ac.presente, 0) AS presente,
+                    e.estudiante_id,
+                    e.no_control,
+                    ac.asistencia_id
                 FROM clases cl
                 JOIN grupo g ON cl.id_grupo = g.id_grupo
                 JOIN estudiante e ON e.id_grupo = g.id_grupo
@@ -1245,10 +1248,13 @@ def asistencias_hoy_maestro(no_maestro):
             resultado = []
             for r in filas:
                 resultado.append({
-                    "nombre":   f"{r[1]} {r[2]}, {r[0]}",
-                    "materia":  r[3] or "Sin materia",
-                    "clase_id": r[4],
-                    "estado":   ESTADOS.get(int(r[5]), 'Ausente')
+                    "nombre":        f"{r[1]} {r[2]}, {r[0]}",
+                    "materia":       r[3] or "Sin materia",
+                    "clase_id":      r[4],
+                    "estado":        ESTADOS.get(int(r[5]), 'Ausente'),
+                    "estudiante_id": r[6],
+                    "no_control":    r[7],
+                    "asistencia_id": r[8]
                 })
 
             return jsonify(resultado), 200
@@ -1258,6 +1264,52 @@ def asistencias_hoy_maestro(no_maestro):
         return jsonify({"status": "error", "mensaje": str(e)}), 500
     finally:
         conexion.close()
+
+
+# ============================================================
+# PASAR LISTA MANUAL — MAESTRO
+# ============================================================
+@app.route('/api/maestro/pasar_lista', methods=['POST'])
+def pasar_lista():
+    datos = request.json
+    alumnos = datos.get('alumnos', [])
+    ahora = datetime.now()
+
+    ESTADOS = {'Presente': 1, 'Tardanza': 2, 'Ausente': 0}
+
+    conexion = obtener_conexion()
+    try:
+        with conexion.cursor() as cursor:
+            for alumno in alumnos:
+                estado_num   = ESTADOS.get(alumno.get('estado', 'Ausente'), 0)
+                estudiante_id = alumno.get('estudiante_id')
+                clase_id      = alumno.get('clase_id')
+                asistencia_id = alumno.get('asistencia_id')
+
+                if asistencia_id:
+                    # Ya existe registro — solo actualizar
+                    cursor.execute(
+                        "UPDATE asistencia_clase SET presente = %s WHERE asistencia_id = %s",
+                        (estado_num, asistencia_id)
+                    )
+                else:
+                    # No existe — insertar nuevo
+                    cursor.execute(
+                        """
+                        INSERT INTO asistencia_clase (estudiante_id, clase_id, fecha, presente)
+                        VALUES (%s, %s, %s, %s)
+                        """,
+                        (estudiante_id, clase_id, ahora, estado_num)
+                    )
+            conexion.commit()
+            return jsonify({"status": "success"}), 200
+
+    except Exception as e:
+        print(f"Error en /api/maestro/pasar_lista: {e}")
+        return jsonify({"status": "error", "mensaje": str(e)}), 500
+    finally:
+        conexion.close()
+
 
 @app.route('/api/alumno/estado/<no_control>', methods=['GET'])
 def obtener_estado_escuela(no_control):

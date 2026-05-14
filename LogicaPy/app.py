@@ -111,7 +111,10 @@ def login_page():
  
 @app.route('/<path:path>')
 def send_static(path):
-    return send_from_directory(os.path.join(app.static_folder, '_expo'), path)
+    full_path = os.path.join(app.static_folder, path)
+    if os.path.exists(full_path):
+        return send_from_directory(app.static_folder, path)
+    return send_from_directory(app.static_folder, 'index.html')
  
  
 # ============================================================

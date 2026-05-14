@@ -188,7 +188,7 @@ const styles = StyleSheet.create({
   tabText: { color: '#555', fontSize: 13, fontWeight: '600' },
   tabTextActive: { color: '#fff' },
   filtroScroll: { marginBottom: 16 },
-  filtroContainer: { gap: 8, paddingRight: 8 },
+  filtroContainer: { gap: 8, paddingRight: 8, alignItems: 'flex-start' },
   filtroChip: {
     paddingHorizontal: 14, paddingVertical: 7,
     borderRadius: 20, borderWidth: 1,

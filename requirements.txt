@@ -10,3 +10,4 @@ PyJWT
 firebase-admin
 APScheduler==3.10.4
 flask-limiter
+exponent-server-sdk

@@ -1,18 +1,50 @@
 // ============================================================
-// opcionesMaestro/Ajustes.tsx
+// opcionesMaestro/Ajustes.tsx (DARK/LIGHT MODE)
 // ============================================================
 import React, { useState } from 'react';
 import {
   View, Text, TextInput, TouchableOpacity,
   StyleSheet, ScrollView, Alert, ActivityIndicator,
+  useColorScheme, // Añadido para detectar el tema
 } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
 import HamburgerMaestro from '../../../components/HamburgerMaestro';
 
 const API = 'https://proyectocbtis-production.up.railway.app';
 
+// ─── DEFINICIÓN DE PALETAS ───────────────────────────────────
+const light = {
+  bg:           '#FDFCFB',
+  card:         '#FFFFFF',
+  cardBorder:   '#E8E4E0',
+  accent:       '#69152B', // Guinda institucional
+  text:         '#2D2D2D',
+  textMuted:    '#6B6B6B',
+  inputBg:      '#F0EDEB',
+  inputBorder:  '#D4C8C0',
+  inputText:    '#2D2D2D',
+  placeholder:  '#A0A0A0',
+};
+
+const dark = {
+  bg:           '#0a0a0a',
+  card:         '#0d0d0d',
+  cardBorder:   '#1a1a1a',
+  accent:       '#9e2323', // Rojo vibrante
+  text:         '#FFFFFF',
+  textMuted:    '#555555',
+  inputBg:      '#1a1a1a',
+  inputBorder:  '#2a2a2a',
+  inputText:    '#FFFFFF',
+  placeholder:  '#444444',
+};
+
 export default function AjustesMaestro() {
-  const params      = useLocalSearchParams();
+  const params = useLocalSearchParams();
+  const scheme = useColorScheme();
+  const C = scheme === 'dark' ? dark : light;
+
+  // Limpieza de params
   const numEmpleado = (Array.isArray(params.numEmpleado) ? params.numEmpleado[0] : params.numEmpleado) || '';
   const nombre      = (Array.isArray(params.nombre)      ? params.nombre[0]      : params.nombre)      || '';
   const apellido    = (Array.isArray(params.apellido)    ? params.apellido[0]    : params.apellido)    || '';
@@ -78,18 +110,21 @@ export default function AjustesMaestro() {
       materia={materia}
       params={flatParams}
     >
-      <ScrollView contentContainerStyle={styles.container}>
+      <ScrollView contentContainerStyle={[styles.container, { backgroundColor: C.bg }]}>
 
         {/* Sección: Cambiar contraseña */}
-        <View style={styles.card}>
-          <Text style={styles.cardTitle}>🔑 Cambiar contraseña</Text>
-          <Text style={styles.cardSubtitle}>Solo números, mínimo 5 dígitos.</Text>
+        <View style={[styles.card, { backgroundColor: C.card, borderColor: C.cardBorder }]}>
+          <Text style={[styles.cardTitle, { color: C.text }]}>🔑 Cambiar contraseña</Text>
+          <Text style={[styles.cardSubtitle, { color: C.textMuted }]}>Solo números, mínimo 5 dígitos.</Text>
 
-          <Text style={styles.label}>Nueva contraseña</Text>
+          <Text style={[styles.label, { color: C.textMuted }]}>Nueva contraseña</Text>
           <TextInput
-            style={styles.input}
+            style={[
+              styles.input, 
+              { backgroundColor: C.inputBg, borderColor: C.inputBorder, color: C.inputText }
+            ]}
             placeholder="•••••"
-            placeholderTextColor="#444"
+            placeholderTextColor={C.placeholder}
             secureTextEntry
             keyboardType="numeric"
             maxLength={20}
@@ -97,11 +132,14 @@ export default function AjustesMaestro() {
             onChangeText={setNueva}
           />
 
-          <Text style={styles.label}>Confirmar contraseña</Text>
+          <Text style={[styles.label, { color: C.textMuted }]}>Confirmar contraseña</Text>
           <TextInput
-            style={styles.input}
+            style={[
+              styles.input, 
+              { backgroundColor: C.inputBg, borderColor: C.inputBorder, color: C.inputText }
+            ]}
             placeholder="•••••"
-            placeholderTextColor="#444"
+            placeholderTextColor={C.placeholder}
             secureTextEntry
             keyboardType="numeric"
             maxLength={20}
@@ -109,7 +147,11 @@ export default function AjustesMaestro() {
             onChangeText={setConfirmar}
           />
 
-          <TouchableOpacity style={styles.btn} onPress={handleCambiar} disabled={loading}>
+          <TouchableOpacity 
+            style={[styles.btn, { backgroundColor: C.accent }]} 
+            onPress={handleCambiar} 
+            disabled={loading}
+          >
             {loading
               ? <ActivityIndicator color="#fff" />
               : <Text style={styles.btnText}>Guardar contraseña</Text>
@@ -125,39 +167,36 @@ export default function AjustesMaestro() {
 const styles = StyleSheet.create({
   container: {
     flexGrow: 1,
-    backgroundColor: '#0a0a0a',
     padding: 20,
   },
   card: {
-    backgroundColor: '#0d0d0d',
     borderRadius: 14,
     borderWidth: 1,
-    borderColor: '#1a1a1a',
     padding: 20,
     marginBottom: 20,
+    // Sombra para modo claro
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.05,
+    shadowRadius: 10,
+    elevation: 2,
   },
   cardTitle: {
-    color: '#fff',
     fontSize: 16,
     fontWeight: '700',
     marginBottom: 4,
   },
   cardSubtitle: {
-    color: '#555',
     fontSize: 12,
     marginBottom: 24,
   },
   label: {
-    color: '#aaa',
     fontSize: 13,
     marginBottom: 8,
   },
   input: {
-    backgroundColor: '#1a1a1a',
-    color: '#fff',
     borderRadius: 10,
     borderWidth: 1,
-    borderColor: '#2a2a2a',
     paddingHorizontal: 16,
     paddingVertical: 14,
     fontSize: 18,
@@ -165,7 +204,6 @@ const styles = StyleSheet.create({
     marginBottom: 20,
   },
   btn: {
-    backgroundColor: '#9e2323',
     borderRadius: 10,
     paddingVertical: 15,
     alignItems: 'center',

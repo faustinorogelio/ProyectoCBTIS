@@ -1,23 +1,56 @@
+// ============================================================
+// opcionesMaestro/Calificaciones.tsx — MODO DUAL (LIGHT/DARK)
+// ============================================================
+
 import React, { useState, useEffect } from 'react';
-import { View, Text, StyleSheet, ScrollView, TextInput, TouchableOpacity, ActivityIndicator, Alert } from 'react-native';
+import { 
+  View, Text, StyleSheet, ScrollView, TextInput, 
+  TouchableOpacity, ActivityIndicator, Alert, useColorScheme 
+} from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
 import HamburgerMaestro from '../../../components/HamburgerMaestro';
+
+const API_URL = "https://proyectocbtis-production.up.railway.app";
+
+// ─── PALETAS DE COLORES ──────────────────────────────────────
+const light = {
+  bg:              '#FDFCFB',
+  card:            '#FFFFFF',
+  cardBorder:      '#E8E4E0',
+  accent:          '#69152B', // Guinda institucional
+  text:            '#2D2D2D',
+  textMuted:       '#6B6B6B',
+  inputBg:         '#F0EDEB',
+  inputBorder:     '#D4C8C0',
+  rowAlt:          '#F9F7F5',
+};
+
+const dark = {
+  bg:              '#0a0a0a',
+  card:            '#111111',
+  cardBorder:      '#222222',
+  accent:          '#9e2323', // Rojo vibrante
+  text:            '#FFFFFF',
+  textMuted:       '#AAAAAA',
+  inputBg:         '#1a1a1a',
+  inputBorder:     '#333333',
+  rowAlt:          '#111111',
+};
 
 export default function Calificaciones() {
   const [hasMounted, setHasMounted] = useState(false);
   const [loading, setLoading] = useState(true);
-  const [alumnos, setAlumnos] = useState<any[]>([]); // Estado para la lista real
+  const [alumnos, setAlumnos] = useState<any[]>([]);
+  
+  const scheme = useColorScheme();
+  const C = scheme === 'dark' ? dark : light;
   const params = useLocalSearchParams();
 
-  const API_URL = "https://proyectocbtis-production.up.railway.app";
-
-  // --- Recuperar Parámetros ---
   const numEmpleado = String(params.numEmpleado ?? params.id ?? '');
   const n = String(params.nombre ?? '');
   const ap = String(params.apellido ?? '');
   const materia = params.materia ? String(params.materia) : undefined;
 
-  // --- Cargar Datos desde Railway ---
   useEffect(() => {
     setHasMounted(true);
     const cargarAlumnos = async () => {
@@ -34,20 +67,18 @@ export default function Calificaciones() {
     if (numEmpleado) cargarAlumnos();
   }, [numEmpleado]);
 
-  // --- Función para actualizar nota localmente ---
   const handleEdit = (index: number, campo: string, valor: string) => {
     const nuevaLista = [...alumnos];
     nuevaLista[index][campo] = valor === "" ? 0 : parseFloat(valor);
     setAlumnos(nuevaLista);
   };
 
-  // --- Función para GUARDAR en la base de datos ---
   const guardarCambios = async () => {
     try {
       const resp = await fetch(`${API_URL}/api/maestro/actualizar_nota`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ alumnos }) // Enviamos toda la lista actualizada
+        body: JSON.stringify({ alumnos })
       });
       if (resp.ok) Alert.alert("Éxito", "Calificaciones actualizadas");
     } catch (e) {
@@ -56,26 +87,29 @@ export default function Calificaciones() {
   };
 
   if (!hasMounted || loading) return (
-    <View style={{ flex: 1, backgroundColor: '#0a0a0a', justifyContent: 'center' }}>
-      <ActivityIndicator size="large" color="#9e2323" />
+    <View style={{ flex: 1, backgroundColor: C.bg, justifyContent: 'center' }}>
+      <ActivityIndicator size="large" color={C.accent} />
     </View>
   );
 
   return (
     <HamburgerMaestro n={n} ap={ap} numEmpleado={numEmpleado} materia={materia} params={params}>
-      <ScrollView contentContainerStyle={styles.container}>
+      <ScrollView contentContainerStyle={[styles.container, { backgroundColor: C.bg }]}>
         
         <View style={styles.headerRow}>
-          <Text style={styles.title}>📊 Calificaciones</Text>
-          <TouchableOpacity style={styles.saveBtn} onPress={guardarCambios}>
-            <Text style={styles.saveBtnText}>GUARDAR 💾</Text>
+          <Text style={[styles.title, { color: C.accent }]}>📊 Calificaciones</Text>
+          <TouchableOpacity 
+            style={[styles.saveBtn, { backgroundColor: C.card, borderColor: C.accent }]} 
+            onPress={guardarCambios}
+          >
+            <Text style={[styles.saveBtnText, { color: C.accent }]}>GUARDAR 💾</Text>
           </TouchableOpacity>
         </View>
 
-        <View style={styles.table}>
+        <View style={[styles.table, { borderColor: C.cardBorder }]}>
           {/* Encabezado */}
-          <View style={[styles.tableRow, styles.tableHeader]}>
-            <Text style={[styles.tableCell, styles.tableHeaderText, { flex: 2, textAlign: 'left' }]}>Alumno</Text>
+          <View style={[styles.tableRow, { backgroundColor: C.accent }]}>
+            <Text style={[styles.tableCell, styles.tableHeaderText, { flex: 2.5, textAlign: 'left' }]}>Alumno</Text>
             <Text style={[styles.tableCell, styles.tableHeaderText]}>P1</Text>
             <Text style={[styles.tableCell, styles.tableHeaderText]}>P2</Text>
             <Text style={[styles.tableCell, styles.tableHeaderText]}>P3</Text>
@@ -83,65 +117,55 @@ export default function Calificaciones() {
 
           {/* Filas Dinámicas */}
           {alumnos.map((item, i) => (
-            <View key={i} style={[styles.tableRow, i % 2 === 0 && styles.tableRowAlt]}>
-              <Text style={[styles.tableCell, { flex: 2, textAlign: 'left', fontSize: 11 }]}>
+            <View key={i} style={[styles.tableRow, { backgroundColor: i % 2 === 0 ? C.bg : C.rowAlt }]}>
+              <Text style={[styles.tableCell, { flex: 2.5, textAlign: 'left', color: C.text, fontSize: 11 }]} numberOfLines={1}>
                 {item.nombre}
               </Text>
               
-              {/* Inputs para calificar */}
-              <TextInput
-                style={styles.inputCell}
-                keyboardType="numeric"
-                defaultValue={String(item.p1)}
-                onChangeText={(v) => handleEdit(i, 'p1', v)}
-              />
-              <TextInput
-                style={styles.inputCell}
-                keyboardType="numeric"
-                defaultValue={String(item.p2)}
-                onChangeText={(v) => handleEdit(i, 'p2', v)}
-              />
-              <TextInput
-                style={styles.inputCell}
-                keyboardType="numeric"
-                defaultValue={String(item.p3)}
-                onChangeText={(v) => handleEdit(i, 'p3', v)}
-              />
+              {['p1', 'p2', 'p3'].map((parcial) => (
+                <TextInput
+                  key={parcial}
+                  style={[styles.inputCell, { 
+                    backgroundColor: C.inputBg, 
+                    color: C.text, 
+                    borderColor: C.inputBorder 
+                  }]}
+                  keyboardType="numeric"
+                  defaultValue={String(item[parcial])}
+                  onChangeText={(v) => handleEdit(i, parcial, v)}
+                />
+              ))}
             </View>
           ))}
         </View>
 
-        <Text style={styles.note}>Los cambios se verán reflejados en la boleta del alumno.</Text>
+        <Text style={[styles.note, { color: C.textMuted }]}>
+          Los cambios se verán reflejados en la boleta del alumno al guardar.
+        </Text>
       </ScrollView>
     </HamburgerMaestro>
   );
 }
 
-// --- Agregados a los estilos ---
 const styles = StyleSheet.create({
-  // ... tus estilos anteriores se mantienen igual ...
-  container: { flexGrow: 1, backgroundColor: '#0a0a0a', padding: 20, paddingBottom: 60 },
+  container: { flexGrow: 1, padding: 20, paddingBottom: 60 },
   headerRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 },
-  title: { color: '#9e2323', fontSize: 20, fontWeight: '700' },
-  saveBtn: { backgroundColor: '#1a1a1a', paddingHorizontal: 15, paddingVertical: 8, borderRadius: 6, borderWidth: 1, borderColor: '#9e2323' },
-  saveBtnText: { color: '#fff', fontSize: 11, fontWeight: '900' },
-  table: { width: '100%', borderRadius: 12, overflow: 'hidden', borderWidth: 1, borderColor: '#1a1a1a' },
-  tableHeader: { backgroundColor: '#9e2323' },
-  tableHeaderText: { color: '#fff', fontWeight: '700', fontSize: 12 },
-  tableRow: { flexDirection: 'row', paddingVertical: 10, paddingHorizontal: 12, alignItems: 'center' },
-  tableRowAlt: { backgroundColor: '#111' },
-  tableCell: { color: '#ccc', flex: 1, textAlign: 'center' },
+  title: { fontSize: 20, fontWeight: '800' },
+  saveBtn: { paddingHorizontal: 15, paddingVertical: 8, borderRadius: 8, borderWidth: 1.5 },
+  saveBtnText: { fontSize: 11, fontWeight: '900' },
+  table: { width: '100%', borderRadius: 12, overflow: 'hidden', borderWidth: 1 },
+  tableHeaderText: { color: '#fff', fontWeight: '800', fontSize: 12 },
+  tableRow: { flexDirection: 'row', paddingVertical: 12, paddingHorizontal: 12, alignItems: 'center' },
+  tableCell: { flex: 1, textAlign: 'center' },
   inputCell: {
     flex: 1,
-    backgroundColor: '#1a1a1a',
-    color: '#fff',
     textAlign: 'center',
-    marginHorizontal: 2,
-    borderRadius: 4,
+    marginHorizontal: 3,
+    borderRadius: 6,
     fontSize: 14,
-    paddingVertical: 5,
+    paddingVertical: 6,
     borderWidth: 1,
-    borderColor: '#333'
+    fontWeight: '600'
   },
-  note: { color: '#333', fontSize: 11, marginTop: 18, textAlign: 'center' },
+  note: { fontSize: 11, marginTop: 18, textAlign: 'center', fontStyle: 'italic' },
 });

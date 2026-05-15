@@ -21,16 +21,17 @@ dist_folder = os.path.abspath(os.path.join(base_dir, "..", "INTERFAZ", "dist"))
 app = Flask(__name__, static_folder=dist_folder, static_url_path='')
 CORS(app)
  
+# Reemplaza tu función get_user_identifier por esta:
 def get_user_identifier():
-    # Elimina la barra después de login_maestro
-    if request.path in ['/api/login_alumno/', '/api/login_maestro/']: 
-        datos = request.get_json(silent=True) or {}
-        user_id = datos.get("id")
-        if user_id:
-            return f"login:{user_id}"
+    # Para el login, usamos solo la IP para no interferir con la lectura del JSON
+    if request.path in ['/api/login_alumno', '/api/login_maestro']:
+        return get_remote_address()
+    
+    # Para otras rutas que usen el Header
     no_control = request.headers.get("X-No-Control")
     if no_control:
         return f"user:{no_control}"
+        
     return get_remote_address()
 
 limiter = Limiter(

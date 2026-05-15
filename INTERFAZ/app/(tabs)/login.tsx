@@ -130,23 +130,21 @@ export default function LoginScreen() {
     }
 
     setLoading(true);
-    const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 6000); // 6 segundos
-
     
+
+
     try {
       const endpoint = esMaestro ? `/api/login_maestro` : `/api/login_alumno`;
 
       
-        // POR ESTO (OBLIGATORIO PARA LA APK):
-        const response = await fetch(`https://proyectocbtis-production.up.railway.app${endpoint}`, {
+        const response = await fetch(`https://proyectocbtis-production.up.railway.app/api/login_alumno`, {
           method: "POST",
           headers: { 
             'Accept': 'application/json',
-            'Content-Type': 'application/json' 
+            'Content-Type': 'application/json; charset=utf-8' // Agrega el charset
           },
           body: JSON.stringify({ id: usuarioID, password: password }),
-          signal: controller.signal
+
         });
       if (!response) {
         setLoading(false);

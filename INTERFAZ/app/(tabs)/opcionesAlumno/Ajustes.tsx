@@ -17,7 +17,7 @@ const light = {
   label:       '#6B6B6B',
   inputBg:     '#FFFFFF',
   inputBorder: '#E8E4E0',
-  inputText:   '#2D2D2D',
+  inputText:   '#292828',
   placeholder: '#B0A8A0',
   btn:         '#69152B',
   btnText:     '#FFFFFF',

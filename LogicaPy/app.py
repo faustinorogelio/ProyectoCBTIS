@@ -22,7 +22,8 @@ app = Flask(__name__, static_folder=dist_folder, static_url_path='')
 CORS(app)
  
 def get_user_identifier():
-    if request.path in ['/api/login_alumno', '/api/login_maestro']:
+    # Elimina la barra después de login_maestro
+    if request.path in ['/api/login_alumno/', '/api/login_maestro/']: 
         datos = request.get_json(silent=True) or {}
         user_id = datos.get("id")
         if user_id:

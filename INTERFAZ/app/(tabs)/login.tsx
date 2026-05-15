@@ -209,10 +209,11 @@ export default function LoginScreen() {
         });
       }
 
-    } catch (error) {
+    } catch (error: any) {
       setLoading(false);
-      setErrorMsg("Error de conexión. Revisa el servidor.");
-      console.error(error);
+  // ESTO TE DIRÁ EL ERROR REAL EN LA PANTALLA DEL CELULAR:
+  setErrorMsg(`Error: ${error.message} || ${JSON.stringify(error)}`);
+  console.error(error);
     }
   };
 

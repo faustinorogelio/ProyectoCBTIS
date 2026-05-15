@@ -21,7 +21,7 @@ dist_folder = os.path.abspath(os.path.join(base_dir, "..", "INTERFAZ", "dist"))
 app = Flask(__name__, static_folder=dist_folder, static_url_path='')
 CORS(app)
  
-# Reemplaza tu función get_user_identifier por esta:
+"""# Reemplaza tu función get_user_identifier por esta:
 def get_user_identifier():
     # Para el login, usamos solo la IP para no interferir con la lectura del JSON
     if request.path in ['/api/login_alumno/', '/api/login_maestro/']:
@@ -47,7 +47,7 @@ def ratelimit_handler(e):
         "status": "error",
         "code": 429,
         "mensaje": "Demasiadas solicitudes. Por favor espera un momento e intenta de nuevo."
-    }), 429
+    }), 429"""
  
 # ============================================================
 # DECORADOR DE ROL

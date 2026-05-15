@@ -2,7 +2,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { 
   View, Text, TextInput, TouchableOpacity, StyleSheet, 
-  Animated, ActivityIndicator, Platform, ScrollView
+  Animated, ActivityIndicator, Platform, ScrollView, useColorScheme
 } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -14,7 +14,52 @@ import RateLimitScreen from '../../components/RateLimitScreen';
 // ─── URL DEL SERVIDOR ────────────────────────────────────────────────────────
 const API_URL = "https://proyectocbtis-production.up.railway.app";
 
+// ─── MODO CLARO — imagen 1 ────────────────────────────────────────────────────
+const light = {
+  bg:            '#FDFCFB',
+  accent:        '#69152B',
+  accentMaestro: '#2E7D32',
+  title:         '#2D2D2D',
+  tag:           '#69152B',
+  label:         '#6B6B6B',
+  inputBg:       '#FFFFFF',
+  inputBorder:   '#E8E4E0',
+  inputText:     '#2D2D2D',
+  placeholder:   '#B0A8A0',
+  divider:       '#E8E4E0',
+  back:          '#B0A8A0',
+  termsBg:       '#FFFFFF',
+  termsBorder:   '#E8E4E0',
+  termsText:     '#888888',
+  checkBorder:   '#69152B',
+  checkLabel:    '#6B6B6B',
+};
+
+// ─── MODO OSCURO — imagen 2 ────────────────────────────────────────────────────
+const dark = {
+  bg:            '#121212',
+  accent:        '#8C1C39',
+  accentMaestro: '#2E7D32',
+  title:         '#E0E0E0',
+  tag:           '#8C1C39',
+  label:         '#C292A1',
+  inputBg:       '#1E1014',
+  inputBorder:   '#2A1A1E',
+  inputText:     '#E0E0E0',
+  placeholder:   '#4A3A3E',
+  divider:       '#2A1A1E',
+  back:          '#4A3A3E',
+  termsBg:       '#1E1014',
+  termsBorder:   '#2A1A1E',
+  termsText:     '#888888',
+  checkBorder:   '#8C1C39',
+  checkLabel:    '#C292A1',
+};
+
 export default function LoginScreen() {
+  const scheme = useColorScheme();
+  const C = scheme === 'dark' ? dark : light;
+
   const [aceptarTerminos, setAceptarTerminos] = useState(false);
   const { rol } = useLocalSearchParams();
   const router = useRouter();
@@ -89,14 +134,12 @@ export default function LoginScreen() {
     try {
       const endpoint = esMaestro ? `/api/login_maestro/` : `/api/login_alumno/`;
 
-      // fetchApi detecta 429 automáticamente
       const response = await fetchApi(`${API_URL}${endpoint}`, {
         method: "POST",
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ id: usuarioID, password: password })
       });
 
-      // null = bloqueado por rate limit
       if (!response) {
         setLoading(false);
         return;
@@ -118,7 +161,6 @@ export default function LoginScreen() {
 
       const datos = await response.json();
 
-      // Registrar token de push notifications (solo alumnos)
       if (!esMaestro) {
         try {
           const token = await registerForPushNotificationsAsync();
@@ -134,13 +176,11 @@ export default function LoginScreen() {
           console.log("Error silencioso al registrar token:", tokenErr);
         }
 
-        // Guardamos no_control para el rate limiter
         await AsyncStorage.setItem('no_control', usuarioID);
       }
 
       setLoading(false);
 
-      // Redirige según rol
       if (esMaestro) {
         router.replace({
           pathname: "./maestro_dashboard",
@@ -178,9 +218,8 @@ export default function LoginScreen() {
 
   // ─── VISTA ────────────────────────────────────────────────────────────────
   return (
-    <Animated.View style={[styles.container, { opacity: fadeAnim }]}>
+    <Animated.View style={[styles.container, { backgroundColor: C.bg, opacity: fadeAnim }]}>
 
-      {/* Overlay rate limit */}
       {rateLimited && (
         <RateLimitScreen
           retryAfter={retryAfter}
@@ -188,46 +227,45 @@ export default function LoginScreen() {
         />
       )}
 
-      <Text style={styles.tag}>
+      <Text style={[styles.tag, { color: C.tag }]}>
         {esMaestro ? "PERSONAL DOCENTE" : "ESTUDIANTES"}
       </Text>
 
-      <Text style={styles.title}>CBTis 149.</Text>
+      <Text style={[styles.title, { color: C.title }]}>CBTis 149.</Text>
 
       <View style={styles.inputContainer}>
-        <Text style={styles.label}>
+        <Text style={[styles.label, { color: C.label }]}>
           {esMaestro ? "Número de Maestro" : "Número de Control"}
         </Text>
         <TextInput
-          style={styles.input}
+          style={[styles.input, { backgroundColor: C.inputBg, borderColor: C.inputBorder, color: C.inputText }]}
           placeholder="Ej. 123456"
-          placeholderTextColor="#444"
+          placeholderTextColor={C.placeholder}
           keyboardType="numeric"
           value={usuarioID}
           onChangeText={setUsuarioID}
         />
 
-        <Text style={styles.label}>Contraseña</Text>
+        <Text style={[styles.label, { color: C.label }]}>Contraseña</Text>
         <TextInput
-          style={styles.input}
+          style={[styles.input, { backgroundColor: C.inputBg, borderColor: C.inputBorder, color: C.inputText }]}
           placeholder="••••••••"
-          placeholderTextColor="#444"
+          placeholderTextColor={C.placeholder}
           secureTextEntry={true}
           value={password}
           onChangeText={setPassword}
         />
       </View>
 
-      {/* Términos y privacidad */}
-      <Text style={styles.label}>Términos y Privacidad</Text>
-      <View style={styles.termsBox}>
+      <Text style={[styles.label, { color: C.label }]}>Términos y Privacidad</Text>
+      <View style={[styles.termsBox, { backgroundColor: C.termsBg, borderColor: C.termsBorder }]}>
         <ScrollView style={{ maxHeight: 100 }}>
-          <Text style={styles.termsText}>
+          <Text style={[styles.termsText, { color: C.termsText }]}>
             Al acceder a esta plataforma, el usuario acepta los siguientes términos:{"\n\n"}
             <Text style={{ fontWeight: 'bold' }}>1. Privacidad de Datos:</Text> El CBTis 149 protegerá su información académica conforme a la ley vigente.{"\n\n"}
             <Text style={{ fontWeight: 'bold' }}>2. Uso Académico:</Text> Herramienta exclusiva para consulta escolar; prohibido su uso ajeno a la institución.{"\n\n"}
             <Text style={{ fontWeight: 'bold' }}>3. Responsabilidad:</Text> La cuenta es personal. El usuario es responsable de la confidencialidad de su contraseña.{"\n\n"}
-            <Text style={{ fontWeight: 'bold', color: '#9e2323' }}>4. Sanciones y Monitoreo:</Text>
+            <Text style={{ fontWeight: 'bold', color: C.accent }}>4. Sanciones y Monitoreo:</Text>
             {"\n"}El CBTis 149 se reserva el derecho de registrar las direcciones IP y el historial de acceso para garantizar la seguridad. Cualquier intento de vulnerar el sistema, realizar consultas no autorizadas o hacer un uso indebido de la información será motivo de suspensión inmediata de la cuenta y se aplicarán las sanciones administrativas o legales correspondientes conforme al reglamento interno de la institución.
           </Text>
         </ScrollView>
@@ -235,12 +273,12 @@ export default function LoginScreen() {
 
       <View style={styles.checkboxContainer}>
         <TouchableOpacity
-          style={[styles.checkbox, aceptarTerminos && styles.checkboxChecked]}
+          style={[styles.checkbox, { borderColor: C.checkBorder }, aceptarTerminos && { backgroundColor: C.accent }]}
           onPress={() => setAceptarTerminos(!aceptarTerminos)}
         >
           {aceptarTerminos && <Text style={{ color: '#fff', fontSize: 10 }}>✓</Text>}
         </TouchableOpacity>
-        <Text style={styles.checkboxLabel}>He leído y acepto las condiciones.</Text>
+        <Text style={[styles.checkboxLabel, { color: C.checkLabel }]}>He leído y acepto las condiciones.</Text>
       </View>
 
       {errorMsg ? <Text style={styles.errorText}>{errorMsg}</Text> : null}
@@ -248,7 +286,7 @@ export default function LoginScreen() {
       <TouchableOpacity
         style={[
           styles.button,
-          { backgroundColor: esMaestro ? '#2c3e50' : '#9e2323' },
+          { backgroundColor: esMaestro ? C.accentMaestro : C.accent },
           (!aceptarTerminos || loading) && { opacity: 0.5 }
         ]}
         onPress={manejarLogin}
@@ -261,10 +299,10 @@ export default function LoginScreen() {
         )}
       </TouchableOpacity>
 
-      <View style={styles.divider} />
+      <View style={[styles.divider, { backgroundColor: C.divider }]} />
 
       <TouchableOpacity onPress={() => router.back()} style={styles.backBtn}>
-        <Text style={styles.backText}>← Volver</Text>
+        <Text style={[styles.backText, { color: C.back }]}>← Volver</Text>
       </TouchableOpacity>
 
     </Animated.View>
@@ -275,7 +313,6 @@ export default function LoginScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#0d0d0d',
     alignItems: 'flex-start',
     justifyContent: 'center',
     paddingHorizontal: 32,
@@ -284,14 +321,12 @@ const styles = StyleSheet.create({
   tag: {
     fontSize: 25,
     letterSpacing: 4,
-    color: '#9e2323',
     textTransform: 'uppercase',
     marginBottom: 8,
   },
   title: {
     fontSize: 60,
     fontWeight: '900',
-    color: '#ffffff',
     fontStyle: 'italic',
     marginBottom: 36,
   },
@@ -302,7 +337,6 @@ const styles = StyleSheet.create({
   label: {
     fontSize: 15,
     letterSpacing: 2,
-    color: '#666666',
     textTransform: 'uppercase',
     marginBottom: 8,
     marginTop: 16,
@@ -310,12 +344,9 @@ const styles = StyleSheet.create({
   input: {
     width: '100%',
     height: 52,
-    backgroundColor: '#111111',
     borderRadius: 8,
     paddingHorizontal: 16,
-    color: '#ffffff',
     borderWidth: 1,
-    borderColor: '#1e1e1e',
     fontSize: 14,
   },
   button: {
@@ -341,7 +372,6 @@ const styles = StyleSheet.create({
   divider: {
     width: '100%',
     height: 1,
-    backgroundColor: '#1a1a1a',
     marginTop: 24,
     marginBottom: 20,
   },
@@ -349,24 +379,20 @@ const styles = StyleSheet.create({
     alignSelf: 'flex-start',
   },
   backText: {
-    color: '#444444',
     fontSize: 25,
     letterSpacing: 1,
   },
   termsBox: {
     width: '100%',
-    backgroundColor: '#111',
     padding: 10,
     borderRadius: 8,
     borderWidth: 1,
-    borderColor: '#222',
     marginTop: 5,
     height: 100,
     minHeight: 100,
     overflow: 'hidden',
   },
   termsText: {
-    color: '#888',
     fontSize: 11,
     lineHeight: 16,
     textAlign: 'justify',
@@ -382,17 +408,12 @@ const styles = StyleSheet.create({
     width: 20,
     height: 20,
     borderWidth: 2,
-    borderColor: '#9e2323',
     borderRadius: 4,
     marginRight: 10,
     justifyContent: 'center',
     alignItems: 'center',
   },
-  checkboxChecked: {
-    backgroundColor: '#9e2323',
-  },
   checkboxLabel: {
-    color: '#666',
     fontSize: 13,
     flex: 1,
     flexWrap: 'wrap',

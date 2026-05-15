@@ -1,18 +1,80 @@
 // ============================================================
-// BLOQUE 1: IMPORTACIONES — sin cambios
+// BLOQUE 1: IMPORTACIONES
 // ============================================================
 import React, { useState, useEffect } from 'react';
 import {
   View, Text, Image, StyleSheet,
-  TouchableOpacity, ScrollView,
+  TouchableOpacity, ScrollView, useColorScheme,
 } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import HamburgerAlumno from '../../components/HamburgerAlumno';
 
+// ─── MODO CLARO — imagen 1 ────────────────────────────────────────────────────
+const light = {
+  bg:              '#FDFCFB',
+  card:            '#FFFFFF',
+  cardBorder:      '#E8E4E0',
+  accent:          '#69152B',
+  accentBorder:    'rgba(105,21,43,0.3)',
+  accentCircle:    'rgba(105,21,43,0.06)',
+  text:            '#2D2D2D',
+  textMuted:       '#6B6B6B',
+  textSub:         '#2D2D2D',
+  divider:         '#E8E4E0',
+  pillGrupoBg:     '#F5E8EB',
+  pillGrupoBorder: '#69152B',
+  pillGrupoText:   '#69152B',
+  pillCtrlBg:      '#F0EDEB',
+  pillCtrlBorder:  '#D4C8C0',
+  pillCtrlText:    '#6B6B6B',
+  qrMidBg:         '#FDFCFB',
+  qrFrameBg:       '#FFFFFF',
+  qrOuterBorder:   '#69152B',
+  chip:            'rgba(46,125,50,0.1)',
+  chipBorder:      'rgba(46,125,50,0.3)',
+  chipText:        '#2E7D32',
+  badge:           '#2E7D32',
+  logoutBorder:    '#E8E4E0',
+  logoutText:      '#B0A8A0',
+  heroLine:        '#69152B',
+};
+
+// ─── MODO OSCURO — imagen 2 ────────────────────────────────────────────────────
+const dark = {
+  bg:              '#121212',
+  card:            '#1E1014',
+  cardBorder:      '#2A1A1E',
+  accent:          '#8C1C39',
+  accentBorder:    'rgba(140,28,57,0.4)',
+  accentCircle:    'rgba(140,28,57,0.06)',
+  text:            '#E0E0E0',
+  textMuted:       '#C292A1',
+  textSub:         '#E0E0E0',
+  divider:         '#2A1A1E',
+  pillGrupoBg:     '#2A1014',
+  pillGrupoBorder: '#8C1C39',
+  pillGrupoText:   '#CF6679',
+  pillCtrlBg:      '#1E1014',
+  pillCtrlBorder:  '#2A1A1E',
+  pillCtrlText:    '#C292A1',
+  qrMidBg:         '#121212',
+  qrFrameBg:       '#1E1014',
+  qrOuterBorder:   '#8C1C39',
+  chip:            'rgba(46,125,50,0.1)',
+  chipBorder:      'rgba(46,125,50,0.3)',
+  chipText:        '#4caf7d',
+  badge:           '#4caf7d',
+  logoutBorder:    '#2A1A1E',
+  logoutText:      '#4A3A3E',
+  heroLine:        '#8C1C39',
+};
+
 export default function DashboardAlumno() {
+  const scheme = useColorScheme();
+  const C = scheme === 'dark' ? dark : light;
 
   // ============================================================
-  // BLOQUE 2: ESTADOS — sin cambios
+  // BLOQUE 2: ESTADOS
   // ============================================================
   const [hasMounted, setHasMounted] = useState(false);
   const [aleatorio, setAleatorio]   = useState('');
@@ -21,8 +83,7 @@ export default function DashboardAlumno() {
   const router = useRouter();
 
   // ============================================================
-  // BLOQUE 3: PARÁMETROS — sin cambios
-  // inicial → primera letra para el avatar circular
+  // BLOQUE 3: PARÁMETROS
   // ============================================================
   const numControl = Array.isArray(params.numControl)
     ? params.numControl[0] : params.numControl;
@@ -39,51 +100,48 @@ export default function DashboardAlumno() {
   const especialidad = Array.isArray(params.especialidad) ? params.especialidad[0] : params.especialidad;
   const nombreCompleto = `${nombre} ${apellido_paterno} ${apellido_materno}`.trim();
   const inicial = nombre ? nombre.charAt(0).toUpperCase() : '?';
-  // Dentro del Bloque 3
-  const valorRecibido = Array.isArray(params.enLaEscuela) 
-  ? params.enLaEscuela[0] 
-  : params.enLaEscuela;
 
-  // Esto detecta "1" (string) o 1 (number) y lo convierte en un true/false real
+  const valorRecibido = Array.isArray(params.enLaEscuela)
+    ? params.enLaEscuela[0]
+    : params.enLaEscuela;
   const [enLaEscuela, setEnLaEscuela] = useState(String(valorRecibido) === "1");
+
   // ============================================================
-  // BLOQUE 4: EFECTO DE MONTAJE — sin cambios
+  // BLOQUE 4: EFECTO DE MONTAJE
   // ============================================================
   useEffect(() => {
-  // Generamos el código aleatorio inicial
-  const nuevoCodigo = Math.random().toString(36).substring(2, 8).toUpperCase();
-  setAleatorio(nuevoCodigo);
+    const nuevoCodigo = Math.random().toString(36).substring(2, 8).toUpperCase();
+    setAleatorio(nuevoCodigo);
 
-  const consultarEstadoSimple = async () => {
-    try {
-      const respuesta = await fetch(
-        `https://proyectocbtis-production.up.railway.app/api/alumno/estado/${numControl}?t=${Date.now()}`
-      );
-      const data = await respuesta.json();
-      if (respuesta.ok) {
-        setEnLaEscuela(String(data.enLaEscuela) === "1");
+    const consultarEstadoSimple = async () => {
+      try {
+        const respuesta = await fetch(
+          `https://proyectocbtis-production.up.railway.app/api/alumno/estado/${numControl}?t=${Date.now()}`
+        );
+        const data = await respuesta.json();
+        if (respuesta.ok) {
+          setEnLaEscuela(String(data.enLaEscuela) === "1");
+        }
+      } catch (e) {
+        console.error("Error:", e);
       }
-    } catch (e) {
-      console.error("Error:", e);
-    }
-  };
+    };
 
-  consultarEstadoSimple();
-  const intervalo = setInterval(consultarEstadoSimple, 10000);
+    consultarEstadoSimple();
+    const intervalo = setInterval(consultarEstadoSimple, 10000);
 
-  setHasMounted(true);
-  return () => clearInterval(intervalo);
-}, [numControl]);
+    setHasMounted(true);
+    return () => clearInterval(intervalo);
+  }, [numControl]);
 
-  if (!hasMounted) return <View style={{ flex: 1, backgroundColor: '#0a0a0a' }} />;
+  if (!hasMounted) return <View style={{ flex: 1, backgroundColor: C.bg }} />;
 
   // ============================================================
-  // BLOQUE 5: URL DEL QR — sin cambios
+  // BLOQUE 5: URL DEL QR
   // ============================================================
   const qrUrl = `https://proyectocbtis-production.up.railway.app/api/get_qr/${numControl}/${aleatorio}`;
 
   return (
-// ✅ DESPUÉS — todos los parámetros se conservan siempre
     <HamburgerAlumno
       nombre={nombre}
       nombreCompleto={nombreCompleto}
@@ -102,153 +160,114 @@ export default function DashboardAlumno() {
         grupo: grupo ?? '',
       }}
     >
-      <ScrollView contentContainerStyle={styles.container}>
+      <ScrollView contentContainerStyle={[styles.container, { backgroundColor: C.bg }]}>
 
-        {/* ══════════════════════════════════════════
-            HERO CARD
-            Layout: avatar izquierda + datos derecha
-            heroLine     → barra de degradado arriba de la tarjeta
-            heroCircle1/2 → círculos decorativos de fondo
-            avatarStatus → punto verde "conectado"
-            heroStats    → fila de grado/grupo/turno abajo
-        ══════════════════════════════════════════ */}
-        <View style={styles.heroCard}>
-          {/* Línea degradada en la parte superior de la tarjeta */}
-          <View style={styles.heroLine} />
-          {/* Círculos decorativos semitransparentes de fondo */}
-          <View style={styles.heroCircle1} />
-          <View style={styles.heroCircle2} />
+        {/* ══ HERO CARD ══ */}
+        <View style={[styles.heroCard, { backgroundColor: C.card, borderColor: C.cardBorder }]}>
+          <View style={[styles.heroLine, { backgroundColor: C.heroLine }]} />
+          <View style={[styles.heroCircle1, { backgroundColor: C.accentCircle }]} />
+          <View style={[styles.heroCircle2, { backgroundColor: C.accentCircle }]} />
 
-          {/* Fila superior: avatar + nombre + pills */}
           <View style={styles.heroTop}>
             <View style={styles.avatarWrap}>
-                {/* Foto o Inicial */}
-                {!fotoError ? (
-                  <Image
-                    source={{ uri: `https://proyectocbtis-production.up.railway.app/api/get_foto/${numControl}` }}
-                    style={styles.avatarPhoto}
-                    onError={() => setFotoError(true)}
-                  />
-                ) : (
-                  <View style={styles.avatar}>
-                    <Text style={styles.avatarLetter}>{inicial}</Text>
-                  </View>
-                )}
-
-                {/* EL PUNTO VERDE: Se controla con el estado booleano */}
-                {enLaEscuela && <View style={styles.avatarStatus} />}
-              </View>
+              {!fotoError ? (
+                <Image
+                  source={{ uri: `https://proyectocbtis-production.up.railway.app/api/get_foto/${numControl}` }}
+                  style={[styles.avatarPhoto, { borderColor: C.accentBorder }]}
+                  onError={() => setFotoError(true)}
+                />
+              ) : (
+                <View style={[styles.avatar, { backgroundColor: C.accent }]}>
+                  <Text style={styles.avatarLetter}>{inicial}</Text>
+                </View>
+              )}
+              {enLaEscuela && <View style={[styles.avatarStatus, { backgroundColor: C.badge }]} />}
+            </View>
 
             <View style={styles.heroText}>
-              <Text style={styles.heroTag}>👩‍🎓 Estudiante · CBTis 149</Text>
-              <Text style={styles.heroName}>{nombreCompleto}</Text>
-              <Text style={{ color: 'yellow', fontSize: 10 }}>
-                Estado: {enLaEscuela ? "ESTA EN LA ESCUELA" : "NO ESTA EN LA ESCUELA"} | Recibido: {params.enLaEscuela}
-            </Text>
+              <Text style={[styles.heroTag, { color: C.textMuted }]}>👩‍🎓 Estudiante · CBTis 149</Text>
+              <Text style={[styles.heroName, { color: C.text }]}>{nombreCompleto}</Text>
               <View style={styles.pillsRow}>
-                {/* Pill guinda para el grupo */}
-                <View style={styles.pillGrupo}>
-                  <Text style={styles.pillGrupoText}>Grupo {grupo}</Text>
+                <View style={[styles.pillGrupo, { backgroundColor: C.pillGrupoBg, borderColor: C.pillGrupoBorder }]}>
+                  <Text style={[styles.pillGrupoText, { color: C.pillGrupoText }]}>Grupo {grupo}</Text>
                 </View>
-                {/* Pill gris para el número de control */}
-                <View style={styles.pillCtrl}>
-                  <Text style={styles.pillCtrlText}>No. {numControl}</Text>
+                <View style={[styles.pillCtrl, { backgroundColor: C.pillCtrlBg, borderColor: C.pillCtrlBorder }]}>
+                  <Text style={[styles.pillCtrlText, { color: C.pillCtrlText }]}>No. {numControl}</Text>
                 </View>
               </View>
             </View>
           </View>
 
-          {/* Línea separadora antes de las estadísticas */}
-          <View style={styles.heroStatsDivider} />
+          <View style={[styles.heroStatsDivider, { backgroundColor: C.divider }]} />
 
-          {/* Fila de datos rápidos: grado, grupo, turno */}
           <View style={styles.heroStats}>
             <View style={styles.hStat}>
-              <Text style={styles.hStatNum}>{especialidad ?? '—'}</Text>
-              <Text style={styles.hStatLabel}>Especialidad</Text>
+              <Text style={[styles.hStatNum, { color: C.text }]}>{especialidad ?? '—'}</Text>
+              <Text style={[styles.hStatLabel, { color: C.textMuted }]}>Especialidad</Text>
             </View>
-            <View style={styles.hStatSep} />
+            <View style={[styles.hStatSep, { backgroundColor: C.divider }]} />
             <View style={styles.hStat}>
-              <Text style={styles.hStatNum}>{grupo ?? '—'}</Text>
-              <Text style={styles.hStatLabel}>Grupo</Text>
+              <Text style={[styles.hStatNum, { color: C.text }]}>{grupo ?? '—'}</Text>
+              <Text style={[styles.hStatLabel, { color: C.textMuted }]}>Grupo</Text>
             </View>
-            <View style={styles.hStatSep} />
+            <View style={[styles.hStatSep, { backgroundColor: C.divider }]} />
             <View style={styles.hStat}>
-              <Text style={styles.hStatNum}>{aula ?? 'Mat'}</Text>
-              <Text style={styles.hStatLabel}>Aula</Text>
+              <Text style={[styles.hStatNum, { color: C.text }]}>{aula ?? 'Mat'}</Text>
+              <Text style={[styles.hStatLabel, { color: C.textMuted }]}>Aula</Text>
             </View>
           </View>
         </View>
 
-        {/* ══════════════════════════════════════════
-            SECCIÓN QR
-            qrTopRow  → título izquierda + chip ACTIVO derecha
-            qrOuter   → capa 1: degradado guinda→naranja→guinda
-            qrMid     → capa 2: separador oscuro
-            qrFrame   → capa 3: marco con 4 esquinas guinda
-            qrWrapper → fondo blanco con imagen del QR real
-            qrFooter  → tarjeta con nombre + número abajo
-        ══════════════════════════════════════════ */}
+        {/* ══ SECCIÓN QR ══ */}
         <View style={styles.qrSection}>
 
-          {/* Fila: título izquierda, chip verde derecha */}
           <View style={styles.qrTopRow}>
-            <Text style={styles.qrLabel}>Código de asistencia</Text>
-            <View style={styles.qrChip}>
-              <View style={styles.chipDot} />
-              <Text style={styles.chipText}>ACTIVO</Text>
+            <Text style={[styles.qrLabel, { color: C.textMuted }]}>Código de asistencia</Text>
+            <View style={[styles.qrChip, { backgroundColor: C.chip, borderColor: C.chipBorder }]}>
+              <View style={[styles.chipDot, { backgroundColor: C.badge }]} />
+              <Text style={[styles.chipText, { color: C.chipText }]}>ACTIVO</Text>
             </View>
           </View>
 
-          {/* Capa 1 — degradado exterior */}
-          <View style={styles.qrOuter}>
-            {/* Capa 2 — separador oscuro */}
-            <View style={styles.qrMid}>
-              {/* Capa 3 — marco con esquinas */}
-              <View style={styles.qrFrame}>
-                <View style={[styles.corner, styles.cornerTL]} />
-                <View style={[styles.corner, styles.cornerTR]} />
-                <View style={[styles.corner, styles.cornerBL]} />
-                <View style={[styles.corner, styles.cornerBR]} />
+          <View style={[styles.qrOuter, { borderColor: C.qrOuterBorder }]}>
+            <View style={[styles.qrMid, { backgroundColor: C.qrMidBg }]}>
+              <View style={[styles.qrFrame, { backgroundColor: C.qrFrameBg }]}>
+                <View style={[styles.corner, styles.cornerTL, { borderColor: C.accent }]} />
+                <View style={[styles.corner, styles.cornerTR, { borderColor: C.accent }]} />
+                <View style={[styles.corner, styles.cornerBL, { borderColor: C.accent }]} />
+                <View style={[styles.corner, styles.cornerBR, { borderColor: C.accent }]} />
 
-                {/* Fondo blanco con imagen QR del servidor */}
-               <View style={styles.qrWrapper}>
-                        <Image
-                          source={{ 
-                            uri: `https://proyectocbtis-production.up.railway.app/api/get_qr/${numControl}/${aleatorio}`,
-                            cache: 'reload' 
-                          }}
-                          style={styles.qrImage}
-                          // Usamos el aleatorio en la key para que React sepa que DEBE redibujar
-                          key={`${numControl}-${aleatorio}`} 
-                          onLoadStart={() => console.log("Cargando QR...")}
-                          onError={(e) => console.error("Error QR:", e.nativeEvent.error)}
-                        />
-                      </View>
+                <View style={styles.qrWrapper}>
+                  <Image
+                    source={{
+                      uri: `https://proyectocbtis-production.up.railway.app/api/get_qr/${numControl}/${aleatorio}`,
+                      cache: 'reload'
+                    }}
+                    style={styles.qrImage}
+                    key={`${numControl}-${aleatorio}`}
+                    onLoadStart={() => console.log("Cargando QR...")}
+                    onError={(e) => console.error("Error QR:", e.nativeEvent.error)}
+                  />
+                </View>
               </View>
             </View>
           </View>
 
-          {/* Tarjeta footer con nombre y número del alumno */}
-          <View style={styles.qrFooter}>
+          <View style={[styles.qrFooter, { backgroundColor: C.card, borderColor: C.cardBorder }]}>
             <View>
-              <Text style={styles.qrFooterName}>{nombreCompleto}</Text>
-              <Text style={styles.qrFooterSub}>No. Control · {numControl}</Text>
+              <Text style={[styles.qrFooterName, { color: C.textSub }]}>{nombreCompleto}</Text>
+              <Text style={[styles.qrFooterSub, { color: C.textMuted }]}>No. Control · {numControl}</Text>
             </View>
             <Text style={styles.qrFooterIcon}>🎓</Text>
           </View>
+        </View>
 
-      </View>
-        {/* ══════════════════════════════════════════
-            CERRAR SESIÓN
-            Discreto con solo borde para no competir
-            con el QR. Lleva al index igual que antes.
-        ══════════════════════════════════════════ */}
+        {/* ══ CERRAR SESIÓN ══ */}
         <TouchableOpacity
-          style={styles.logoutButton}
+          style={[styles.logoutButton, { borderColor: C.logoutBorder }]}
           onPress={() => router.replace('/')}
         >
-          <Text style={styles.logoutText}>CERRAR SESIÓN</Text>
+          <Text style={[styles.logoutText, { color: C.logoutText }]}>CERRAR SESIÓN</Text>
         </TouchableOpacity>
 
       </ScrollView>
@@ -256,142 +275,111 @@ export default function DashboardAlumno() {
   );
 }
 
-// ============================================================
-// BLOQUE 7: ESTILOS
-// ============================================================
 const styles = StyleSheet.create({
-
-  // Fondo general del ScrollView
   container: {
     flexGrow: 1,
-    backgroundColor: '#0a0a0a',
-    alignItems: 'center',
-    paddingBottom: 60,
-    paddingHorizontal: 18,
-    paddingTop: 18,
+    padding: 16,
+    gap: 16,
   },
 
-  // ── Hero card ──
-  // Fondo con degradado rojizo, bordes redondeados grandes
+  // ── Hero Card ──
   heroCard: {
     width: '100%',
-    backgroundColor: '#110808',
     borderRadius: 20,
-    padding: 20,
+    padding: 18,
     borderWidth: 1,
-    borderColor: '#2a1515',
-    marginBottom: 16,
-    position: 'relative',
     overflow: 'hidden',
+    position: 'relative',
   },
-  // Línea de degradado guinda→rojo→guinda en la parte superior
   heroLine: {
     position: 'absolute',
     top: 0, left: 0, right: 0,
-    height: 2,
-    backgroundColor: '#9e2323',
+    height: 3,
+    borderTopLeftRadius: 20,
+    borderTopRightRadius: 20,
   },
-  // Círculo decorativo grande esquina superior derecha
   heroCircle1: {
     position: 'absolute',
-    top: -50, right: -50,
-    width: 150, height: 150,
-    borderRadius: 75,
-    backgroundColor: 'rgba(158,35,35,0.06)',
-    borderWidth: 1,
-    borderColor: 'rgba(158,35,35,0.08)',
+    top: -30, right: -30,
+    width: 120, height: 120,
+    borderRadius: 60,
   },
-  // Círculo decorativo pequeño esquina inferior izquierda
   heroCircle2: {
     position: 'absolute',
-    bottom: -30, left: -20,
-    width: 90, height: 90,
-    borderRadius: 45,
-    backgroundColor: 'rgba(158,35,35,0.04)',
+    bottom: -20, left: -20,
+    width: 80, height: 80,
+    borderRadius: 40,
   },
-  // Fila superior del hero
   heroTop: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 14,
-    marginBottom: 0,
+    marginTop: 8,
   },
-  avatarWrap: { position: 'relative', overflow: "visible", zIndex: 10,},
-  // Avatar circular guinda con sombra de luz
+  avatarWrap: { position: 'relative' },
+  avatarPhoto: {
+    width: 62,
+    height: 62,
+    borderRadius: 31,
+    borderWidth: 2,
+  },
   avatar: {
     width: 62,
     height: 62,
     borderRadius: 31,
-    backgroundColor: '#9e2323',
     justifyContent: 'center',
     alignItems: 'center',
-    borderWidth: 2,
-    borderColor: 'rgba(196,48,48,0.5)',
   },
   avatarLetter: {
-    fontSize: 24,
+    fontSize: 26,
     fontWeight: '900',
     color: '#fff',
     fontStyle: 'italic',
   },
-  // Punto verde de "activo" en la esquina del avatar
   avatarStatus: {
-  position: 'absolute',
-  bottom: 2, 
-  right: 2,
-  width: 16, 
-  height: 16,
-  borderRadius: 8,
-  backgroundColor: '#4caf7d',
-  borderWidth: 3,
-  borderColor: '#110808', // Que coincida con el fondo de la heroCard
-  zIndex: 999, // <--- Obliga a que esté por encima de la foto
-  elevation: 5, // Para Android
-},
+    position: 'absolute',
+    bottom: 2, right: 2,
+    width: 12, height: 12,
+    borderRadius: 6,
+    borderWidth: 2,
+    borderColor: '#fff',
+  },
   heroText: { flex: 1 },
   heroTag: {
-    fontSize: 8,
-    letterSpacing: 2,
-    color: '#9e2323',
-    textTransform: 'uppercase',
+    fontSize: 10,
+    letterSpacing: 1,
     marginBottom: 4,
   },
   heroName: {
-    fontSize: 18,
+    fontSize: 16,
     fontWeight: '900',
-    color: '#fff',
     fontStyle: 'italic',
-    lineHeight: 20,
     marginBottom: 10,
   },
-  pillsRow: { flexDirection: 'row', gap: 6, flexWrap: 'wrap' },
+  pillsRow: {
+    flexDirection: 'row',
+    gap: 6,
+    flexWrap: 'wrap',
+  },
   pillGrupo: {
-    backgroundColor: 'rgba(158,35,35,0.15)',
     borderWidth: 1,
-    borderColor: 'rgba(158,35,35,0.4)',
     borderRadius: 20,
-    paddingHorizontal: 12,
+    paddingHorizontal: 10,
     paddingVertical: 4,
   },
-  pillGrupoText: { color: '#ff6666', fontSize: 9, fontWeight: '700', letterSpacing: 1 },
+  pillGrupoText: { fontSize: 9, fontWeight: '700', letterSpacing: 1 },
   pillCtrl: {
-    backgroundColor: '#111',
     borderWidth: 1,
-    borderColor: '#1e1e1e',
     borderRadius: 20,
-    paddingHorizontal: 12,
+    paddingHorizontal: 10,
     paddingVertical: 4,
   },
-  pillCtrlText: { color: '#555', fontSize: 9, letterSpacing: 1 },
-
-  // Línea separadora entre nombre y stats
+  pillCtrlText: { fontSize: 9, letterSpacing: 1 },
   heroStatsDivider: {
     width: '100%',
     height: 1,
-    backgroundColor: '#1a1a1a',
     marginVertical: 14,
   },
-  // Fila de estadísticas: grado, grupo, turno
   heroStats: {
     flexDirection: 'row',
     justifyContent: 'space-around',
@@ -401,21 +389,17 @@ const styles = StyleSheet.create({
   hStatNum: {
     fontSize: 18,
     fontWeight: '900',
-    color: '#fff',
     fontStyle: 'italic',
   },
   hStatLabel: {
     fontSize: 8,
     letterSpacing: 2,
-    color: '#555',
     textTransform: 'uppercase',
     marginTop: 3,
   },
-  // Separador vertical entre stats
   hStatSep: {
     width: 1,
     height: 30,
-    backgroundColor: '#1a1a1a',
   },
 
   // ── Sección QR ──
@@ -425,7 +409,6 @@ const styles = StyleSheet.create({
     gap: 14,
     marginBottom: 16,
   },
-  // Fila: título izquierda, chip derecha
   qrTopRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -435,17 +418,13 @@ const styles = StyleSheet.create({
   qrLabel: {
     fontSize: 9,
     letterSpacing: 3,
-    color: '#555',
     textTransform: 'uppercase',
   },
-  // Chip verde "ACTIVO"
   qrChip: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
-    backgroundColor: 'rgba(76,175,61,0.1)',
     borderWidth: 1,
-    borderColor: 'rgba(76,175,61,0.3)',
     borderRadius: 20,
     paddingHorizontal: 10,
     paddingVertical: 4,
@@ -453,53 +432,38 @@ const styles = StyleSheet.create({
   chipDot: {
     width: 6, height: 6,
     borderRadius: 3,
-    backgroundColor: '#4caf7d',
   },
-  chipText: { color: '#4caf7d', fontSize: 8, fontWeight: '700', letterSpacing: 1 },
-
-  // Capa 1 — borde degradado exterior
+  chipText: { fontSize: 8, fontWeight: '700', letterSpacing: 1 },
   qrOuter: {
     padding: 3,
     borderRadius: 26,
     borderWidth: 3,
-    borderColor: '#9e2323',
   },
-  // Capa 2 — separador oscuro
   qrMid: {
-    backgroundColor: '#0a0a0a',
     borderRadius: 22,
     padding: 8,
   },
-  // Capa 3 — marco interior con esquinas
   qrFrame: {
-    backgroundColor: '#111',
     borderRadius: 16,
     padding: 14,
     position: 'relative',
   },
-  // Esquinas decorativas guinda
   corner: { position: 'absolute', width: 18, height: 18 },
-  cornerTL: { top: 7, left: 7, borderTopWidth: 2, borderLeftWidth: 2, borderColor: '#9e2323', borderTopLeftRadius: 3 },
-  cornerTR: { top: 7, right: 7, borderTopWidth: 2, borderRightWidth: 2, borderColor: '#9e2323', borderTopRightRadius: 3 },
-  cornerBL: { bottom: 7, left: 7, borderBottomWidth: 2, borderLeftWidth: 2, borderColor: '#9e2323', borderBottomLeftRadius: 3 },
-  cornerBR: { bottom: 7, right: 7, borderBottomWidth: 2, borderRightWidth: 2, borderColor: '#9e2323', borderBottomRightRadius: 3 },
-
-  // Fondo blanco con imagen del QR
+  cornerTL: { top: 7, left: 7, borderTopWidth: 2, borderLeftWidth: 2, borderTopLeftRadius: 3 },
+  cornerTR: { top: 7, right: 7, borderTopWidth: 2, borderRightWidth: 2, borderTopRightRadius: 3 },
+  cornerBL: { bottom: 7, left: 7, borderBottomWidth: 2, borderLeftWidth: 2, borderBottomLeftRadius: 3 },
+  cornerBR: { bottom: 7, right: 7, borderBottomWidth: 2, borderRightWidth: 2, borderBottomRightRadius: 3 },
   qrWrapper: {
     backgroundColor: '#fff',
     padding: 10,
     borderRadius: 10,
   },
   qrImage: { width: 220, height: 220 },
-
-  // Tarjeta footer debajo del QR
   qrFooter: {
     width: '100%',
-    backgroundColor: '#111',
     borderRadius: 12,
     padding: 14,
     borderWidth: 1,
-    borderColor: '#1a1a1a',
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
@@ -507,111 +471,86 @@ const styles = StyleSheet.create({
   qrFooterName: {
     fontSize: 13,
     fontWeight: '700',
-    color: '#ccc',
     fontStyle: 'italic',
     marginBottom: 3,
   },
   qrFooterSub: {
     fontSize: 9,
     letterSpacing: 2,
-    color: '#444',
     textTransform: 'uppercase',
   },
   qrFooterIcon: { fontSize: 22 },
 
-  // Cerrar sesión discreto
+  // ── Cerrar sesión ──
   logoutButton: {
     width: '100%',
     paddingVertical: 14,
     borderWidth: 1,
-    borderColor: '#1a1a1a',
     borderRadius: 10,
     alignItems: 'center',
   },
   logoutText: {
-    color: '#333',
     fontSize: 10,
     letterSpacing: 3,
     textTransform: 'uppercase',
   },
+
   // ── Sección de avisos ──
-noticesSection: {
-  width: '100%',
-  gap: 10,
-  marginBottom: 4,
-},
-// Título de la sección
-noticesTitle: {
-  fontSize: 9,
-  letterSpacing: 3,
-  color: '#555',
-  textTransform: 'uppercase',
-  marginBottom: 4,
-},
-// Tarjeta base de cada aviso
-noticeCard: {
-  width: '100%',
-  backgroundColor: '#111',
-  borderRadius: 12,
-  padding: 14,
-  borderWidth: 1,
-  borderColor: '#1a1a1a',
-  flexDirection: 'row',
-  alignItems: 'flex-start',
-  gap: 12,
-  position: 'relative',
-  overflow: 'hidden',
-},
-// Barra de color izquierda según tipo de aviso
-noticeAccent: {
-  position: 'absolute',
-  top: 0, left: 0, bottom: 0,
-  width: 3,
-  borderTopLeftRadius: 12,
-  borderBottomLeftRadius: 12,
-},
-// Icono con fondo coloreado
-noticeIcon: {
-  width: 36,
-  height: 36,
-  borderRadius: 10,
-  justifyContent: 'center',
-  alignItems: 'center',
-  flexShrink: 0,
-},
-noticeEmoji: { fontSize: 16 },
-noticeBody: { flex: 1 },
-// Label pequeño de tipo (Importante, Evento, etc.)
-noticeLabel: {
-  fontSize: 8,
-  letterSpacing: 2,
-  textTransform: 'uppercase',
-  marginBottom: 3,
-},
-// Texto principal del aviso
-noticeText: {
-  fontSize: 12,
-  color: '#ccc',
-  fontWeight: '600',
-  marginBottom: 4,
-},
-// Hora/fecha del aviso
-noticeTime: {
-  fontSize: 9,
-  color: '#444',
-  letterSpacing: 1,
-},
-noticeRed: {},
-noticeBlue: {},
-noticeGreen: {},
-
-// Foto circular de perfil
-avatarPhoto: {
-  width: 62,
-  height: 62,
-  borderRadius: 31,
-  borderWidth: 2,
-  borderColor: 'rgba(196,48,48,0.5)',
-},
-
+  noticesSection: {
+    width: '100%',
+    gap: 10,
+    marginBottom: 4,
+  },
+  noticesTitle: {
+    fontSize: 9,
+    letterSpacing: 3,
+    textTransform: 'uppercase',
+    marginBottom: 4,
+  },
+  noticeCard: {
+    width: '100%',
+    borderRadius: 12,
+    padding: 14,
+    borderWidth: 1,
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 12,
+    position: 'relative',
+    overflow: 'hidden',
+  },
+  noticeAccent: {
+    position: 'absolute',
+    top: 0, left: 0, bottom: 0,
+    width: 3,
+    borderTopLeftRadius: 12,
+    borderBottomLeftRadius: 12,
+  },
+  noticeIcon: {
+    width: 36,
+    height: 36,
+    borderRadius: 10,
+    justifyContent: 'center',
+    alignItems: 'center',
+    flexShrink: 0,
+  },
+  noticeEmoji: { fontSize: 16 },
+  noticeBody: { flex: 1 },
+  noticeLabel: {
+    fontSize: 8,
+    letterSpacing: 2,
+    textTransform: 'uppercase',
+    marginBottom: 3,
+  },
+  noticeText: {
+    fontSize: 12,
+    fontWeight: '600',
+    marginBottom: 4,
+  },
+  noticeTime: {
+    fontSize: 9,
+    letterSpacing: 1,
+  },
+  noticeRed: {},
+  noticeBlue: {},
+  noticeGreen: {},
 });

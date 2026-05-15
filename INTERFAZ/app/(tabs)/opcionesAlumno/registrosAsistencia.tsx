@@ -1,12 +1,55 @@
 import React, { useEffect, useState } from 'react';
 import {
-  View, Text, StyleSheet,
-  ScrollView, ActivityIndicator, TouchableOpacity,
+  View, Text, StyleSheet, ScrollView,
+  ActivityIndicator, TouchableOpacity, useColorScheme,
 } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
 import HamburgerAlumno from '../../../components/HamburgerAlumno';
 
 const BASE_URL = 'https://proyectocbtis-production.up.railway.app';
+
+const light = {
+  bg:              '#FDFCFB',
+  title:           '#69152B',
+  tabBg:           '#F5F0EE',
+  tabBorder:       '#E8E4E0',
+  tabActiveBg:     '#69152B',
+  tabText:         '#6B6B6B',
+  tabTextActive:   '#FFFFFF',
+  chipBg:          '#FFFFFF',
+  chipBorder:      '#E8E4E0',
+  chipActiveBg:    '#69152B',
+  chipText:        '#6B6B6B',
+  chipTextActive:  '#FFFFFF',
+  recordBg:        '#FFFFFF',
+  recordBorder:    '#E8E4E0',
+  recordDate:      '#2D2D2D',
+  recordMateria:   '#6B6B6B',
+  recordTime:      '#B0A8A0',
+  note:            '#B0A8A0',
+  error:           '#e05555',
+};
+const dark = {
+  bg:              '#000000',
+  title:           '#9e2323',
+  tabBg:           '#111111',
+  tabBorder:       '#222222',
+  tabActiveBg:     '#9e2323',
+  tabText:         '#555555',
+  tabTextActive:   '#ffffff',
+  chipBg:          '#111111',
+  chipBorder:      '#333333',
+  chipActiveBg:    '#9e2323',
+  chipText:        '#666666',
+  chipTextActive:  '#ffffff',
+  recordBg:        '#111111',
+  recordBorder:    '#111111',
+  recordDate:      '#aaaaaa',
+  recordMateria:   '#555555',
+  recordTime:      '#666666',
+  note:            '#444444',
+  error:           '#e05555',
+};
 
 type Registro = {
   fecha:   string;
@@ -16,9 +59,9 @@ type Registro = {
 };
 
 function semanaActual() {
-  const hoy    = new Date();
-  const dia    = hoy.getDay();
-  const lunes  = new Date(hoy);
+  const hoy = new Date();
+  const dia = hoy.getDay();
+  const lunes = new Date(hoy);
   lunes.setDate(hoy.getDate() - (dia === 0 ? 6 : dia - 1));
   lunes.setHours(0, 0, 0, 0);
   const domingo = new Date(lunes);
@@ -32,15 +75,16 @@ function parsearFecha(fechaStr: string): Date {
 }
 
 export default function RegistrosAsistencia() {
-  const params = useLocalSearchParams();
+  const scheme = useColorScheme();
+  const C = scheme === 'dark' ? dark : light;
 
+  const params = useLocalSearchParams();
   const nombre           = (Array.isArray(params.nombre)           ? params.nombre[0]           : params.nombre)           || '';
   const apellido_paterno = (Array.isArray(params.apellido_paterno) ? params.apellido_paterno[0] : params.apellido_paterno) || '';
   const apellido_materno = (Array.isArray(params.apellido_materno) ? params.apellido_materno[0] : params.apellido_materno) || '';
   const numControl       = (Array.isArray(params.numControl)       ? params.numControl[0]       : params.numControl)       || '';
   const grupo            = (Array.isArray(params.grupo)            ? params.grupo[0]            : params.grupo)            || '';
   const nombreCompleto   = `${nombre} ${apellido_paterno} ${apellido_materno}`.trim();
-
   const flatParams = Object.fromEntries(
     Object.entries(params).map(([k, v]) => [k, Array.isArray(v) ? v[0] : v])
   ) as Record<string, string>;
@@ -60,15 +104,13 @@ export default function RegistrosAsistencia() {
   }, [numControl]);
 
   const { lunes, domingo } = semanaActual();
-
   const semana = registros
     .filter(r => { const f = parsearFecha(r.fecha); return f >= lunes && f <= domingo; })
     .sort((a, b) => {
       const diff = parsearFecha(b.fecha).getTime() - parsearFecha(a.fecha).getTime();
       if (diff !== 0) return diff;
-      return b.hora.localeCompare(a.hora); // si misma fecha, hora más reciente arriba
+      return b.hora.localeCompare(a.hora);
     });
-
   const historial = registros
     .filter(r => { const f = parsearFecha(r.fecha); return f < lunes; })
     .sort((a, b) => {
@@ -78,12 +120,8 @@ export default function RegistrosAsistencia() {
     });
 
   const lista = pestana === 'semana' ? semana : historial;
-
   const materias = ['Todas', ...Array.from(new Set(lista.map(r => r.materia)))];
-
-  const listaFiltrada = filtroMateria === 'Todas'
-    ? lista
-    : lista.filter(r => r.materia === filtroMateria);
+  const listaFiltrada = filtroMateria === 'Todas' ? lista : lista.filter(r => r.materia === filtroMateria);
 
   const getStatusStyle = (estado: string) => {
     if (estado === 'Presente') return styles.statusPresent;
@@ -92,135 +130,81 @@ export default function RegistrosAsistencia() {
   };
 
   return (
-    <HamburgerAlumno
-      nombre={nombre}
-      nombreCompleto={nombreCompleto}
-      numControl={numControl}
-      grupo={grupo}
-      params={flatParams}
-    >
-      <ScrollView contentContainerStyle={styles.container}>
-        <Text style={styles.title}>Registros de Asistencia</Text>
+    <HamburgerAlumno nombre={nombre} nombreCompleto={nombreCompleto} numControl={numControl} grupo={grupo} params={flatParams}>
+      <ScrollView contentContainerStyle={[styles.container, { backgroundColor: C.bg }]}>
+        <Text style={[styles.title, { color: C.title }]}>Registros de Asistencia</Text>
 
-        {/* ── PESTAÑAS ── */}
-        <View style={styles.tabs}>
+        <View style={[styles.tabs, { borderColor: C.tabBorder }]}>
           <TouchableOpacity
-            style={[styles.tab, pestana === 'semana' && styles.tabActive]}
+            style={[styles.tab, { backgroundColor: C.tabBg }, pestana === 'semana' && { backgroundColor: C.tabActiveBg }]}
             onPress={() => { setPestana('semana'); setFiltroMateria('Todas'); }}
           >
-            <Text style={[styles.tabText, pestana === 'semana' && styles.tabTextActive]}>
-              Esta semana
-            </Text>
+            <Text style={[styles.tabText, { color: C.tabText }, pestana === 'semana' && { color: C.tabTextActive }]}>Esta semana</Text>
           </TouchableOpacity>
           <TouchableOpacity
-            style={[styles.tab, pestana === 'historial' && styles.tabActive]}
+            style={[styles.tab, { backgroundColor: C.tabBg }, pestana === 'historial' && { backgroundColor: C.tabActiveBg }]}
             onPress={() => { setPestana('historial'); setFiltroMateria('Todas'); }}
           >
-            <Text style={[styles.tabText, pestana === 'historial' && styles.tabTextActive]}>
-              Historial
-            </Text>
+            <Text style={[styles.tabText, { color: C.tabText }, pestana === 'historial' && { color: C.tabTextActive }]}>Historial</Text>
           </TouchableOpacity>
         </View>
 
-        {/* ── FILTRO POR MATERIA ── */}
         {!cargando && materias.length > 1 && (
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            style={styles.filtroScroll}
-            contentContainerStyle={styles.filtroContainer}
-          >
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.filtroScroll} contentContainerStyle={styles.filtroContainer}>
             {materias.map(m => (
               <TouchableOpacity
                 key={m}
-                style={[styles.filtroChip, filtroMateria === m && styles.filtroChipActive]}
+                style={[styles.filtroChip, { backgroundColor: C.chipBg, borderColor: C.chipBorder }, filtroMateria === m && { backgroundColor: C.chipActiveBg, borderColor: C.chipActiveBg }]}
                 onPress={() => setFiltroMateria(m)}
               >
-                <Text style={[styles.filtroText, filtroMateria === m && styles.filtroTextActive]}>
-                  {m}
-                </Text>
+                <Text style={[styles.filtroText, { color: C.chipText }, filtroMateria === m && { color: C.chipTextActive }]}>{m}</Text>
               </TouchableOpacity>
             ))}
           </ScrollView>
         )}
 
-        {/* ── CONTENIDO ── */}
         {cargando && <ActivityIndicator color="#9e2323" style={{ marginTop: 30 }} />}
-        {!cargando && error !== '' && <Text style={styles.errorText}>{error}</Text>}
+        {!cargando && error !== '' && <Text style={[styles.errorText, { color: C.error }]}>{error}</Text>}
         {!cargando && error === '' && listaFiltrada.length === 0 && (
-          <Text style={styles.note}>
+          <Text style={[styles.note, { color: C.note }]}>
             {pestana === 'semana' ? 'No hay registros esta semana.' : 'No hay registros anteriores.'}
           </Text>
         )}
 
         {!cargando && listaFiltrada.map((item, i) => (
-          <View key={i} style={styles.recordItem}>
+          <View key={i} style={[styles.recordItem, { backgroundColor: C.recordBg, borderColor: C.recordBorder }]}>
             <View style={styles.recordLeft}>
-              <Text style={styles.recordDate}>{item.fecha}</Text>
-              <Text style={styles.recordMateria}>{item.materia}</Text>
+              <Text style={[styles.recordDate, { color: C.recordDate }]}>{item.fecha}</Text>
+              <Text style={[styles.recordMateria, { color: C.recordMateria }]}>{item.materia}</Text>
             </View>
-            <Text style={[styles.recordStatus, getStatusStyle(item.estado)]}>
-              {item.estado}
-            </Text>
-            <Text style={styles.recordTime}>{item.hora}</Text>
+            <Text style={[styles.recordStatus, getStatusStyle(item.estado)]}>{item.estado}</Text>
+            <Text style={[styles.recordTime, { color: C.recordTime }]}>{item.hora}</Text>
           </View>
         ))}
-
       </ScrollView>
     </HamburgerAlumno>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flexGrow: 0, backgroundColor: '#000',
-    paddingHorizontal: 20, paddingTop: 20, paddingBottom: 60,
-  },
-  title: {
-    color: '#9e2323', fontSize: 20, fontWeight: '700', marginBottom: 16,
-  },
-  tabs: {
-    flexDirection: 'row', marginBottom: 16,
-    borderRadius: 10, overflow: 'hidden',
-    borderWidth: 1, borderColor: '#222',
-  },
-  tab: {
-    flex: 1, paddingVertical: 10, alignItems: 'center',
-    backgroundColor: '#111',
-  },
-  tabActive: { backgroundColor: '#9e2323' },
-  tabText: { color: '#555', fontSize: 13, fontWeight: '600' },
-  tabTextActive: { color: '#fff' },
+  container: { flexGrow: 0, paddingHorizontal: 20, paddingTop: 20, paddingBottom: 60 },
+  title: { fontSize: 20, fontWeight: '700', marginBottom: 16 },
+  tabs: { flexDirection: 'row', marginBottom: 16, borderRadius: 10, overflow: 'hidden', borderWidth: 1 },
+  tab: { flex: 1, paddingVertical: 10, alignItems: 'center' },
+  tabText: { fontSize: 13, fontWeight: '600' },
   filtroScroll: { marginBottom: 16 },
   filtroContainer: { gap: 8, paddingRight: 8, alignItems: 'flex-start' },
-  filtroChip: {
-    paddingHorizontal: 14, paddingVertical: 7,
-    borderRadius: 20, borderWidth: 1,
-    borderColor: '#333', backgroundColor: '#111',
-  },
-  filtroChipActive: { backgroundColor: '#9e2323', borderColor: '#9e2323' },
-  filtroText: { color: '#666', fontSize: 12, fontWeight: '600' },
-  filtroTextActive: { color: '#fff' },
-  recordItem: {
-    flexDirection: 'row', justifyContent: 'space-between',
-    alignItems: 'center', backgroundColor: '#111',
-    borderRadius: 10, padding: 14, marginBottom: 8,
-  },
+  filtroChip: { paddingHorizontal: 14, paddingVertical: 7, borderRadius: 20, borderWidth: 1 },
+  filtroText: { fontSize: 12, fontWeight: '600' },
+  recordItem: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', borderRadius: 10, padding: 14, marginBottom: 8, borderWidth: 1 },
   recordLeft: { flex: 1, flexDirection: 'column' },
-  recordDate: { color: '#aaa', fontSize: 13 },
-  recordMateria: { color: '#555', fontSize: 11, marginTop: 2 },
-  recordStatus: {
-    fontSize: 13, fontWeight: '700',
-    paddingHorizontal: 10, paddingVertical: 3,
-    borderRadius: 20, overflow: 'hidden', textAlign: 'center',
-  },
+  recordDate: { fontSize: 13 },
+  recordMateria: { fontSize: 11, marginTop: 2 },
+  recordStatus: { fontSize: 13, fontWeight: '700', paddingHorizontal: 10, paddingVertical: 3, borderRadius: 20, overflow: 'hidden', textAlign: 'center' },
   statusPresent: { color: '#4caf7d', backgroundColor: '#0d2e1a' },
   statusAbsent:  { color: '#e05555', backgroundColor: '#2e0d0d' },
   statusLate:    { color: '#f0b429', backgroundColor: '#2e200d' },
-  recordTime: {
-    color: '#666', fontSize: 12,
-    flex: 0, textAlign: 'right', marginLeft: 8,
-  },
-  note: { color: '#444', fontSize: 11, marginTop: 18, textAlign: 'center' },
-  errorText: { color: '#e05555', fontSize: 13, marginTop: 18, textAlign: 'center' },
+  recordTime: { fontSize: 12, flex: 0, textAlign: 'right', marginLeft: 8 },
+  note: { fontSize: 11, marginTop: 18, textAlign: 'center' },
+  errorText: { fontSize: 13, marginTop: 18, textAlign: 'center' },
 });

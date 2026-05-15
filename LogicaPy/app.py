@@ -100,21 +100,8 @@ def enviar_notificacion_expo(push_token, titulo, mensaje):
 # ============================================================
 # RUTAS ESTÁTICAS
 # ============================================================
-@app.route('/')
-def test():
-    return "SI ESTÁ CONECTADO", 200
-import os
 
-@app.route('/debug')
-def debug_path():
-    # Esto nos dirá qué carpetas ve el servidor ahorita mismo
-    files = os.listdir('.')
-    current_path = os.getcwd()
-    return {
-        "donde_estoy": current_path,
-        "archivos_que_veo": files,
-        "static_folder_path": app.static_folder
-    }
+
 @app.route('/')
 def serve_index():
     return send_from_directory(app.static_folder, 'index.html')

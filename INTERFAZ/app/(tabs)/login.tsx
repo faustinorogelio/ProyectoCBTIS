@@ -134,7 +134,7 @@ export default function LoginScreen() {
     try {
       const endpoint = esMaestro ? `/api/login_maestro` : `/api/login_alumno`;
 
-      const response = await fetchApi(`${API_URL}${endpoint}`, {
+      const response = await fetchApi(`${endpoint}`, {
         method: "POST",
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ id: usuarioID, password: password })

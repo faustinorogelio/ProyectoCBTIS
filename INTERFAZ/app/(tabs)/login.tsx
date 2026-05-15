@@ -12,7 +12,7 @@ import { useApi } from '../../hooks/useApi';
 import RateLimitScreen from '../../components/RateLimitScreen';
 
 // ─── URL DEL SERVIDOR ────────────────────────────────────────────────────────
-const API_URL = "proyectocbtis-production.up.railway.app";
+const API_URL = "https://proyectocbtis-production.up.railway.app";
 
 // ─── MODO CLARO — imagen 1 ────────────────────────────────────────────────────
 const light = {
@@ -134,7 +134,7 @@ export default function LoginScreen() {
     try {
       const endpoint = esMaestro ? `/api/login_maestro` : `/api/login_alumno`;
 
-      const response = await fetchApi(`${endpoint}`, {
+      const response = await fetchApi(`${API_URL}${endpoint}`, {
         method: "POST",
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ id: usuarioID, password: password })

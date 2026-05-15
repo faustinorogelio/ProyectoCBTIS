@@ -9,4 +9,4 @@ COPY . .
 RUN pip install --no-cache-dir -r LogicaPy/requirements.txt
 
 # El comando de arranque debe apuntar a la carpeta LogicaPy
-CMD gunicorn --bind 0.0.0.0:${PORT:-8080} LogicaPy.app:app
+CMD ["gunicorn", "--bind", "0.0.0.0:8080", "app:app"]

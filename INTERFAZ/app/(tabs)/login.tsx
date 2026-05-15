@@ -132,7 +132,7 @@ export default function LoginScreen() {
     setLoading(true);
 
     try {
-      const endpoint = esMaestro ? `/api/login_maestro/` : `/api/login_alumno/`;
+      const endpoint = esMaestro ? `/api/login_maestro` : `/api/login_alumno`;
 
       const response = await fetchApi(`${endpoint}`, {
         method: "POST",

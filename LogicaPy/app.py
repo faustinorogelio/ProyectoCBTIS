@@ -142,7 +142,7 @@ def manejar_qr(no_control, aleatorio):
 # ============================================================
 # LOGIN MAESTRO
 # ============================================================
-@app.route('/api/login_maestro/', methods=['POST'])
+@app.route('/api/login_maestro', methods=['POST'])
 
 def ingresarMaestro():
     datos = request.json
@@ -179,7 +179,7 @@ def ingresarMaestro():
 # ============================================================
 # LOGIN ALUMNO
 # ============================================================
-@app.route('/api/login_alumno/', methods=['POST'])
+@app.route('/api/login_alumno', methods=['POST'])
 
 def login_alumno():
     datos = request.json

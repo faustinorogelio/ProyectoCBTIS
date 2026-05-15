@@ -1,5 +1,5 @@
 // ============================================================
-// COMPONENTE REUTILIZABLE: HamburgerAlumno
+// COMPONENTE REUTILIZABLE: HamburgerAlumno (CON SOPORTE DARK MODE)
 // ============================================================
 import React, { useState, useRef } from 'react';
 import {
@@ -10,11 +10,35 @@ import {
   Animated,
   TouchableWithoutFeedback,
   Dimensions,
+  useColorScheme, // Importado para detectar el tema
 } from 'react-native';
 import { useRouter, usePathname } from 'expo-router';
 
 const DRAWER_WIDTH = 260;
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
+
+// Paletas de colores (Iguales a las de tu Dashboard para consistencia)
+const light = {
+  bg: '#FDFCFB',
+  card: '#FFFFFF',
+  cardBorder: '#E8E4E0',
+  accent: '#69152B',
+  text: '#2D2D2D',
+  textMuted: '#6B6B6B',
+  divider: '#E8E4E0',
+  pillCtrlBg: '#F0EDEB',
+};
+
+const dark = {
+  bg: '#121212',
+  card: '#1E1014',
+  cardBorder: '#2A1A1E',
+  accent: '#8C1C39',
+  text: '#E0E0E0',
+  textMuted: '#C292A1',
+  divider: '#2A1A1E',
+  pillCtrlBg: '#1E1014',
+};
 
 interface HamburgerAlumnoProps {
   nombre: string;
@@ -37,25 +61,29 @@ export default function HamburgerAlumno({
   const drawerAnim = useRef(new Animated.Value(-DRAWER_WIDTH)).current;
   const router = useRouter();
   const pathname = usePathname();
+  
+  // DETECCIÓN DE TEMA
+  const scheme = useColorScheme();
+  const C = scheme === 'dark' ? dark : light;
 
   const getActiveTab = (): string => {
-    if (pathname.includes('Boleta'))              return 'boleta';
-    if (pathname.includes('Horario'))             return 'horario';
+    if (pathname.includes('Boleta')) return 'boleta';
+    if (pathname.includes('Horario')) return 'horario';
     if (pathname.includes('registrosAsistencia')) return 'registros';
-    if (pathname.includes('logAsistencia'))       return 'entrada';
-    if (pathname.includes('Ajustes'))             return 'ajustes';
+    if (pathname.includes('logAsistencia')) return 'entrada';
+    if (pathname.includes('Ajustes')) return 'ajustes';
     return 'dashboard';
   };
   const activeTab = getActiveTab();
 
   const getTitle = (): string => {
     switch (activeTab) {
-      case 'boleta':    return 'Boleta';
-      case 'horario':   return 'Horario';
+      case 'boleta': return 'Boleta';
+      case 'horario': return 'Horario';
       case 'registros': return 'Registros';
-      case 'entrada':   return 'Entrada';
-      case 'ajustes':   return 'Ajustes';
-      default:          return `¡Hola, ${nombre}!`;
+      case 'entrada': return 'Entrada';
+      case 'ajustes': return 'Ajustes';
+      default: return `¡Hola, ${nombre}!`;
     }
   };
 
@@ -77,28 +105,20 @@ export default function HamburgerAlumno({
   };
 
   const sharedParams = {
-    id:               params.id,
+    ...params,
     nombre,
-    apellido_paterno: params.apellido_paterno,
-    apellido_materno: params.apellido_materno,
     numControl,
-    grado:            params.grado,
     grupo,
-    turno:            params.turno,
-    activo:           params.activo,
-    especialidad:     params.especialidad ?? '',
-    aula:             params.aula ?? '',
   };
 
   const navigateTo = (tab: string) => {
     closeMenu();
-
     const rutas: Record<string, string> = {
-      boleta:    '/opcionesAlumno/Boleta',
-      horario:   '/opcionesAlumno/Horario',
+      boleta: '/opcionesAlumno/Boleta',
+      horario: '/opcionesAlumno/Horario',
       registros: '/opcionesAlumno/registrosAsistencia',
-      entrada:   '/opcionesAlumno/logAsistencia',
-      ajustes:   '/opcionesAlumno/Ajustes',
+      entrada: '/opcionesAlumno/logAsistencia',
+      ajustes: '/opcionesAlumno/Ajustes',
     };
 
     if (rutas[tab]) {
@@ -109,26 +129,26 @@ export default function HamburgerAlumno({
   };
 
   const menuItems = [
-    { label: '🏠   Inicio',     key: 'dashboard' },
-    { label: '📋   Boleta',     key: 'boleta'    },
-    { label: '🕐   Horario',    key: 'horario'   },
-    { label: '📅   Registros',  key: 'registros' },
-    { label: '✅   Entrada',    key: 'entrada'   },
-    { label: '⚙️   Ajustes',    key: 'ajustes'   },
+    { label: '🏠   Inicio', key: 'dashboard' },
+    { label: '📋   Boleta', key: 'boleta' },
+    { label: '🕐   Horario', key: 'horario' },
+    { label: '📅   Registros', key: 'registros' },
+    { label: '✅   Entrada', key: 'entrada' },
+    { label: '⚙️   Ajustes', key: 'ajustes' },
   ];
 
   return (
-    <View style={{ flex: 1, backgroundColor: '#000' }}>
+    <View style={{ flex: 1, backgroundColor: C.bg }}>
 
-      {/* BARRA SUPERIOR */}
-      <View style={styles.topBar}>
+      {/* BARRA SUPERIOR DINÁMICA */}
+      <View style={[styles.topBar, { backgroundColor: C.card, borderBottomColor: C.divider }]}>
         <TouchableOpacity onPress={openMenu} style={styles.hamburger}>
-          <View style={styles.bar} />
-          <View style={styles.bar} />
-          <View style={styles.bar} />
+          <View style={[styles.bar, { backgroundColor: C.accent }]} />
+          <View style={[styles.bar, { backgroundColor: C.accent }]} />
+          <View style={[styles.bar, { backgroundColor: C.accent }]} />
         </TouchableOpacity>
 
-        <Text style={styles.topBarTitle} numberOfLines={1}>
+        <Text style={[styles.topBarTitle, { color: C.text }]} numberOfLines={1}>
           {getTitle()}
         </Text>
 
@@ -143,12 +163,13 @@ export default function HamburgerAlumno({
         </TouchableWithoutFeedback>
       )}
 
+      {/* DRAWER (MENÚ LATERAL) DINÁMICO */}
       <Animated.View
-        style={[styles.drawer, { transform: [{ translateX: drawerAnim }] }]}
+        style={[styles.drawer, { backgroundColor: C.card, borderRightColor: C.divider, transform: [{ translateX: drawerAnim }] }]}
       >
-        <View style={styles.drawerHeader}>
-          <Text style={styles.drawerName}>{nombreCompleto}</Text>
-          <Text style={styles.drawerControl}>
+        <View style={[styles.drawerHeader, { borderBottomColor: C.divider }]}>
+          <Text style={[styles.drawerName, { color: C.text }]}>{nombreCompleto}</Text>
+          <Text style={[styles.drawerControl, { color: C.textMuted }]}>
             {numControl} · {grupo}
           </Text>
         </View>
@@ -158,14 +179,15 @@ export default function HamburgerAlumno({
             key={item.key}
             style={[
               styles.drawerItem,
-              activeTab === item.key && styles.drawerItemActive,
+              activeTab === item.key && { backgroundColor: C.pillCtrlBg, borderLeftColor: C.accent },
             ]}
             onPress={() => navigateTo(item.key)}
           >
             <Text
               style={[
                 styles.drawerItemText,
-                activeTab === item.key && styles.drawerItemTextActive,
+                { color: C.textMuted },
+                activeTab === item.key && { color: C.text, fontWeight: '700' },
               ]}
             >
               {item.label}
@@ -183,29 +205,23 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    backgroundColor: '#111',
     paddingTop: 50,
     paddingBottom: 14,
     paddingHorizontal: 16,
     borderBottomWidth: 1,
-    borderBottomColor: '#222',
   },
   hamburger: {
     width: 44,
     height: 44,
     justifyContent: 'center',
     gap: 5,
-    paddingLeft: 4,
   },
   bar: {
     width: 24,
-    height: 2,
-    backgroundColor: '#9e2323',
+    height: 3,
     borderRadius: 2,
-    marginBottom: 5,
   },
   topBarTitle: {
-    color: '#fff',
     fontSize: 18,
     fontWeight: '700',
     flex: 1,
@@ -226,45 +242,31 @@ const styles = StyleSheet.create({
     left: 0,
     width: DRAWER_WIDTH,
     height: '100%',
-    backgroundColor: '#111',
     zIndex: 20,
     paddingTop: 60,
     borderRightWidth: 1,
-    borderRightColor: '#222',
   },
   drawerHeader: {
     paddingHorizontal: 20,
     paddingBottom: 24,
     borderBottomWidth: 1,
-    borderBottomColor: '#222',
     marginBottom: 10,
   },
   drawerName: {
-    color: '#fff',
     fontSize: 16,
     fontWeight: '700',
   },
   drawerControl: {
-    color: '#666',
     fontSize: 12,
     marginTop: 4,
   },
   drawerItem: {
     paddingVertical: 16,
     paddingHorizontal: 20,
-    borderLeftWidth: 3,
+    borderLeftWidth: 4,
     borderLeftColor: 'transparent',
   },
-  drawerItemActive: {
-    borderLeftColor: '#9e2323',
-    backgroundColor: '#1a1a1a',
-  },
   drawerItemText: {
-    color: '#aaa',
     fontSize: 15,
-  },
-  drawerItemTextActive: {
-    color: '#fff',
-    fontWeight: '700',
   },
 });

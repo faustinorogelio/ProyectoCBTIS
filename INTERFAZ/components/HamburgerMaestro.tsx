@@ -1,5 +1,5 @@
 // ============================================================
-// COMPONENTE REUTILIZABLE: HamburgerMaestro
+// COMPONENTE REUTILIZABLE: HamburgerMaestro (DARK/LIGHT MODE)
 // components/HamburgerMaestro.tsx
 // ============================================================
 import React, { useState, useRef } from 'react';
@@ -11,11 +11,37 @@ import {
   Animated,
   TouchableWithoutFeedback,
   Dimensions,
+  useColorScheme, // Importar para detectar el tema
 } from 'react-native';
 import { useRouter, usePathname } from 'expo-router';
 
 const DRAWER_WIDTH = 260;
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
+
+// ─── PALETAS DE COLORES ────────────────────────────────────────
+const light = {
+  bg:              '#FDFCFB',
+  card:            '#FFFFFF',
+  cardBorder:      '#E8E4E0',
+  accent:          '#69152B', // Guinda institucional
+  text:            '#2D2D2D',
+  textMuted:       '#6B6B6B',
+  divider:         '#E8E4E0',
+  pillBg:          '#F5E8EB',
+  overlay:         'rgba(0,0,0,0.4)',
+};
+
+const dark = {
+  bg:              '#0a0a0a',
+  card:            '#121212',
+  cardBorder:      '#1a1a1a',
+  accent:          '#9e2323', // Rojo vibrante
+  text:            '#FFFFFF',
+  textMuted:       '#555555',
+  divider:         '#1a1a1a',
+  pillBg:          '#1a0a0a',
+  overlay:         'rgba(0,0,0,0.7)',
+};
 
 interface HamburgerMaestroProps {
   n: string;
@@ -38,6 +64,10 @@ export default function HamburgerMaestro({
   const drawerAnim = useRef(new Animated.Value(-DRAWER_WIDTH)).current;
   const router = useRouter();
   const pathname = usePathname();
+
+  // Detección de esquema de color
+  const scheme = useColorScheme();
+  const C = scheme === 'dark' ? dark : light;
 
   const esAdmin = String(params?.esAdmin) === '1';
 
@@ -78,7 +108,6 @@ export default function HamburgerMaestro({
 
   const navigateTo = (tab: string) => {
     closeMenu();
-
     const rutas: Record<string, string> = {
       clases:         '/opcionesMaestro/Clases',
       asistencias:    '/opcionesMaestro/Asistencias',
@@ -107,15 +136,15 @@ export default function HamburgerMaestro({
   }
 
   return (
-    <View style={{ flex: 1, backgroundColor: '#0a0a0a' }}>
-      {/* BARRA SUPERIOR */}
-      <View style={styles.topBar}>
+    <View style={{ flex: 1, backgroundColor: C.bg }}>
+      {/* BARRA SUPERIOR DINÁMICA */}
+      <View style={[styles.topBar, { backgroundColor: C.card, borderBottomColor: C.divider }]}>
         <TouchableOpacity onPress={openMenu} style={styles.hamburger}>
-          <View style={styles.bar} />
-          <View style={styles.bar} />
-          <View style={styles.bar} />
+          <View style={[styles.bar, { backgroundColor: C.accent }]} />
+          <View style={[styles.bar, { backgroundColor: C.accent }]} />
+          <View style={[styles.bar, { backgroundColor: C.accent }]} />
         </TouchableOpacity>
-        <Text style={styles.topBarLabel}>CBTis 149</Text>
+        <Text style={[styles.topBarLabel, { color: C.accent }]}>CBTis 149</Text>
         <View style={{ width: 44 }} />
       </View>
 
@@ -123,46 +152,72 @@ export default function HamburgerMaestro({
 
       {menuOpen && (
         <TouchableWithoutFeedback onPress={closeMenu}>
-          <View style={styles.overlay} />
+          <View style={[styles.overlay, { backgroundColor: C.overlay }]} />
         </TouchableWithoutFeedback>
       )}
 
-      {/* DRAWER LATERAL */}
-      <Animated.View style={[styles.drawer, { transform: [{ translateX: drawerAnim }] }]}>
-        <View style={styles.drawerHeader}>
-          <Text style={[styles.drawerRole, esAdmin && { color: '#3498db' }]}>
+      {/* DRAWER LATERAL DINÁMICO */}
+      <Animated.View style={[
+        styles.drawer, 
+        { 
+            backgroundColor: C.card, 
+            borderRightColor: C.divider, 
+            transform: [{ translateX: drawerAnim }] 
+        }
+      ]}>
+        <View style={[styles.drawerHeader, { borderBottomColor: C.divider }]}>
+          <Text style={[
+            styles.drawerRole, 
+            esAdmin ? { color: '#3498db' } : { color: C.accent }
+          ]}>
             {esAdmin ? '🛡️ Administrador' : '👨‍🏫 Maestro'}
           </Text>
-          <Text style={styles.drawerName}>{n} {ap}</Text>
-          <View style={[styles.drawerBadge, esAdmin && { borderColor: '#3498db' }]}>
-            <Text style={[styles.drawerBadgeText, esAdmin && { color: '#3498db' }]}>
+          <Text style={[styles.drawerName, { color: C.text }]}>{n} {ap}</Text>
+          
+          <View style={[
+            styles.drawerBadge, 
+            { backgroundColor: C.pillBg, borderColor: esAdmin ? '#3498db' : C.accent }
+          ]}>
+            <Text style={[
+                styles.drawerBadgeText, 
+                { color: esAdmin ? '#3498db' : C.accent }
+            ]}>
               Emp. {numEmpleado}
             </Text>
           </View>
-          {materia && !esAdmin ? <Text style={styles.drawerMateria}>{materia}</Text> : null}
+          
+          {materia && !esAdmin ? (
+            <Text style={[styles.drawerMateria, { color: C.textMuted }]}>{materia}</Text>
+          ) : null}
         </View>
 
-        {menuItems.map((item) => (
-          <TouchableOpacity
-            key={item.key}
-            style={[
-              styles.drawerItem,
-              activeTab === item.key && styles.drawerItemActive,
-              activeTab === 'admin' && item.key === 'admin' && { backgroundColor: '#0a1a2a', borderLeftColor: '#3498db' }
-            ]}
-            onPress={() => navigateTo(item.key)}
-          >
-            <Text
+        {menuItems.map((item) => {
+          const isItemAdmin = item.key === 'admin';
+          const isActive = activeTab === item.key;
+          
+          return (
+            <TouchableOpacity
+              key={item.key}
               style={[
-                styles.drawerItemText,
-                activeTab === item.key && styles.drawerItemTextActive,
-                activeTab === 'admin' && item.key === 'admin' && { color: '#3498db' }
+                styles.drawerItem,
+                isActive && { borderLeftColor: isItemAdmin ? '#3498db' : C.accent, backgroundColor: C.pillBg },
+                isActive && isItemAdmin && { backgroundColor: '#0a1a2a' }
               ]}
+              onPress={() => navigateTo(item.key)}
             >
-              {item.label}
-            </Text>
-          </TouchableOpacity>
-        ))}
+              <Text
+                style={[
+                  styles.drawerItemText,
+                  { color: C.textMuted },
+                  isActive && { color: C.text, fontWeight: '700' },
+                  isActive && isItemAdmin && { color: '#3498db' }
+                ]}
+              >
+                {item.label}
+              </Text>
+            </TouchableOpacity>
+          );
+        })}
       </Animated.View>
     </View>
   );
@@ -173,20 +228,18 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    backgroundColor: '#0a0a0a',
     paddingTop: 50,
     paddingBottom: 14,
     paddingHorizontal: 16,
     borderBottomWidth: 1,
-    borderBottomColor: '#1a1a1a',
   },
   topBarLabel: {
     fontSize: 10,
     letterSpacing: 4,
-    color: '#9e2323',
     textTransform: 'uppercase',
     flex: 1,
     textAlign: 'center',
+    fontWeight: '700',
   },
   hamburger: {
     width: 44,
@@ -197,7 +250,6 @@ const styles = StyleSheet.create({
   bar: {
     width: 22,
     height: 2,
-    backgroundColor: '#9e2323',
     borderRadius: 2,
     marginBottom: 5,
   },
@@ -206,7 +258,6 @@ const styles = StyleSheet.create({
     top: 0, left: 0,
     width: SCREEN_WIDTH,
     height: '100%',
-    backgroundColor: 'rgba(0,0,0,0.65)',
     zIndex: 10,
   },
   drawer: {
@@ -214,28 +265,24 @@ const styles = StyleSheet.create({
     top: 0, left: 0,
     width: DRAWER_WIDTH,
     height: '100%',
-    backgroundColor: '#0d0d0d',
     zIndex: 20,
     paddingTop: 60,
     borderRightWidth: 1,
-    borderRightColor: '#1a1a1a',
   },
   drawerHeader: {
     paddingHorizontal: 20,
     paddingBottom: 24,
     borderBottomWidth: 1,
-    borderBottomColor: '#1a1a1a',
     marginBottom: 10,
   },
   drawerRole: {
-    color: '#9e2323',
     fontSize: 10,
     letterSpacing: 2,
     textTransform: 'uppercase',
     marginBottom: 6,
+    fontWeight: '700',
   },
   drawerName: {
-    color: '#fff',
     fontSize: 16,
     fontWeight: '900',
     fontStyle: 'italic',
@@ -243,40 +290,27 @@ const styles = StyleSheet.create({
   },
   drawerBadge: {
     alignSelf: 'flex-start',
-    backgroundColor: '#1a0a0a',
     borderWidth: 1,
-    borderColor: '#9e2323',
     borderRadius: 20,
     paddingHorizontal: 10,
     paddingVertical: 3,
     marginBottom: 6,
   },
   drawerBadgeText: {
-    color: '#9e2323',
     fontSize: 11,
     fontWeight: '700',
   },
   drawerMateria: {
-    color: '#555',
     fontSize: 12,
     marginTop: 2,
   },
   drawerItem: {
     paddingVertical: 16,
     paddingHorizontal: 20,
-    borderLeftWidth: 3,
+    borderLeftWidth: 4,
     borderLeftColor: 'transparent',
   },
-  drawerItemActive: {
-    borderLeftColor: '#9e2323',
-    backgroundColor: '#1a0a0a',
-  },
   drawerItemText: {
-    color: '#555',
     fontSize: 14,
-  },
-  drawerItemTextActive: {
-    color: '#fff',
-    fontWeight: '700',
   },
 });

@@ -181,12 +181,20 @@ def ingresarMaestro():
 # ============================================================
 @app.route('/api/login_alumno', methods=['POST'])
 
+@app.route('/api/login_alumno', methods=['POST'])
 def login_alumno():
-    datos = request.json
+    # 1. Validación de entrada segura
+    datos = request.get_json(silent=True)
+    if not datos:
+        return jsonify({"status": "error", "mensaje": "JSON inválido o vacío"}), 400
+
     no_control = datos.get("id")
     password_ingresada = datos.get("password")
  
     conexion = obtener_conexion()
+    if not conexion:
+        return jsonify({"status": "error", "mensaje": "Error de conexión a BD"}), 500
+
     try:
         with conexion.cursor() as cursor:
             cursor.execute(
@@ -204,20 +212,21 @@ def login_alumno():
             alumno = cursor.fetchone()
  
             if alumno:
-                if alumno[8] == password_ingresada:
-
-                    cursor.execute("SELECT token FROM tokens_alumnos WHERE no_control = %s", (no_control,))
-                    token_res = cursor.fetchone()
+                # alumno[8] es la contraseña en tu SELECT
+                if str(alumno[8]) == str(password_ingresada):
                     
-                    if token_res:
-                        token_expo = token_res[0]
-                        nombre_alumno = alumno[2]
-                        # Disparamos la notificación de bienvenida
-                        enviar_notificacion_expo(
-                            token_expo, 
-                            "¡Hola de nuevo!", 
-                            f"{nombre_alumno}, has iniciado sesión correctamente."
-                        )
+                    # Intentar enviar notificación sin bloquear el login
+                    try:
+                        cursor.execute("SELECT push_token FROM estudiante WHERE no_control = %s", (no_control,))
+                        token_res = cursor.fetchone()
+                        if token_res and token_res[0]:
+                            enviar_notificacion_expo(
+                                token_res[0], 
+                                "¡Hola de nuevo!", 
+                                f"{alumno[2]}, has iniciado sesión correctamente."
+                            )
+                    except Exception as notify_err:
+                        print(f"Error ignores de notificación: {notify_err}")
 
                     return jsonify({
                         "id": alumno[0],
@@ -235,6 +244,7 @@ def login_alumno():
             else:
                 return jsonify({"status": "error", "mensaje": "Número de control no registrado"}), 404
     except Exception as e:
+        print(f"Error real en Python: {e}") # Esto saldrá en los logs de Railway
         return jsonify({"status": "error", "mensaje": str(e)}), 500
     finally:
         conexion.close()

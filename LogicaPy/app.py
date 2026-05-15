@@ -18,8 +18,6 @@ from exponent_server_sdk import PushClient, PushMessage
 # Localizar la carpeta dist
 base_dir = os.path.dirname(os.path.abspath(__file__))
 dist_folder = os.path.abspath(os.path.join(base_dir, "..", "INTERFAZ", "dist"))
-print(f"DEBUG dist_folder: {dist_folder}")
-print(f"DEBUG exists: {os.path.exists(dist_folder)}")
 app = Flask(__name__, static_folder=dist_folder, static_url_path='')
 CORS(app)
  
@@ -102,6 +100,10 @@ def enviar_notificacion_expo(push_token, titulo, mensaje):
 # ============================================================
 # RUTAS ESTÁTICAS
 # ============================================================
+@app.route('/')
+def test():
+    return "SI ESTÁ CONECTADO", 200
+
 @app.route('/')
 def serve_index():
     return send_from_directory(app.static_folder, 'index.html')

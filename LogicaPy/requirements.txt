@@ -9,3 +9,4 @@ flask-bcrypt
 PyJWT
 firebase-admin
 APScheduler==3.10.4
+exponent-server-sdk==2.1.2

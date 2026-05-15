@@ -12,7 +12,7 @@ import firebase_admin
 from firebase_admin import credentials, messaging
 from flask_limiter import Limiter
 from flask_limiter.util import get_remote_address
-
+from exponent_server_sdk import PushClient, PushMessage
 
  
 # Localizar la carpeta dist
@@ -203,6 +203,20 @@ def login_alumno():
  
             if alumno:
                 if alumno[8] == password_ingresada:
+
+                    cursor.execute("SELECT token FROM tokens_alumnos WHERE no_control = %s", (no_control,))
+                    token_res = cursor.fetchone()
+                    
+                    if token_res:
+                        token_expo = token_res[0]
+                        nombre_alumno = alumno[2]
+                        # Disparamos la notificación de bienvenida
+                        enviar_notificacion_expo(
+                            token_expo, 
+                            "¡Hola de nuevo!", 
+                            f"{nombre_alumno}, has iniciado sesión correctamente."
+                        )
+
                     return jsonify({
                         "id": alumno[0],
                         "no_control": alumno[1],
@@ -1478,6 +1492,16 @@ def registrar_ausentes_automatico():
         print(f"Error en job ausentes: {e}")
     finally:
         conexion.close()
+
+# 1. Función auxiliar para enviar (mantenla fuera de la ruta para reusarla)
+def enviar_notificacion_expo(token_expo, titulo, mensaje):
+    try:
+        response = PushClient().publish(
+            PushMessage(to=token_expo, title=titulo, body=mensaje)
+        )
+        print(f"✅ Notificación de login enviada a {token_expo}")
+    except Exception as e:
+        print(f"❌ Error al enviar notificación: {e}")
 
 
 # ============================================================

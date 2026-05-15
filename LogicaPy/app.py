@@ -24,7 +24,7 @@ CORS(app)
 # Reemplaza tu función get_user_identifier por esta:
 def get_user_identifier():
     # Para el login, usamos solo la IP para no interferir con la lectura del JSON
-    if request.path in ['/api/login_alumno', '/api/login_maestro']:
+    if request.path in ['/api/login_alumno/', '/api/login_maestro/']:
         return get_remote_address()
     
     # Para otras rutas que usen el Header

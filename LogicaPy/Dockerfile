@@ -2,13 +2,11 @@ FROM python:3.9-slim
 
 WORKDIR /app
 
-# Instalamos dependencias primero para aprovechar el cache de Docker
-COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
-
-# Copiamos el resto del código
+# Copiamos todo el contenido del repo (ahora sí incluye INTERFAZ y LogicaPy)
 COPY . .
 
-# CAMBIO CLAVE: Usamos Gunicorn en lugar de "python app.py"
-# Railway ignora el puerto 5000 y asigna uno dinámico en la variable $PORT
+# Instalamos las librerías usando la ruta correcta
+RUN pip install --no-cache-dir -r LogicaPy/requirements.txt
+
+# El comando de arranque debe apuntar a la carpeta LogicaPy
 CMD ["gunicorn", "--bind", "0.0.0.0:8080", "app:app"]

@@ -130,16 +130,22 @@ export default function LoginScreen() {
     }
 
     setLoading(true);
+    
+
 
     try {
-      const endpoint = esMaestro ? `/api/login_maestro/` : `/api/login_alumno/`;
+      const endpoint = esMaestro ? `/api/login_maestro` : `/api/login_alumno`;
 
-      const response = await fetchApi(`${API_URL}${endpoint}`, {
-        method: "POST",
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ id: usuarioID, password: password })
-      });
+      
+        const response = await fetch(`https://proyectocbtis-production.up.railway.app/api/login_alumno`, {
+          method: "POST",
+          headers: { 
+            'Accept': 'application/json',
+            'Content-Type': 'application/json; charset=utf-8' // Agrega el charset
+          },
+          body: JSON.stringify({ id: usuarioID, password: password }),
 
+        });
       if (!response) {
         setLoading(false);
         return;
@@ -209,10 +215,11 @@ export default function LoginScreen() {
         });
       }
 
-    } catch (error) {
+    } catch (error: any) {
       setLoading(false);
-      setErrorMsg("Error de conexión. Revisa el servidor.");
-      console.error(error);
+  // ESTO TE DIRÁ EL ERROR REAL EN LA PANTALLA DEL CELULAR:
+  setErrorMsg(`Error: ${error.message} || ${JSON.stringify(error)}`);
+  console.error(error);
     }
   };
 
@@ -264,7 +271,7 @@ export default function LoginScreen() {
             Al acceder a esta plataforma, el usuario acepta los siguientes términos:{"\n\n"}
             <Text style={{ fontWeight: 'bold' }}>1. Privacidad de Datos:</Text> El CBTis 149 protegerá su información académica conforme a la ley vigente.{"\n\n"}
             <Text style={{ fontWeight: 'bold' }}>2. Uso Académico:</Text> Herramienta exclusiva para consulta escolar; prohibido su uso ajeno a la institución.{"\n\n"}
-            <Text style={{ fontWeight: 'bold' }}>3. Responsabilidad:</Text> La cuenta es personal. El usuario es responsable de la confidencialidad de su contraseña.{"\n\n"}
+            <Text style={{ fontWeight: 'bold' }}>3. Responsabilidad:</Text> La cuenta es personal. El usuario es responsable de la confidencialidad de su contraseña eskeeeeeeeeeeeeeeeeeeler namiwodnoawud.{"\n\n"}
             <Text style={{ fontWeight: 'bold', color: C.accent }}>4. Sanciones y Monitoreo:</Text>
             {"\n"}El CBTis 149 se reserva el derecho de registrar las direcciones IP y el historial de acceso para garantizar la seguridad. Cualquier intento de vulnerar el sistema, realizar consultas no autorizadas o hacer un uso indebido de la información será motivo de suspensión inmediata de la cuenta y se aplicarán las sanciones administrativas o legales correspondientes conforme al reglamento interno de la institución.
           </Text>

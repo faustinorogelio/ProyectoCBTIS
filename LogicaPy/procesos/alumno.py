@@ -4,7 +4,7 @@
 from conexiones.conexion import obtener_conexion
 from flask import Blueprint, jsonify, request, send_file
 from procesos.notis import *
-from generarqr import *
+from procesos.generarqr import *
 from datetime import datetime
 import io
 from apscheduler.schedulers.background import BackgroundScheduler

@@ -8,8 +8,8 @@ from procesos.generarqr import *
 from datetime import datetime
 import io
 from apscheduler.schedulers.background import BackgroundScheduler
+from procesos.blueprint import *
 
-api_bp = Blueprint('api', __name__)
 
 
 # ============================================================

@@ -3,8 +3,9 @@ from flask import  Blueprint, jsonify,  request
 import requests
 from firebase_admin import messaging
 from exponent_server_sdk import PushClient, PushMessage
+from procesos.blueprint import *
 
-api_bp = Blueprint('api', __name__)
+
 
 
 @api_bp.route('/api/guardar_token', methods=['POST'])

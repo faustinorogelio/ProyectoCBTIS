@@ -365,5 +365,70 @@ def cambiar_contrasena_maestro():
     finally:
         conexion.close()
 
+# ============================================================
+# GRUPOS Y ALUMNOS DE UN MAESTRO — OBTENER (para Excel)
+# ============================================================
+@api_bp.route('/api/maestro/grupos/<int:maestro_id>', methods=['GET'])
+def obtener_grupos_maestro(maestro_id):
+    conexion = obtener_conexion()
+    if not conexion:
+        return jsonify({"status": "error", "mensaje": "Error de conexión a BD"}), 500
 
+    try:
+        with conexion.cursor() as cursor:
+            # La consulta une: clases -> grupo -> estudiante
+            sql = """
+                SELECT 
+                    g.id_grupo,
+                    g.grupo AS grupo_nombre,
+                    g.aula,
+                    e.no_control,
+                    e.nombre AS alumno_nombre,
+                    e.ap_paterno,
+                    e.ap_materno,
+                    g.especialidad
+                FROM clases c
+                INNER JOIN grupo g ON c.id_grupo = g.id_grupo
+                INNER JOIN estudiante e ON e.id_grupo = g.id_grupo
+                WHERE c.maestro_id = %s
+                ORDER BY g.grupo ASC, e.ap_paterno ASC, e.ap_materno ASC
+            """
+            cursor.execute(sql, (maestro_id,))
+            filas = cursor.fetchall()
+
+            grupos_dict = {}
+            for r in filas:
+                id_grupo     = r[0]
+                grupo_nombre = r[1]
+                aula         = r[2]
+                no_control   = r[3]
+                al_nombre    = r[4]
+                ap_paterno   = r[5]
+                ap_materno   = r[6]
+                especialidad = r[7]
+
+                if id_grupo not in grupos_dict:
+                    grupos_dict[id_grupo] = {
+                        "grupo_id": id_grupo,
+                        "grupo_nombre": grupo_nombre,
+                        "aula": aula,
+                        "alumnos": []
+                    }
+
+                grupos_dict[id_grupo]["alumnos"].append({
+                    "no_control": no_control,
+                    "nombre": al_nombre,
+                    "ap_paterno": ap_paterno,
+                    "ap_materno": ap_materno,
+                    "especialidad": especialidad
+                })
+
+            resultado = list(grupos_dict.values())
+            return jsonify(resultado), 200
+
+    except Exception as e:
+        print(f"Error en /api/maestro/grupos: {e}")
+        return jsonify({"status": "error", "mensaje": str(e)}), 500
+    finally:
+        conexion.close()
 

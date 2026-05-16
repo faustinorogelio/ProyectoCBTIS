@@ -20,6 +20,8 @@ const light = {
   text:            '#2D2D2D',
   textMuted:       '#6B6B6B',
   rowAlt:          '#F9F7F5',
+  pillMateriaBg:   '#F5E8EB',
+  pillMateriaTxt:  '#69152B',
 };
 
 const dark = {
@@ -29,7 +31,9 @@ const dark = {
   accent:          '#9e2323', // Rojo vibrante
   text:            '#FFFFFF',
   textMuted:       '#AAAAAA',
-  rowAlt:          '#111111',
+  rowAlt:          '#161616',
+  pillMateriaBg:   '#2A1014',
+  pillMateriaTxt:  '#CF6679',
 };
 
 export default function VerGrupo() {
@@ -37,7 +41,6 @@ export default function VerGrupo() {
   const [loading, setLoading] = useState(true);
   const [grupos, setGrupos] = useState<any[]>([]);
   
-  // Estado para controlar qué grupo se está visualizando en pantalla
   const [grupoSeleccionado, setGrupoSeleccionado] = useState<any | null>(null);
   
   const scheme = useColorScheme();
@@ -47,7 +50,7 @@ export default function VerGrupo() {
   const numEmpleado = String(params.numEmpleado ?? params.id ?? '');
   const n = String(params.nombre ?? '');
   const ap = String(params.apellido ?? '');
-  const materia = params.materia ? String(params.materia) : undefined;
+  const materiaGlobal = params.materia ? String(params.materia) : undefined;
 
   useEffect(() => {
     setHasMounted(true);
@@ -65,8 +68,7 @@ export default function VerGrupo() {
     if (numEmpleado) cargarGruposYAlumnos();
   }, [numEmpleado]);
 
-  // Función para exportar a Excel (Mantiene tu lógica Web compatible)
-  const descargarExcel = (grupoNombre: string, listaAlumnos: any[]) => {
+  const descargarExcel = (grupoNombre: string, materiaNombre: string, listaAlumnos: any[]) => {
     if (!listaAlumnos || listaAlumnos.length === 0) {
       Alert.alert("Aviso", "Este grupo no contiene alumnos inscritos.");
       return;
@@ -78,7 +80,7 @@ export default function VerGrupo() {
         <body>
           <table border="1">
             <tr style="background-color: #69152B; color: #FFFFFF; font-weight: bold;">
-              <th colspan="3" style="font-size: 16px; padding: 10px;">LISTA DE ASISTENCIA - GRUPO: ${grupoNombre}</th>
+              <th colspan="3" style="font-size: 15px; padding: 10px;">LISTA DE ASISTENCIA - GRUPO: ${grupoNombre} (${materiaNombre})</th>
             </tr>
             <tr style="background-color: #E8E4E0; font-weight: bold;">
               <th style="width: 150px;">Número de Control</th>
@@ -119,13 +121,12 @@ export default function VerGrupo() {
   );
 
   return (
-    <HamburgerMaestro n={n} ap={ap} numEmpleado={numEmpleado} materia={materia} params={params}>
+    <HamburgerMaestro n={n} ap={ap} numEmpleado={numEmpleado} materia={materiaGlobal} params={params}>
       <ScrollView contentContainerStyle={[styles.container, { backgroundColor: C.bg }]}>
         
         {/* VISTA 1: DETALLE DEL GRUPO SELECCIONADO */}
         {grupoSeleccionado ? (
           <View>
-            {/* Encabezado de Navegación Interna */}
             <TouchableOpacity 
               style={styles.backBtn} 
               onPress={() => setGrupoSeleccionado(null)}
@@ -135,20 +136,31 @@ export default function VerGrupo() {
 
             <View style={styles.headerRow}>
               <Text style={[styles.title, { color: C.text }]}>👥 {grupoSeleccionado.grupo_nombre}</Text>
+              
+              {/* Etiqueta de la materia en los detalles superiores */}
+              <View style={[styles.pillMateria, { backgroundColor: C.pillMateriaBg, borderColor: C.accent }]}>
+                <Text style={[styles.pillMateriaText, { color: C.pillMateriaTxt }]}>
+                  📖 {grupoSeleccionado.materia || grupoSeleccionado.materia_nombre || materiaGlobal || 'Clase Asignada'}
+                </Text>
+              </View>
+
               <Text style={[styles.subtitle, { color: C.textMuted }]}>
                 Aula: {grupoSeleccionado.aula || 'N/A'} | {grupoSeleccionado.alumnos.length} Alumnos
               </Text>
             </View>
 
-            {/* Botón de descarga rápido para este grupo */}
             <TouchableOpacity 
               style={[styles.actionExcelBtn, { backgroundColor: C.accent }]} 
-              onPress={() => descargarExcel(grupoSeleccionado.grupo_nombre, grupoSeleccionado.alumnos)}
+              onPress={() => descargarExcel(
+                grupoSeleccionado.grupo_nombre, 
+                grupoSeleccionado.materia || grupoSeleccionado.materia_nombre || 'Asignatura', 
+                grupoSeleccionado.alumnos
+              )}
             >
               <Text style={styles.actionExcelBtnText}>EXPORTAR LISTA A EXCEL 📥</Text>
             </TouchableOpacity>
 
-            {/* TABLA DE ALUMNOS EN PANTALLA */}
+            {/* TABLA DE ALUMNOS */}
             <View style={[styles.table, { borderColor: C.cardBorder }]}>
               <View style={[styles.tableRow, { backgroundColor: C.accent }]}>
                 <Text style={[styles.tableCell, styles.tableHeaderText, { flex: 1.5, textAlign: 'left' }]}>No. Control</Text>
@@ -178,7 +190,7 @@ export default function VerGrupo() {
           <View>
             <View style={styles.headerRow}>
               <Text style={[styles.title, { color: C.text }]}>🏫 Mis Grupos</Text>
-              <Text style={[styles.subtitle, { color: C.textMuted }]}>Selecciona un grupo para ver sus alumnos o descargar la lista.</Text>
+              <Text style={[styles.subtitle, { color: C.textMuted }]}>Selecciona un grupo para gestionar la lista o exportar reportes.</Text>
             </View>
 
             {grupos.length === 0 ? (
@@ -195,7 +207,15 @@ export default function VerGrupo() {
                 >
                   <View style={styles.groupInfo}>
                     <Text style={[styles.groupTitle, { color: C.accent }]}>Grupo: {item.grupo_nombre}</Text>
-                    <Text style={[styles.groupDetail, { color: C.text }]}>Aula: <Text style={{ fontWeight: '700' }}>{item.aula || 'N/A'}</Text></Text>
+                    
+                    {/* Indicador de Materia por Tarjeta */}
+                    <Text style={[styles.groupDetail, { color: C.text }]}>
+                      Asignatura: <Text style={{ fontWeight: '700', fontStyle: 'italic' }}>
+                        {item.materia || item.materia_nombre || materiaGlobal || 'Clase Asignada'}
+                      </Text>
+                    </Text>
+
+                    <Text style={[styles.groupDetail, { color: C.text }]}>Aula: <Text style={{ fontWeight: '600' }}>{item.aula || 'N/A'}</Text></Text>
                     <Text style={[styles.groupDetail, { color: C.textMuted }]}>{item.alumnos ? item.alumnos.length : 0} Alumnos asignados</Text>
                   </View>
                   <Text style={{ fontSize: 18, color: C.textMuted }}>➔</Text>
@@ -215,9 +235,9 @@ export default function VerGrupo() {
 
 const styles = StyleSheet.create({
   container: { flexGrow: 1, padding: 20, paddingBottom: 60 },
-  headerRow: { marginBottom: 20 },
+  headerRow: { marginBottom: 20, gap: 4 },
   title: { fontSize: 22, fontWeight: '800' },
-  subtitle: { fontSize: 12, marginTop: 4, fontWeight: '500' },
+  subtitle: { fontSize: 12, marginTop: 2, fontWeight: '500' },
   backBtn: { marginBottom: 15, alignSelf: 'flex-start', paddingVertical: 4 },
   backBtnText: { fontSize: 14, fontWeight: '700' },
   emptyContainer: { padding: 40, alignItems: 'center' },
@@ -233,9 +253,21 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     elevation: 1,
   },
-  groupInfo: { flex: 1 },
-  groupTitle: { fontSize: 18, fontWeight: '800', marginBottom: 4 },
-  groupDetail: { fontSize: 13, marginBottom: 2 },
+  groupInfo: { flex: 1, gap: 2 },
+  groupTitle: { fontSize: 18, fontWeight: '800', marginBottom: 2 },
+  groupDetail: { fontSize: 13 },
+  
+  // Estilo de la píldora de materia superior
+  pillMateria: {
+    alignSelf: 'flex-start',
+    paddingHorizontal: 12,
+    paddingVertical: 4,
+    borderRadius: 20,
+    borderWidth: 1,
+    marginVertical: 6,
+  },
+  pillMateriaText: { fontSize: 11, fontWeight: '700' },
+
   actionExcelBtn: {
     width: '100%',
     paddingVertical: 12,

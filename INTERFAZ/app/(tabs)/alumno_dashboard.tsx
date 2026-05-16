@@ -1,15 +1,15 @@
 // ============================================================
-// BLOQUE 1: IMPORTACIONES
+// app/(tabs)/dashboard_alumno.tsx — CON HISTORIAL DE NOTIFICACIONES
 // ============================================================
 import React, { useState, useEffect } from 'react';
 import {
   View, Text, Image, StyleSheet,
-  TouchableOpacity, ScrollView,useColorScheme,
+  TouchableOpacity, ScrollView, useColorScheme,
 } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import HamburgerAlumno from '../../components/HamburgerAlumno';
 
-// ─── MODO CLARO — imagen 1 ────────────────────────────────────────────────────
+// ─── MODO CLARO ────────────────────────────────────────────────────
 const light = {
   bg:              '#FDFCFB',
   card:            '#FFFFFF',
@@ -37,9 +37,14 @@ const light = {
   logoutBorder:    '#E8E4E0',
   logoutText:      '#B0A8A0',
   heroLine:        '#69152B',
+  // Nuevos para alertas
+  noticeRedBg:     'rgba(176,40,40,0.05)',
+  noticeRedText:   '#B02828',
+  noticeBlueBg:    'rgba(40,116,176,0.05)',
+  noticeBlueText:  '#2874B0',
 };
 
-// ─── MODO OSCURO — imagen 2 ────────────────────────────────────────────────────
+// ─── MODO OSCURO ────────────────────────────────────────────────────
 const dark = {
   bg:              '#121212',
   card:            '#1E1014',
@@ -67,6 +72,11 @@ const dark = {
   logoutBorder:    '#2A1A1E',
   logoutText:      '#4A3A3E',
   heroLine:        '#8C1C39',
+  // Nuevos para alertas
+  noticeRedBg:     'rgba(239,102,119,0.08)',
+  noticeRedText:   '#CF6679',
+  noticeBlueBg:    'rgba(52,152,219,0.08)',
+  noticeBlueText:  '#3498db',
 };
 
 export default function DashboardAlumno() {
@@ -79,32 +89,32 @@ export default function DashboardAlumno() {
   const [hasMounted, setHasMounted] = useState(false);
   const [aleatorio, setAleatorio]   = useState('');
   const [fotoError, setFotoError]   = useState(false);
+  const [mostrarNotificaciones, setMostrarNotificaciones] = useState(false); // <--- Controla el cajón de avisos
   const params = useLocalSearchParams();
   const router = useRouter();
 
   // ============================================================
   // BLOQUE 3: PARÁMETROS
   // ============================================================
-  const numControl = Array.isArray(params.numControl)
-    ? params.numControl[0] : params.numControl;
-  const nombre = (Array.isArray(params.nombre)
-    ? params.nombre[0] : params.nombre) || '';
-  const apellido_paterno = (Array.isArray(params.apellido_paterno)
-    ? params.apellido_paterno[0] : params.apellido_paterno)
-    || (Array.isArray(params.ap_pat) ? params.ap_pat[0] : params.ap_pat) || '';
-  const apellido_materno = (Array.isArray(params.apellido_materno)
-    ? params.apellido_materno[0] : params.apellido_materno)
-    || (Array.isArray(params.ap_mat) ? params.ap_mat[0] : params.ap_mat) || '';
+  const numControl = Array.isArray(params.numControl) ? params.numControl[0] : params.numControl;
+  const nombre = (Array.isArray(params.nombre) ? params.nombre[0] : params.nombre) || '';
+  const apellido_paterno = (Array.isArray(params.apellido_paterno) ? params.apellido_paterno[0] : params.apellido_paterno) || (Array.isArray(params.ap_pat) ? params.ap_pat[0] : params.ap_pat) || '';
+  const apellido_materno = (Array.isArray(params.apellido_materno) ? params.apellido_materno[0] : params.apellido_materno) || (Array.isArray(params.ap_mat) ? params.ap_mat[0] : params.ap_mat) || '';
   const grupo = Array.isArray(params.grupo) ? params.grupo[0] : params.grupo;
   const aula = Array.isArray(params.aula) ? params.turno[0] : params.aula;
+  const sampleTurno = Array.isArray(params.turno) ? params.turno[0] : params.turno;
   const especialidad = Array.isArray(params.especialidad) ? params.especialidad[0] : params.especialidad;
   const nombreCompleto = `${nombre} ${apellido_paterno} ${apellido_materno}`.trim();
   const inicial = nombre ? nombre.charAt(0).toUpperCase() : '?';
 
-  const valorRecibido = Array.isArray(params.enLaEscuela)
-    ? params.enLaEscuela[0]
-    : params.enLaEscuela;
+  const valorRecibido = Array.isArray(params.enLaEscuela) ? params.enLaEscuela[0] : params.enLaEscuela;
   const [enLaEscuela, setEnLaEscuela] = useState(String(valorRecibido) === "1");
+
+  // Base de datos local mockeada para las notificaciones (Puedes migrarla luego a un Fetch de tu API)
+  const [notificaciones, setNotificaciones] = useState([
+    { id: 1, tipo: 'urgente', titulo: 'Actualización de Credencial QR', desc: 'Recuerda que tu código de acceso se regenera dinámicamente cada 10 segundos por seguridad.', tiempo: 'Hace un momento' },
+    { id: 2, tipo: 'info', titulo: 'Mantenimiento del Sistema Biométrico', desc: 'Las checadoras del plantel entrarán en mantenimiento este viernes a las 18:00 hrs.', tiempo: 'Ayer' }
+  ]);
 
   // ============================================================
   // BLOQUE 4: EFECTO DE MONTAJE
@@ -136,11 +146,6 @@ export default function DashboardAlumno() {
 
   if (!hasMounted) return <View style={{ flex: 1, backgroundColor: C.bg }} />;
 
-  // ============================================================
-  // BLOQUE 5: URL DEL QR
-  // ============================================================
-  const qrUrl = `https://proyectocbtis-production.up.railway.app/api/get_qr/${numControl}/${aleatorio}`;
-
   return (
     <HamburgerAlumno
       nombre={nombre}
@@ -148,9 +153,7 @@ export default function DashboardAlumno() {
       numControl={numControl ?? ''}
       grupo={grupo ?? ''}
       params={{
-        ...Object.fromEntries(
-          Object.entries(params).map(([k, v]) => [k, Array.isArray(v) ? v[0] : v])
-        ),
+        ...Object.fromEntries(Object.entries(params).map(([k, v]) => [k, Array.isArray(v) ? v[0] : v])),
         especialidad: especialidad ?? '',
         aula: aula ?? '',
         nombre: nombre,
@@ -202,7 +205,7 @@ export default function DashboardAlumno() {
 
           <View style={styles.heroStats}>
             <View style={styles.hStat}>
-              <Text style={[styles.hStatNum, { color: C.text }]}>{especialidad ?? '—'}</Text>
+              <Text style={[styles.hStatNum, { color: C.text }]} numberOfLines={1}>{especialidad ?? '—'}</Text>
               <Text style={[styles.hStatLabel, { color: C.textMuted }]}>Especialidad</Text>
             </View>
             <View style={[styles.hStatSep, { backgroundColor: C.divider }]} />
@@ -212,15 +215,14 @@ export default function DashboardAlumno() {
             </View>
             <View style={[styles.hStatSep, { backgroundColor: C.divider }]} />
             <View style={styles.hStat}>
-              <Text style={[styles.hStatNum, { color: C.text }]}>{aula ?? 'Mat'}</Text>
-              <Text style={[styles.hStatLabel, { color: C.textMuted }]}>Aula</Text>
+              <Text style={[styles.hStatNum, { color: C.text }]}>{aula ?? sampleTurno ?? 'N/A'}</Text>
+              <Text style={[styles.hStatLabel, { color: C.textMuted }]}>Aula / Turno</Text>
             </View>
           </View>
         </View>
 
         {/* ══ SECCIÓN QR ══ */}
         <View style={styles.qrSection}>
-
           <View style={styles.qrTopRow}>
             <Text style={[styles.qrLabel, { color: C.textMuted }]}>Código de asistencia</Text>
             <View style={[styles.qrChip, { backgroundColor: C.chip, borderColor: C.chipBorder }]}>
@@ -245,8 +247,6 @@ export default function DashboardAlumno() {
                     }}
                     style={styles.qrImage}
                     key={`${numControl}-${aleatorio}`}
-                    onLoadStart={() => console.log("Cargando QR...")}
-                    onError={(e) => console.error("Error QR:", e.nativeEvent.error)}
                   />
                 </View>
               </View>
@@ -262,6 +262,51 @@ export default function DashboardAlumno() {
           </View>
         </View>
 
+        {/* ══ NUEVO: BOTÓN INTERACTIVO DE HISTORIAL DE NOTIFICACIONES ══ */}
+        <TouchableOpacity
+          style={[styles.notificationToggleBtn, { backgroundColor: C.card, borderColor: C.cardBorder }]}
+          onPress={() => setMostrarNotificaciones(!mostrarNotificaciones)}
+          activeOpacity={0.8}
+        >
+          <Text style={[styles.notificationToggleText, { color: C.text }]}>
+            {mostrarNotificaciones ? "⚠️ OCULTAR NOTIFICACIONES ▲" : "🔔 HISTORIAL DE NOTIFICACIONES ▼"}
+          </Text>
+          {notificaciones.length > 0 && !mostrarNotificaciones && (
+            <View style={[styles.notificationBadgeCount, { backgroundColor: C.accent }]}>
+              <Text style={styles.notificationBadgeText}>{notificaciones.length}</Text>
+            </View>
+          )}
+        </TouchableOpacity>
+
+        {/* CAJÓN DESPLEGABLE DE ALERTAS */}
+        {mostrarNotificaciones && (
+          <View style={styles.noticesSection}>
+            <Text style={[styles.noticesTitle, { color: C.textMuted }]}>Registros Recientes del Plantel</Text>
+            {notificaciones.map((item) => {
+              const esUrgente = item.tipo === 'urgente';
+              const cardBg = esUrgente ? C.noticeRedBg : C.noticeBlueBg;
+              const accentColor = esUrgente ? C.noticeRedText : C.noticeBlueText;
+
+              return (
+                <View key={item.id} style={[styles.noticeCard, { backgroundColor: cardBg, borderColor: C.cardBorder }]}>
+                  <View style={[styles.noticeAccent, { backgroundColor: accentColor }]} />
+                  <View style={[styles.noticeIcon, { backgroundColor: C.card }]}>
+                    <Text style={styles.noticeEmoji}>{esUrgente ? '⚠️' : '📢'}</Text>
+                  </View>
+                  <View style={styles.noticeBody}>
+                    <Text style={[styles.noticeLabel, { color: accentColor }]}>
+                      {esUrgente ? 'Aviso Urgente' : 'Información Escolar'}
+                    </Text>
+                    <Text style={[styles.noticeText, { color: C.text }]}>{item.titulo}</Text>
+                    <Text style={[styles.noticeSubText, { color: C.textMuted }]}>{item.desc}</Text>
+                    <Text style={[styles.noticeTime, { color: C.textMuted }]}>{item.tiempo}</Text>
+                  </View>
+                </View>
+              );
+            })}
+          </View>
+        )}
+
         {/* ══ CERRAR SESIÓN ══ */}
         <TouchableOpacity
           style={[styles.logoutButton, { borderColor: C.logoutBorder }]}
@@ -276,281 +321,80 @@ export default function DashboardAlumno() {
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flexGrow: 1,
-    padding: 16,
-    gap: 16,
-  },
-
-  // ── Hero Card ──
-  heroCard: {
-    width: '100%',
-    borderRadius: 20,
-    padding: 18,
-    borderWidth: 1,
-    overflow: 'hidden',
-    position: 'relative',
-  },
-  heroLine: {
-    position: 'absolute',
-    top: 0, left: 0, right: 0,
-    height: 3,
-    borderTopLeftRadius: 20,
-    borderTopRightRadius: 20,
-  },
-  heroCircle1: {
-    position: 'absolute',
-    top: -30, right: -30,
-    width: 120, height: 120,
-    borderRadius: 60,
-  },
-  heroCircle2: {
-    position: 'absolute',
-    bottom: -20, left: -20,
-    width: 80, height: 80,
-    borderRadius: 40,
-  },
-  heroTop: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 14,
-    marginTop: 8,
-  },
+  container: { padding: 16, gap: 16, paddingBottom: 40 },
+  heroCard: { width: '100%', borderRadius: 20, padding: 18, borderWidth: 1, overflow: 'hidden', position: 'relative' },
+  heroLine: { position: 'absolute', top: 0, left: 0, right: 0, height: 3, borderTopLeftRadius: 20, borderTopRightRadius: 20 },
+  heroCircle1: { position: 'absolute', top: -30, right: -30, width: 120, height: 120, borderRadius: 60 },
+  heroCircle2: { position: 'absolute', bottom: -20, left: -20, width: 80, height: 80, borderRadius: 40 },
+  heroTop: { flexDirection: 'row', alignItems: 'center', gap: 14, marginTop: 8 },
   avatarWrap: { position: 'relative' },
-  avatarPhoto: {
-    width: 62,
-    height: 62,
-    borderRadius: 31,
-    borderWidth: 2,
-  },
-  avatar: {
-    width: 62,
-    height: 62,
-    borderRadius: 31,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  avatarLetter: {
-    fontSize: 26,
-    fontWeight: '900',
-    color: '#fff',
-    fontStyle: 'italic',
-  },
-  avatarStatus: {
-    position: 'absolute',
-    bottom: 2, right: 2,
-    width: 12, height: 12,
-    borderRadius: 6,
-    borderWidth: 2,
-    borderColor: '#fff',
-  },
+  avatarPhoto: { width: 62, height: 62, borderRadius: 31, borderWidth: 2 },
+  avatar: { width: 62, height: 62, borderRadius: 31, justifyContent: 'center', alignItems: 'center' },
+  avatarLetter: { fontSize: 26, fontWeight: '900', color: '#fff', fontStyle: 'italic' },
+  avatarStatus: { position: 'absolute', bottom: 2, right: 2, width: 12, height: 12, borderRadius: 6, borderWidth: 2, borderColor: '#fff' },
   heroText: { flex: 1 },
-  heroTag: {
-    fontSize: 10,
-    letterSpacing: 1,
-    marginBottom: 4,
-  },
-  heroName: {
-    fontSize: 16,
-    fontWeight: '900',
-    fontStyle: 'italic',
-    marginBottom: 10,
-  },
-  pillsRow: {
-    flexDirection: 'row',
-    gap: 6,
-    flexWrap: 'wrap',
-  },
-  pillGrupo: {
-    borderWidth: 1,
-    borderRadius: 20,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-  },
+  heroTag: { fontSize: 10, letterSpacing: 1, marginBottom: 4 },
+  heroName: { fontSize: 16, fontWeight: '900', fontStyle: 'italic', marginBottom: 10 },
+  pillsRow: { flexDirection: 'row', gap: 6, flexWrap: 'wrap' },
+  pillGrupo: { borderWidth: 1, borderRadius: 20, paddingHorizontal: 10, paddingVertical: 4 },
   pillGrupoText: { fontSize: 9, fontWeight: '700', letterSpacing: 1 },
-  pillCtrl: {
-    borderWidth: 1,
-    borderRadius: 20,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-  },
+  pillCtrl: { borderWidth: 1, borderRadius: 20, paddingHorizontal: 10, paddingVertical: 4 },
   pillCtrlText: { fontSize: 9, letterSpacing: 1 },
-  heroStatsDivider: {
-    width: '100%',
-    height: 1,
-    marginVertical: 14,
-  },
-  heroStats: {
-    flexDirection: 'row',
-    justifyContent: 'space-around',
-    alignItems: 'center',
-  },
+  heroStatsDivider: { width: '100%', height: 1, marginVertical: 14 },
+  heroStats: { flexDirection: 'row', justifyContent: 'space-around', alignItems: 'center' },
   hStat: { flex: 1, alignItems: 'center' },
-  hStatNum: {
-    fontSize: 18,
-    fontWeight: '900',
-    fontStyle: 'italic',
-  },
-  hStatLabel: {
-    fontSize: 8,
-    letterSpacing: 2,
-    textTransform: 'uppercase',
-    marginTop: 3,
-  },
-  hStatSep: {
-    width: 1,
-    height: 30,
-  },
-
-  // ── Sección QR ──
-  qrSection: {
-    alignItems: 'center',
-    width: '100%',
-    gap: 14,
-    marginBottom: 16,
-  },
-  qrTopRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    width: '100%',
-  },
-  qrLabel: {
-    fontSize: 9,
-    letterSpacing: 3,
-    textTransform: 'uppercase',
-  },
-  qrChip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    borderWidth: 1,
-    borderRadius: 20,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-  },
-  chipDot: {
-    width: 6, height: 6,
-    borderRadius: 3,
-  },
+  hStatNum: { fontSize: 14, fontWeight: '900', fontStyle: 'italic', textAlign: 'center' },
+  hStatLabel: { fontSize: 8, letterSpacing: 1.5, textTransform: 'uppercase', marginTop: 3 },
+  hStatSep: { width: 1, height: 30 },
+  qrSection: { alignItems: 'center', width: '100%', gap: 14, marginBottom: 4 },
+  qrTopRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', width: '100%' },
+  qrLabel: { fontSize: 9, letterSpacing: 3, textTransform: 'uppercase' },
+  qrChip: { flexDirection: 'row', alignItems: 'center', gap: 5, borderWidth: 1, borderRadius: 20, paddingHorizontal: 10, paddingVertical: 4 },
+  chipDot: { width: 6, height: 6, borderRadius: 3 },
   chipText: { fontSize: 8, fontWeight: '700', letterSpacing: 1 },
-  qrOuter: {
-    padding: 3,
-    borderRadius: 26,
-    borderWidth: 3,
-  },
-  qrMid: {
-    borderRadius: 22,
-    padding: 8,
-  },
-  qrFrame: {
-    borderRadius: 16,
-    padding: 14,
-    position: 'relative',
-  },
+  qrOuter: { padding: 3, borderRadius: 26, borderWidth: 3 },
+  qrMid: { borderRadius: 22, padding: 8 },
+  qrFrame: { borderRadius: 16, padding: 14, position: 'relative' },
   corner: { position: 'absolute', width: 18, height: 18 },
   cornerTL: { top: 7, left: 7, borderTopWidth: 2, borderLeftWidth: 2, borderTopLeftRadius: 3 },
   cornerTR: { top: 7, right: 7, borderTopWidth: 2, borderRightWidth: 2, borderTopRightRadius: 3 },
   cornerBL: { bottom: 7, left: 7, borderBottomWidth: 2, borderLeftWidth: 2, borderBottomLeftRadius: 3 },
   cornerBR: { bottom: 7, right: 7, borderBottomWidth: 2, borderRightWidth: 2, borderBottomRightRadius: 3 },
-  qrWrapper: {
-    backgroundColor: '#fff',
-    padding: 10,
-    borderRadius: 10,
-  },
+  qrWrapper: { backgroundColor: '#fff', padding: 10, borderRadius: 10 },
   qrImage: { width: 220, height: 220 },
-  qrFooter: {
-    width: '100%',
-    borderRadius: 12,
-    padding: 14,
-    borderWidth: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  qrFooterName: {
-    fontSize: 13,
-    fontWeight: '700',
-    fontStyle: 'italic',
-    marginBottom: 3,
-  },
-  qrFooterSub: {
-    fontSize: 9,
-    letterSpacing: 2,
-    textTransform: 'uppercase',
-  },
+  qrFooter: { width: '100%', borderRadius: 12, padding: 14, borderWidth: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  qrFooterName: { fontSize: 13, fontWeight: '700', fontStyle: 'italic', marginBottom: 3 },
+  qrFooterSub: { fontSize: 9, letterSpacing: 2, textTransform: 'uppercase' },
   qrFooterIcon: { fontSize: 22 },
+  logoutButton: { width: '100%', paddingVertical: 14, borderWidth: 1, borderRadius: 10, alignItems: 'center', marginTop: 4 },
+  logoutText: { fontSize: 10, letterSpacing: 3, textTransform: 'uppercase' },
 
-  // ── Cerrar sesión ──
-  logoutButton: {
+  // Estilos del Botón Toggle de Notificaciones
+  notificationToggleBtn: {
     width: '100%',
-    paddingVertical: 14,
-    borderWidth: 1,
-    borderRadius: 10,
-    alignItems: 'center',
-  },
-  logoutText: {
-    fontSize: 10,
-    letterSpacing: 3,
-    textTransform: 'uppercase',
-  },
-
-  // ── Sección de avisos ──
-  noticesSection: {
-    width: '100%',
-    gap: 10,
-    marginBottom: 4,
-  },
-  noticesTitle: {
-    fontSize: 9,
-    letterSpacing: 3,
-    textTransform: 'uppercase',
-    marginBottom: 4,
-  },
-  noticeCard: {
-    width: '100%',
+    paddingVertical: 15,
     borderRadius: 12,
-    padding: 14,
-    borderWidth: 1,
+    borderWidth: 1.5,
     flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: 12,
-    position: 'relative',
-    overflow: 'hidden',
-  },
-  noticeAccent: {
-    position: 'absolute',
-    top: 0, left: 0, bottom: 0,
-    width: 3,
-    borderTopLeftRadius: 12,
-    borderBottomLeftRadius: 12,
-  },
-  noticeIcon: {
-    width: 36,
-    height: 36,
-    borderRadius: 10,
     justifyContent: 'center',
     alignItems: 'center',
-    flexShrink: 0,
+    gap: 10,
+    marginTop: 10,
   },
+  notificationToggleText: { fontSize: 11, fontWeight: '800', letterSpacing: 1.5 },
+  notificationBadgeCount: { paddingHorizontal: 7, paddingVertical: 2, borderRadius: 10, justifyContent: 'center', alignItems: 'center' },
+  notificationBadgeText: { color: '#FFF', fontSize: 10, fontWeight: '900' },
+
+  // Sección de Avisos Desplegados
+  noticesSection: { width: '100%', gap: 12, marginTop: 4 },
+  noticesTitle: { fontSize: 9, letterSpacing: 2, textTransform: 'uppercase', marginBottom: 2, paddingLeft: 4, fontWeight: '700' },
+  noticeCard: { width: '100%', borderRadius: 12, padding: 14, borderWidth: 1, flexDirection: 'row', alignItems: 'flex-start', gap: 12, position: 'relative', overflow: 'hidden' },
+  noticeAccent: { position: 'absolute', top: 0, left: 0, bottom: 0, width: 4 },
+  noticeIcon: { width: 36, height: 36, borderRadius: 10, justifyContent: 'center', alignItems: 'center', flexShrink: 0, borderWidth: 1, borderColor: 'rgba(0,0,0,0.05)' },
   noticeEmoji: { fontSize: 16 },
   noticeBody: { flex: 1 },
-  noticeLabel: {
-    fontSize: 8,
-    letterSpacing: 2,
-    textTransform: 'uppercase',
-    marginBottom: 3,
-  },
-  noticeText: {
-    fontSize: 12,
-    fontWeight: '600',
-    marginBottom: 4,
-  },
-  noticeTime: {
-    fontSize: 9,
-    letterSpacing: 1,
-  },
-  noticeRed: {},
-  noticeBlue: {},
-  noticeGreen: {},
+  noticeLabel: { fontSize: 8, letterSpacing: 2, textTransform: 'uppercase', fontWeight: '800', marginBottom: 2 },
+  noticeText: { fontSize: 13, fontWeight: '800', marginBottom: 2 },
+  noticeSubText: { fontSize: 11, lineHeight: 15, marginBottom: 6 },
+  noticeTime: { fontSize: 9, fontWeight: '500' },
 });

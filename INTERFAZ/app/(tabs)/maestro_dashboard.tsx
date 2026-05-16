@@ -121,38 +121,44 @@ export default function DashboardMaestro() {
     >
       <ScrollView contentContainerStyle={[styles.container, { backgroundColor: C.bg }]}>
 
-        {/* ---- Hero ---- */}
-        <View style={[styles.heroSection, { backgroundColor: C.heroBg, borderBottomColor: C.heroBorder }]}>
-          <View style={[styles.heroBg, { backgroundColor: C.accentCircle }]} />
-          <View style={[styles.heroBg2, { backgroundColor: C.accentCircle2 }]} />
+            
+            {/* ---- Hero (Sin Círculo de Actividad y con Avatar Restaurado) ---- */}
+      <View style={[styles.heroSection, { backgroundColor: C.heroBg, borderBottomColor: C.heroBorder }]}>
+        <View style={[styles.heroBg, { backgroundColor: C.accentCircle }]} />
+        <View style={[styles.heroBg2, { backgroundColor: C.accentCircle2 }]} />
 
-          <View style={styles.avatarWrap}>
-            <View style={[styles.avatarBadge, { backgroundColor: C.badge, borderColor: C.badgeBorder }]} />
+        {/* Contenedor del Avatar con la Inicial */}
+        <View style={styles.avatarWrap}>
+          <View style={[styles.avatar, { backgroundColor: esAdmin ? C.accentAdmin : C.accent, borderColor: C.heroBorder }]}>
+            <Text style={styles.avatarLetter}>{inicial}</Text>
           </View>
-
-          <View style={styles.heroText}>
-            <Text style={[styles.heroTag, { color: esAdmin ? C.accentAdmin : C.accent }]}>
-              {esAdmin ? '🛡️ Administrador' : '👨‍🏫 Personal Docente'}
-            </Text>
-
-            <Text style={[styles.heroName, { color: C.text }]}>{n}{'\n'}{ap}</Text>
-
-            <View style={styles.pillsRow}>
-              <View style={[styles.pillEmp, { backgroundColor: C.pillEmpBg, borderColor: C.pillEmpBorder }]}>
-                <Text style={[styles.pillEmpText, { color: C.pillEmpText }]}>ID: {numEmpleado}</Text>
-              </View>
-
-              {!esAdmin && (
-                <View style={[styles.pillMat, { backgroundColor: C.pillMatBg, borderColor: C.pillMatBorder }]}>
-                  <Text style={[styles.pillMatText, { color: C.pillMatText }]}>{materia ?? 'Sin materia'}</Text>
-                </View>
-              )}
-            </View>
-          </View>
+          {/* Se eliminó el avatarBadge que hacía el puntito de actividad */}
         </View>
 
-        {/* ---- Grid 2x2 de estadísticas ---- */}
-        <View style={styles.statsGrid}>
+        <View style={styles.heroText}>
+          <Text style={[styles.heroTag, { color: esAdmin ? C.accentAdmin : C.accent }]}>
+            {esAdmin ? '🛡️ Administrador' : '👨‍🏫 Personal Docente'}
+          </Text>
+
+          <Text style={[styles.heroName, { color: C.text }]}>{n}{'\n'}{ap}</Text>
+
+          <View style={styles.pillsRow}>
+            <View style={[styles.pillEmp, { backgroundColor: C.pillEmpBg, borderColor: C.pillEmpBorder }]}>
+              <Text style={[styles.pillEmpText, { color: C.pillEmpText }]}>ID: {numEmpleado}</Text>
+            </View>
+
+            {!esAdmin && (
+              <View style={[styles.pillMat, { backgroundColor: C.pillMatBg, borderColor: C.pillMatBorder }]}>
+                <Text style={[styles.pillMatText, { color: C.pillMatText }]}>{materia ?? 'Sin materia'}</Text>
+              </View>
+            )}
+          </View>
+        </View>
+      </View>
+
+       {/* ---- Grid 2x2 de estadísticas ---- */}
+       {/*
+       <View style={styles.statsGrid}>
           <View style={[styles.statCard, { backgroundColor: C.statBg, borderColor: C.statBorder, borderTopColor: C.statRed }]}>
             <Text style={styles.statIcon}>👥</Text>
             <Text style={[styles.statNum, { color: C.text }]}>5</Text>
@@ -173,7 +179,7 @@ export default function DashboardMaestro() {
             <Text style={[styles.statNum, { color: C.text }]}>8.4</Text>
             <Text style={[styles.statLabel, { color: C.textMuted }]}>Promedio gral.</Text>
           </View>
-        </View>
+        </View>  */}
 
         {/* ---- Cerrar sesión ---- */}
         <TouchableOpacity

@@ -1,7 +1,5 @@
 from conexiones.conexion import obtener_conexion
 from flask import Blueprint, jsonify, request
-from notis import *
-from generarqr import *
 
 api_bp = Blueprint('api', __name__)
 
@@ -264,7 +262,7 @@ def agregar_maestro():
         conexion.close()
 
 # 2. CONSULTAR (C) maestro
-@app.route('/api/admin/maestros/<no_maestro>', methods=['GET'])
+@api_bp.route('/api/admin/maestros/<no_maestro>', methods=['GET'])
 def consultar_maestro(no_maestro):
     conexion = obtener_conexion()
     try:
@@ -287,7 +285,7 @@ def consultar_maestro(no_maestro):
         conexion.close()
 
 # MODIFICAR MAESTRO (M) 
-@app.route('/api/admin/maestros/<no_maestro>', methods=['PUT'])
+@api_bp.route('/api/admin/maestros/<no_maestro>', methods=['PUT'])
 def modificar_maestro(no_maestro):
     datos = request.json
     conexion = obtener_conexion()
@@ -312,7 +310,7 @@ def modificar_maestro(no_maestro):
         conexion.close()
 
 # ELIMINAR MAESTRO (E) 
-@app.route('/api/admin/maestros/<no_maestro>', methods=['DELETE'])
+@api_bp.route('/api/admin/maestros/<no_maestro>', methods=['DELETE'])
 def eliminar_maestro(no_maestro):
     conexion = obtener_conexion()
     try:

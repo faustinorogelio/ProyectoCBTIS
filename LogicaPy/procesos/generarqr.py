@@ -1,9 +1,5 @@
-
-
-from flask import send_file
 import qrcode
 from io import BytesIO #Para que la imagen no se descargue
-import os
 
 
    

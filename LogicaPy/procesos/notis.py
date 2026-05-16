@@ -1,9 +1,7 @@
 from conexiones.conexion import obtener_conexion
-from flask import Flask, Blueprint, jsonify, send_from_directory, request, send_file
+from flask import  Blueprint, jsonify,  request
 import requests
-import os
-import firebase_admin
-from firebase_admin import credentials, messaging
+from firebase_admin import messaging
 from exponent_server_sdk import PushClient, PushMessage
 
 api_bp = Blueprint('api', __name__)

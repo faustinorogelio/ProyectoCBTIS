@@ -1,7 +1,5 @@
 from conexiones.conexion import obtener_conexion
 from flask import  Blueprint, jsonify,  request
-from notis import *
-from generarqr import *
 from datetime import datetime
 
 api_bp = Blueprint('api', __name__)

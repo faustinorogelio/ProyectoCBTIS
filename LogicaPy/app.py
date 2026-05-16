@@ -380,6 +380,7 @@ def obtener_historial(no_control):
                 INNER JOIN estudiante e ON h.estudiante_id = e.estudiante_id
                 WHERE e.no_control = %s 
                 ORDER BY h.hora_entrada DESC
+                LIMIT 10
             """
             cursor.execute(sql_query, (no_control,))
             registros = cursor.fetchall()

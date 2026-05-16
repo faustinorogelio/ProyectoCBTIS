@@ -704,20 +704,27 @@ def obtener_boleta(no_control):
         conexion.close()
 
 
-@api_bp.route('/api/notificaciones/<int:estudiante_id>', methods=['GET', 'POST'])
-def gestionar_notificaciones_alumno(estudiante_id):
+@api_bp.route('/api/notificaciones/<no_control>', methods=['GET', 'POST'])
+def gestionar_notificaciones_alumno(no_control):
     conexion = obtener_conexion()
     if not conexion:
         return jsonify({"status": "error", "mensaje": "Error de conexión a la base de datos"}), 500
 
     try:
         with conexion.cursor() as cursor:
-            # 1. Validar que el estudiante exista
-            cursor.execute("SELECT estudiante_id FROM estudiante WHERE estudiante_id = %s", (estudiante_id,))
-            if not cursor.fetchone():
-                return jsonify({"status": "error", "mensaje": "Estudiante no encontrado"}), 404
+            # 1. Buscar al alumno por su número de control para obtener el estudiante_id real
+            cursor.execute(
+                "SELECT estudiante_id FROM estudiante WHERE no_control = %s", 
+                (no_control,)
+            )
+            alumno = cursor.fetchone()
+            
+            if not alumno:
+                return jsonify({"status": "error", "mensaje": "Alumno no encontrado con ese número de control"}), 404
 
-            # Si el método es POST, asumimos que el usuario abrió el panel y las marcamos como leídas
+            estudiante_id = alumno[0] # Esta es la llave foránea que usaremos abajo
+
+            # 2. Si el método es POST, marcamos las notificaciones de este ID como leídas
             if request.method == 'POST':
                 cursor.execute(
                     "UPDATE notificaciones SET leido = 1 WHERE estudiante_id = %s AND leido = 0",
@@ -726,7 +733,7 @@ def gestionar_notificaciones_alumno(estudiante_id):
                 conexion.commit()
                 return jsonify({"status": "ok", "mensaje": "Notificaciones marcadas como leídas"}), 200
 
-            # Si el método es GET, recuperamos el historial completo de alertas
+            # 3. Si el método es GET, recuperamos el historial usando el estudiante_id hallado
             sql = """
                 SELECT 
                     notificacion_id,
@@ -748,8 +755,7 @@ def gestionar_notificaciones_alumno(estudiante_id):
                     "notificacion_id": r[0],
                     "titulo": r[1],
                     "cuerpo": r[2],
-                    # Formateamos la fecha para que sea fácil de pintar en el frontend
-                    "fecha": r[3].strftime('%d/%m/%Y %H:%M:%S'),
+                    "fecha": r[3].strftime('%d/%m/%Y %H:%M:%S') if r[3] else None,
                     "leido": bool(r[4])
                 })
 
@@ -762,6 +768,7 @@ def gestionar_notificaciones_alumno(estudiante_id):
     finally:
         conexion.close()
 
+        
 # ============================================================
 # SCHEDULER — inicia con gunicorn y con python directo
 # ============================================================

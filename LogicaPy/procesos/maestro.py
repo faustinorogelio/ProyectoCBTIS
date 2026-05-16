@@ -2,7 +2,7 @@ from conexiones.conexion import obtener_conexion
 from flask import  Blueprint, jsonify,  request
 from datetime import datetime
 
-api_bp = Blueprint(__name__)
+api_bp = Blueprint('api', __name__)
 
 
 #Para que el maestro inicie sesion

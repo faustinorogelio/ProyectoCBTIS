@@ -9,7 +9,7 @@ from datetime import datetime
 import io
 from apscheduler.schedulers.background import BackgroundScheduler
 
-api_bp = Blueprint(__name__)
+api_bp = Blueprint('api', __name__)
 
 
 # ============================================================

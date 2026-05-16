@@ -3,11 +3,11 @@ from procesos.generarqr import *
 from flask_cors import CORS
 import os
 from functools import wraps
-from procesos.notis import *
-from procesos.alumno import *
-from procesos.maestro import *
-from procesos.admin import *
-from procesos.generarqr import *
+from procesos.notis import api_bp
+from procesos.alumno import api_bp
+from procesos.maestro import api_bp
+from procesos.admin import api_bp
+from procesos.generarqr import api_bp
 
 
 # Localizar la carpeta dist

@@ -1,7 +1,7 @@
 from conexiones.conexion import obtener_conexion
 from flask import Blueprint, jsonify, request
 
-api_bp = Blueprint(__name__)
+api_bp = Blueprint('api', __name__)
 
 
 

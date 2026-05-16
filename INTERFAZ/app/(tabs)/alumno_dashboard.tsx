@@ -118,85 +118,89 @@ export default function DashboardAlumno() {
   const [noLeidasCount, setNoLeidasCount] = useState(0);
 
   // ============================================================
-  // BLOQUE 4: EFECTOS Y FETCH DE DATOS
-  // ============================================================
-  
-  // Función para consultar historial y contar las no leídas
-  const obtenerHistorialNotificaciones = async () => {
-    if (!estudianteId) return;
+// BLOQUE 4: EFECTOS Y FETCH DE DATOS
+// ============================================================
+
+// Función para consultar historial usando el número de control
+const obtenerHistorialNotificaciones = async () => {
+  if (!numControl) return; // <-- Ahora validamos que exista el número de control
+  try {
+    // Apuntamos a la nueva ruta del backend que recibe el no_control
+    const URL = `https://proyectocbtis-production.up.railway.app/api/notificaciones/${numControl}`;
+    const respuesta = await fetch(`${URL}?t=${Date.now()}`);
+    
+    if (respuesta.ok) {
+      const data = await respuesta.json();
+      setNotificaciones(data);
+      
+      // Contamos cuántas alertas tienen 'leido' en false
+      const sinLeer = data.filter((n: any) => !n.leido).length;
+      setNoLeidasCount(sinLeer);
+    }
+  } catch (e) {
+    console.error("Error cargando notificaciones:", e);
+  }
+};
+
+// Manejador del botón desplegable (GET + POST)
+const manejarToggleNotificaciones = async () => {
+  const nuevoEstado = !mostrarNotificaciones;
+  setMostrarNotificaciones(nuevoEstado);
+
+  if (nuevoEstado && numControl) { // <-- Cambiado a numControl
+    setLoadingNotif(true);
+    // 1. Cargamos el último historial usando el número de control
+    await obtenerHistorialNotificaciones();
+    setLoadingNotif(false);
+
+    // 2. Si hay notificaciones sin leer, disparamos el POST usando el número de control
+    if (noLeidasCount > 0) {
+      try {
+        await fetch(`https://proyectocbtis-production.up.railway.app/api/notificaciones/${numControl}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' }
+        });
+        // Limpiamos el indicador visual localmente de inmediato
+        setNoLeidasCount(0);
+      } catch (e) {
+        console.error("Error al marcar como leídas:", e);
+      }
+    }
+  }
+};
+
+useEffect(() => {
+  const nuevoCodigo = Math.random().toString(36).substring(2, 8).toUpperCase();
+  setAleatorio(nuevoCodigo);
+
+  const consultarEstadoSimple = async () => {
+    if (!numControl) return;
     try {
-      const URL = `https://proyectocbtis-production.up.railway.app/api/notificaciones/${estudianteId}`;
-      const respuesta = await fetch(`${URL}?t=${Date.now()}`);
+      const respuesta = await fetch(
+        `https://proyectocbtis-production.up.railway.app/api/alumno/estado/${numControl}?t=${Date.now()}`
+      );
+      const data = await respuesta.json();
       if (respuesta.ok) {
-        const data = await respuesta.json();
-        setNotificaciones(data);
-        // Contamos cuántas alertas tienen 'leido' en false
-        const sinLeer = data.filter((n: any) => !n.leido).length;
-        setNoLeidasCount(sinLeer);
+        setEnLaEscuela(String(data.enLaEscuela) === "1");
       }
     } catch (e) {
-      console.error("Error cargando notificaciones:", e);
+      console.error("Error:", e);
     }
   };
 
-  // Manejador del botón desplegable (GET + POST)
-  const manejarToggleNotificaciones = async () => {
-    const nuevoEstado = !mostrarNotificaciones;
-    setMostrarNotificaciones(nuevoEstado);
+  // Carga inicial usando el número de control
+  consultarEstadoSimple();
+  obtenerHistorialNotificaciones();
 
-    if (nuevoEstado && estudianteId) {
-      setLoadingNotif(true);
-      // 1. Cargamos el último historial para renderizar al momento
-      await obtenerHistorialNotificaciones();
-      setLoadingNotif(false);
-
-      // 2. Si hay notificaciones sin leer, disparamos el POST para limpiarlas en BD
-      if (noLeidasCount > 0) {
-        try {
-          await fetch(`https://proyectocbtis-production.up.railway.app/api/notificaciones/${estudianteId}`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' }
-          });
-          // Limpiamos el indicador visual localmente de inmediato
-          setNoLeidasCount(0);
-        } catch (e) {
-          console.error("Error al marcar como leídas:", e);
-        }
-      }
-    }
-  };
-
-  useEffect(() => {
-    const nuevoCodigo = Math.random().toString(36).substring(2, 8).toUpperCase();
-    setAleatorio(nuevoCodigo);
-
-    const consultarEstadoSimple = async () => {
-      try {
-        const respuesta = await fetch(
-          `https://proyectocbtis-production.up.railway.app/api/alumno/estado/${numControl}?t=${Date.now()}`
-        );
-        const data = await respuesta.json();
-        if (respuesta.ok) {
-          setEnLaEscuela(String(data.enLaEscuela) === "1");
-        }
-      } catch (e) {
-        console.error("Error:", e);
-      }
-    };
-
-    // Carga inicial de datos de escuela y notificaciones (para pintar el badge count)
+  // Polling cada 10 segundos
+  const intervalo = setInterval(() => {
     consultarEstadoSimple();
     obtenerHistorialNotificaciones();
+  }, 10000);
 
-    // Polling cada 10 segundos
-    const intervalo = setInterval(() => {
-      consultarEstadoSimple();
-      obtenerHistorialNotificaciones();
-    }, 10000);
-
-    setHasMounted(true);
-    return () => clearInterval(intervalo);
-  }, [numControl, estudianteId]);
+  setHasMounted(true);
+  return () => clearInterval(intervalo);
+}, [numControl]); // <-- Quitamos estudianteId de las dependencias
 
   if (!hasMounted) return <View style={{ flex: 1, backgroundColor: C.bg }} />;
 

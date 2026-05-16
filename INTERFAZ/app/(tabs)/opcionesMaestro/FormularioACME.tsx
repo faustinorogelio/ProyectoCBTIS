@@ -1,11 +1,11 @@
 import React, { useState, useEffect } from 'react';
 import { 
   View, Text, TextInput, TouchableOpacity, ActivityIndicator, 
-  Alert, StyleSheet, ScrollView, Image, Switch, 
+  Alert, StyleSheet, ScrollView, useColorScheme, Image, Switch, 
 } from 'react-native';
 import { Categoria, Accion } from './types';
 import * as ImagePicker from 'expo-image-picker'; 
-import { useAppColorScheme } from '../../../hooks/useAppColorScheme';
+
 const API_BASE = 'https://proyectocbtis-production.up.railway.app';
 
 // --- CONFIGURACIÓN DE TEMAS ---
@@ -42,7 +42,7 @@ interface Props {
 }
 
 export const FormularioACME = ({ categoria, accion }: Props) => {
-  const colorScheme = useAppColorScheme();
+  const colorScheme = useColorScheme();
   const colors = themes[colorScheme === 'dark' ? 'dark' : 'light'];
   
   const [busqueda, setBusqueda] = useState('');

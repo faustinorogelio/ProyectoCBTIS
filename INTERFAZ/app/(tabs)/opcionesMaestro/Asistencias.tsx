@@ -7,10 +7,11 @@ import {
   View, Text, StyleSheet, ScrollView,
   ActivityIndicator, TouchableOpacity, Alert,
    // Hook para detectar el tema
+  useColorScheme,
 } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
 import HamburgerMaestro from '../../../components/HamburgerMaestro';
-import { useAppColorScheme } from '../../../hooks/useAppColorScheme';
+
 const API = 'https://proyectocbtis-production.up.railway.app';
 
 // ─── PALETAS DE COLORES ──────────────────────────────────────
@@ -49,7 +50,7 @@ const dark = {
 export default function Asistencias() {
   const [hasMounted, setHasMounted] = useState(false);
   const params = useLocalSearchParams();
-  const scheme = useAppColorScheme();
+  const scheme = useColorScheme();
   const C = scheme === 'dark' ? dark : light;
 
   // ── Limpieza de parámetros ──

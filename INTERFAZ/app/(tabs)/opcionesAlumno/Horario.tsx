@@ -1,11 +1,11 @@
 import React, { useState, useEffect } from 'react';
 import {
   View, Text, StyleSheet, ScrollView,
-  ActivityIndicator, TouchableOpacity,
+  ActivityIndicator, TouchableOpacity, useColorScheme,
 } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
 import HamburgerAlumno from '../../../components/HamburgerAlumno';
-import { useAppColorScheme } from '../../../hooks/useAppColorScheme';
+
 const API_URL = process.env.EXPO_PUBLIC_API_URL ?? 'https://proyectocbtis-production.up.railway.app';
 
 const light = {
@@ -52,7 +52,7 @@ interface ClaseItem {
 }
 
 export default function Horario() {
-  const scheme = useAppColorScheme();
+  const scheme = useColorScheme();
   const C = scheme === 'dark' ? dark : light;
 
   const params = useLocalSearchParams();

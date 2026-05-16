@@ -4,11 +4,11 @@
 import React, { useState, useEffect } from 'react';
 import {
   View, Text, Image, StyleSheet,
-  TouchableOpacity, ScrollView,
+  TouchableOpacity, ScrollView,useColorScheme,
 } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import HamburgerAlumno from '../../components/HamburgerAlumno';
-import { useAppColorScheme } from '../../hooks/useAppColorScheme';
+
 // ─── MODO CLARO — imagen 1 ────────────────────────────────────────────────────
 const light = {
   bg:              '#FDFCFB',
@@ -70,7 +70,7 @@ const dark = {
 };
 
 export default function DashboardAlumno() {
-  const scheme = useAppColorScheme();
+  const scheme = useColorScheme();
   const C = scheme === 'dark' ? dark : light;
 
   // ============================================================

@@ -2,7 +2,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { 
   View, Text, TextInput, TouchableOpacity, StyleSheet, 
-  Animated, ActivityIndicator, Platform, ScrollView,
+  Animated, ActivityIndicator, Platform, ScrollView, useColorScheme,
 } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -10,7 +10,7 @@ import * as Notifications from 'expo-notifications';
 import * as Device from 'expo-device';
 import { useApi } from '../../hooks/useApi';
 import RateLimitScreen from '../../components/RateLimitScreen';
-import { useAppColorScheme } from '../../hooks/useAppColorScheme';
+
 // ─── URL DEL SERVIDOR ────────────────────────────────────────────────────────
 const API_URL = "https://proyectocbtis-production.up.railway.app";
 
@@ -57,7 +57,7 @@ const dark = {
 };
 
 export default function LoginScreen() {
-  const scheme = useAppColorScheme();
+  const scheme = useColorScheme();
   const C = scheme === 'dark' ? dark : light;
 
   const [aceptarTerminos, setAceptarTerminos] = useState(false);

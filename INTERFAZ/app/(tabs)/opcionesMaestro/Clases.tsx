@@ -12,10 +12,11 @@ import {
   KeyboardAvoidingView,
   Platform,
    // Para detectar el modo claro/oscuro
+  useColorScheme,
 } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
 import HamburgerMaestro from '../../../components/HamburgerMaestro';
-import { useAppColorScheme } from '../../../hooks/useAppColorScheme';
+
 // --- PALETA DE COLORES INSTITUCIONAL ---
 const light = {
   bg: '#FDFCFB',
@@ -50,7 +51,7 @@ interface ClaseItem {
 }
 
 export default function Clases() {
-  const colorScheme = useAppColorScheme();
+  const colorScheme = useColorScheme();
   const isDark = colorScheme === 'dark';
   const theme = isDark ? dark : light;
 

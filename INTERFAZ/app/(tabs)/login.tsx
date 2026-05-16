@@ -137,7 +137,7 @@ export default function LoginScreen() {
       const endpoint = esMaestro ? `/api/login_maestro` : `/api/login_alumno`;
 
       
-        const response = await fetch(`https://proyectocbtis-production.up.railway.app/api/login_alumno`, {
+        const response = await fetch(`https://proyectocbtis-production.up.railway.app${endpoint}`, {
           method: "POST",
           headers: { 
             'Accept': 'application/json',

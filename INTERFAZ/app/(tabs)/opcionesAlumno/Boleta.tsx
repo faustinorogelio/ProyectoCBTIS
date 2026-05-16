@@ -69,43 +69,46 @@ export default function Boleta() {
       grupo={grupo}
       params={flatParams}
     >
-      <ScrollView contentContainerStyle={[styles.container, { backgroundColor: C.bg }]}>
-        <Text style={[styles.title, { color: C.title }]}>Boleta de Calificaciones</Text>
+      <View style={{ flex: 1 }}>
+        
+        <ScrollView contentContainerStyle={[styles.container, { backgroundColor: C.bg }]}>
+          <Text style={[styles.title, { color: C.title }]}>Boleta de Calificaciones</Text>
 
-        {loading ? (
-          <ActivityIndicator size="large" color="#9e2323" style={{ marginTop: 50 }} />
-        ) : (
-          <View style={[styles.table, { borderColor: C.border }]}>
-            <View style={[styles.tableRow, { backgroundColor: C.headerBg }]}>
-              <Text style={[styles.tableCell, styles.tableHeaderText, { flex: 2, color: C.headerText }]}>Materia</Text>
-              <Text style={[styles.tableCell, styles.tableHeaderText, styles.centrado, { color: C.headerText }]}>P1</Text>
-              <Text style={[styles.tableCell, styles.tableHeaderText, styles.centrado, { color: C.headerText }]}>P2</Text>
-              <Text style={[styles.tableCell, styles.tableHeaderText, styles.centrado, { color: C.headerText }]}>P3</Text>
-              <Text style={[styles.tableCell, styles.tableHeaderText, styles.centrado, { color: C.headerText }]}>Prom</Text>
+          {loading ? (
+            <ActivityIndicator size="large" color="#9e2323" style={{ marginTop: 50 }} />
+          ) : (
+            <View style={[styles.table, { borderColor: C.border }]}>
+              <View style={[styles.tableRow, { backgroundColor: C.headerBg }]}>
+                <Text style={[styles.tableCell, styles.tableHeaderText, { flex: 2, color: C.headerText }]}>Materia</Text>
+                <Text style={[styles.tableCell, styles.tableHeaderText, styles.centrado, { color: C.headerText }]}>P1</Text>
+                <Text style={[styles.tableCell, styles.tableHeaderText, styles.centrado, { color: C.headerText }]}>P2</Text>
+                <Text style={[styles.tableCell, styles.tableHeaderText, styles.centrado, { color: C.headerText }]}>P3</Text>
+                <Text style={[styles.tableCell, styles.tableHeaderText, styles.centrado, { color: C.headerText }]}>Prom</Text>
+              </View>
+
+              {calificaciones.length > 0 ? (
+                calificaciones.map((row, i) => (
+                  <View key={i} style={[styles.tableRow, i % 2 !== 0 && { backgroundColor: C.rowAlt }]}>
+                    <Text style={[styles.tableCell, { flex: 2, color: C.cell }]}>{row.materia}</Text>
+                    <Text style={[styles.tableCell, styles.centrado, styles.calText]}>{row.p1}</Text>
+                    <Text style={[styles.tableCell, styles.centrado, styles.calText]}>{row.p2}</Text>
+                    <Text style={[styles.tableCell, styles.centrado, styles.calText]}>{row.p3}</Text>
+                    <Text style={[styles.tableCell, styles.centrado, styles.promedioText]}>{row.promedio}</Text>
+                  </View>
+                ))
+              ) : (
+                <Text style={[styles.note, { color: C.note }]}>No tienes calificaciones registradas aún.</Text>
+              )}
             </View>
+          )}
 
-            {calificaciones.length > 0 ? (
-              calificaciones.map((row, i) => (
-                <View key={i} style={[styles.tableRow, i % 2 !== 0 && { backgroundColor: C.rowAlt }]}>
-                  <Text style={[styles.tableCell, { flex: 2, color: C.cell }]}>{row.materia}</Text>
-                  <Text style={[styles.tableCell, styles.centrado, styles.calText]}>{row.p1}</Text>
-                  <Text style={[styles.tableCell, styles.centrado, styles.calText]}>{row.p2}</Text>
-                  <Text style={[styles.tableCell, styles.centrado, styles.calText]}>{row.p3}</Text>
-                  <Text style={[styles.tableCell, styles.centrado, styles.promedioText]}>{row.promedio}</Text>
-                </View>
-              ))
-            ) : (
-              <Text style={[styles.note, { color: C.note }]}>No tienes calificaciones registradas aún.</Text>
-            )}
-          </View>
-        )}
+          <Text style={[styles.note, { color: C.note }]}>* Datos oficiales del CBTIS 149</Text>
+        </ScrollView>
 
-        <Text style={[styles.note, { color: C.note }]}>* Datos oficiales del CBTIS 149</Text>
-      </ScrollView>
+      </View>
     </HamburgerAlumno>
   );
 }
-
 const styles = StyleSheet.create({
   container: { flexGrow: 1, paddingHorizontal: 20, paddingTop: 20, paddingBottom: 60 },
   title: { fontSize: 20, fontWeight: '700', marginBottom: 20 },

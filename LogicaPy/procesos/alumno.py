@@ -654,10 +654,6 @@ def obtener_registros_asistencia(no_control):
         return jsonify({"status": "error", "mensaje": str(e)}), 500
     finally:
         conexion.close()
-
-
-#Para ver la boleta del alumno en Boleta.tsx
-
 # ============================================================
 # BOLETA DE CALIFICACIONES — OBTENER (alumno)
 # ============================================================
@@ -666,6 +662,7 @@ def obtener_boleta(no_control):
     conexion = obtener_conexion()
     try:
         with conexion.cursor() as cursor:
+            # Traemos la materia y los 3 parciales enlazando las tablas correspondientes
             sql = """
                 SELECT 
                     cl.materia,
@@ -680,13 +677,19 @@ def obtener_boleta(no_control):
             """
             cursor.execute(sql, (no_control,))
             filas = cursor.fetchall()
-
             boleta = []
             for r in filas:
-                p1 = float(r[1]) if r[1] is not None else 0.0
-                p2 = float(r[2]) if r[2] is not None else 0.0
-                p3 = float(r[3]) if r[3] is not None else 0.0
-                promedio = round((p1 + p2 + p3) / 3, 1)
+                # Validamos si la calificación existe, si no, dejamos un guion '-' 
+                # para que no aparezca un 0.0 injustificado en la app.
+                p1 = r[1] if r[1] is not None else "-"
+                p2 = r[2] if r[2] is not None else "-"
+                p3 = r[3] if r[3] is not None else "-"
+                valores_validos = [float(p) for p in [p1, p2, p3] if isinstance(p, (int, float)) or str(p).replace('.','',1).isdigit()]
+                
+                if valores_validos:
+                    promedio = round(sum(valores_validos) / len(valores_validos), 1)
+                else:
+                    promedio = "-"
                 boleta.append({
                     "materia":  r[0] or "Sin materia",
                     "p1":       p1,
@@ -694,9 +697,7 @@ def obtener_boleta(no_control):
                     "p3":       p3,
                     "promedio": promedio
                 })
-
             return jsonify(boleta), 200
-
     except Exception as e:
         print(f"Error en /api/boleta: {e}")
         return jsonify({"status": "error", "mensaje": str(e)}), 500

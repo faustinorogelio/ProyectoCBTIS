@@ -341,8 +341,8 @@ def obtener_grupos_maestro(maestro_id):
 
     try:
         with conexion.cursor() as cursor:
-            # Quitamos el DISTINCT global para que si el maestro da varias materias al mismo grupo,
-            # aparezcan todas las clases de manera independiente con sus respectivos alumnos.
+            # Añadimos las columnas de calificaciones y hacemos JOIN con la tabla calificaciones
+            # usando tanto el estudiante_id como el de la clase/maestro para que sean las notas correctas.
             sql = """
                 SELECT 
                     c.clase_id,
@@ -356,10 +356,16 @@ def obtener_grupos_maestro(maestro_id):
                     e.nombre AS alumno_nombre,
                     e.ap_paterno,
                     e.ap_materno,
-                    g.especialidad
+                    g.especialidad,
+                    COALESCE(cal.primer_parcial, 0.0) AS p1,
+                    COALESCE(cal.segundo_parcial, 0.0) AS p2,
+                    COALESCE(cal.tercer_parcial, 0.0) AS p3,
+                    cal.calificaciones_id,
+                    e.estudiante_id
                 FROM clases c
                 INNER JOIN grupo g ON c.id_grupo = g.id_grupo
                 INNER JOIN estudiante e ON e.id_grupo = g.id_grupo
+                LEFT JOIN calificaciones cal ON cal.estudiante_id = e.estudiante_id AND cal.maestro_id = c.maestro_id
                 WHERE c.maestro_id = %s
                 ORDER BY c.clase_id ASC, e.ap_paterno ASC, e.ap_materno ASC
             """
@@ -380,9 +386,13 @@ def obtener_grupos_maestro(maestro_id):
                 ap_paterno   = r[9]
                 ap_materno   = r[10]
                 especialidad = r[11]
+                # Nuevos campos leídos de la consulta
+                p1           = float(r[12])
+                p2           = float(r[13])
+                p3           = float(r[14])
+                calif_id     = r[15]
+                estudiante_id = r[16]
 
-                # Ahora la clave del diccionario es 'clase_id', garantizando separar 
-                # las materias/bloques aunque coincidan en el mismo grupo.
                 if clase_id not in clases_dict:
                     clases_dict[clase_id] = {
                         "clase_id": clase_id,
@@ -394,18 +404,17 @@ def obtener_grupos_maestro(maestro_id):
                         "aula": aula,
                         "alumnos": []
                     }
-
-                # Evitamos duplicados de alumnos dentro de la misma clase_id
-                # (útil si por alguna razón el JOIN del modelo de datos duplicara filas de estudiantes)
                 if not any(al["no_control"] == no_control for al in clases_dict[clase_id]["alumnos"]):
                     clases_dict[clase_id]["alumnos"].append({
+                        "estudiante_id": estudiante_id,
                         "no_control": no_control,
-                        "nombre": al_nombre,
-                        "ap_paterno": ap_paterno,
-                        "ap_materno": ap_materno,
-                        "especialidad": especialidad
+                        "nombre": f"{ap_paterno} {ap_materno}, {al_nombre}",
+                        "especialidad": especialidad,
+                        "p1": str(p1),
+                        "p2": str(p2),
+                        "p3": str(p3),
+                        "calificaciones_id": calif_id
                     })
-
             resultado = list(clases_dict.values())
             return jsonify(resultado), 200
 

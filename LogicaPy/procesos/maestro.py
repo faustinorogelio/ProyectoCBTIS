@@ -364,3 +364,6 @@ def cambiar_contrasena_maestro():
         return jsonify({"status": "error", "mensaje": str(e)}), 500
     finally:
         conexion.close()
+
+
+

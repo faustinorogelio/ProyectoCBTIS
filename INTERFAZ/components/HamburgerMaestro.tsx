@@ -77,6 +77,7 @@ export default function HamburgerMaestro({
     if (pathname.includes('Calificaciones'))  return 'calificaciones';
     if (pathname.includes('admin'))           return 'admin';
     if (pathname.includes('Ajustes'))         return 'ajustes';
+    if (pathname.includes("Grupos"))          return 'grupos'
     return 'dashboard';
   };
   const activeTab = getActiveTab();
@@ -114,6 +115,7 @@ export default function HamburgerMaestro({
       calificaciones: '/opcionesMaestro/Calificaciones',
       admin:          '/opcionesMaestro/AdminProtocoloACME',
       ajustes:        '/opcionesMaestro/Ajustes',
+      grupos:         '/opcionesMaestro/verGrupo'
     };
 
     if (rutas[tab]) {
@@ -125,6 +127,7 @@ export default function HamburgerMaestro({
 
   const menuItems = [
     { label: '🏠   Inicio',          key: 'dashboard'      },
+    { label: '👨‍🏫👩‍🏫 Grupos',         key: 'grupos'        },
     { label: '📚   Clases',          key: 'clases'         },
     { label: '📅   Asistencias',     key: 'asistencias'    },
     { label: '📊   Calificaciones',  key: 'calificaciones' },

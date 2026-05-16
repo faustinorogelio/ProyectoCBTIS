@@ -1,5 +1,5 @@
 // ============================================================
-// opcionesMaestro/verGrupo.tsx — MODO DUAL (LIGHT/DARK)
+// opcionesMaestro/verGrupo.tsx — MODO DUAL (CLASES INDEPENDIENTES)
 // ============================================================
 
 import React, { useState, useEffect } from 'react';
@@ -22,6 +22,8 @@ const light = {
   rowAlt:          '#F9F7F5',
   pillMateriaBg:   '#F5E8EB',
   pillMateriaTxt:  '#69152B',
+  pillHorarioBg:   '#EAEAEA',
+  pillHorarioTxt:  '#444444',
 };
 
 const dark = {
@@ -34,14 +36,17 @@ const dark = {
   rowAlt:          '#161616',
   pillMateriaBg:   '#2A1014',
   pillMateriaTxt:  '#CF6679',
+  pillHorarioBg:   '#222222',
+  pillHorarioTxt:  '#CCCCCC',
 };
 
 export default function VerGrupo() {
   const [hasMounted, setHasMounted] = useState(false);
   const [loading, setLoading] = useState(true);
-  const [grupos, setGrupos] = useState<any[]>([]);
   
-  const [grupoSeleccionado, setGrupoSeleccionado] = useState<any | null>(null);
+  // Guardamos las clases individuales del maestro devueltas por el endpoint actualizado
+  const [clases, setClases] = useState<any[]>([]);
+  const [claseSeleccionada, setClaseSeleccionada] = useState<any | null>(null);
   
   const scheme = useColorScheme();
   const C = scheme === 'dark' ? dark : light;
@@ -54,23 +59,29 @@ export default function VerGrupo() {
 
   useEffect(() => {
     setHasMounted(true);
-    const cargarGruposYAlumnos = async () => {
+    const cargarClasesYAlumnos = async () => {
       try {
+        // Consumimos tu endpoint original de grupos, ahora reestructurado por clase_id
         const resp = await fetch(`${API_URL}/api/maestro/grupos/${numEmpleado}`);
         const data = await resp.json();
-        setGrupos(data);
+        if (Array.isArray(data)) {
+          setClases(data);
+        } else {
+          setClases([]);
+        }
       } catch (e) {
         Alert.alert("Error", "No se pudo conectar con el servidor.");
       } finally {
         setLoading(false);
       }
     };
-    if (numEmpleado) cargarGruposYAlumnos();
+    if (numEmpleado) cargarClasesYAlumnos();
   }, [numEmpleado]);
 
-  const descargarExcel = (grupoNombre: string, materiaNombre: string, listaAlumnos: any[]) => {
+  // Función para exportar a Excel adaptada a los metadatos de la clase
+  const descargarExcel = (grupoNombre: string, materiaNombre: string, horario: string, listaAlumnos: any[]) => {
     if (!listaAlumnos || listaAlumnos.length === 0) {
-      Alert.alert("Aviso", "Este grupo no contiene alumnos inscritos.");
+      Alert.alert("Aviso", "Esta clase no contiene alumnos inscritos.");
       return;
     }
     try {
@@ -80,7 +91,9 @@ export default function VerGrupo() {
         <body>
           <table border="1">
             <tr style="background-color: #69152B; color: #FFFFFF; font-weight: bold;">
-              <th colspan="3" style="font-size: 15px; padding: 10px;">LISTA DE ASISTENCIA - GRUPO: ${grupoNombre} (${materiaNombre})</th>
+              <th colspan="3" style="font-size: 14px; padding: 10px; text-align: center;">
+                LISTA DE ASISTENCIA - GRUPO: ${grupoNombre} | MATERIA: ${materiaNombre} (${horario})
+              </th>
             </tr>
             <tr style="background-color: #E8E4E0; font-weight: bold;">
               <th style="width: 150px;">Número de Control</th>
@@ -105,7 +118,7 @@ export default function VerGrupo() {
       const dataUri = 'data:application/vnd.ms-excel;charset=utf-8,' + encodeURIComponent(excelTemplate);
       const link = document.createElement('a');
       link.href = dataUri;
-      link.download = `Lista_${grupoNombre.replace(/\s+/g, '_')}.xls`;
+      link.download = `Lista_${grupoNombre}_${materiaNombre.replace(/\s+/g, '_')}.xls`;
       document.body.appendChild(link);
       link.click();
       document.body.removeChild(link);
@@ -124,55 +137,66 @@ export default function VerGrupo() {
     <HamburgerMaestro n={n} ap={ap} numEmpleado={numEmpleado} materia={materiaGlobal} params={params}>
       <ScrollView contentContainerStyle={[styles.container, { backgroundColor: C.bg }]}>
         
-        {/* VISTA 1: DETALLE DEL GRUPO SELECCIONADO */}
-        {grupoSeleccionado ? (
+        {/* VISTA 1: DETALLE DE LA CLASE SELECCIONADA */}
+        {claseSeleccionada ? (
           <View>
+            {/* Encabezado de Navegación Interna */}
             <TouchableOpacity 
               style={styles.backBtn} 
-              onPress={() => setGrupoSeleccionado(null)}
+              onPress={() => setClaseSeleccionada(null)}
             >
-              <Text style={[styles.backBtnText, { color: C.accent }]}>⬅️ Volver a Grupos</Text>
+              <Text style={[styles.backBtnText, { color: C.accent }]}>⬅️ Volver a Clases</Text>
             </TouchableOpacity>
 
             <View style={styles.headerRow}>
-              <Text style={[styles.title, { color: C.text }]}>👥 {grupoSeleccionado.grupo_nombre}</Text>
+              <Text style={[styles.title, { color: C.text }]}>👥 Grupo: {claseSeleccionada.grupo_nombre}</Text>
               
-              {/* Etiqueta de la materia en los detalles superiores */}
-              <View style={[styles.pillMateria, { backgroundColor: C.pillMateriaBg, borderColor: C.accent }]}>
-                <Text style={[styles.pillMateriaText, { color: C.pillMateriaTxt }]}>
-                  📖 {grupoSeleccionado.materia || grupoSeleccionado.materia_nombre || materiaGlobal || 'Clase Asignada'}
-                </Text>
+              {/* Badges/Píldoras informativas del bloque actual */}
+              <View style={styles.pillsContainer}>
+                <View style={[styles.pillMateria, { backgroundColor: C.pillMateriaBg, borderColor: C.accent }]}>
+                  <Text style={[styles.pillMateriaText, { color: C.pillMateriaTxt }]}>
+                    📖 {claseSeleccionada.materia}
+                  </Text>
+                </View>
+
+                <View style={[styles.pillHorario, { backgroundColor: C.pillHorarioBg }]}>
+                  <Text style={[styles.pillHorarioText, { color: C.pillHorarioTxt }]}>
+                    🕒 {claseSeleccionada.dias} — {claseSeleccionada.horario}
+                  </Text>
+                </View>
               </View>
 
               <Text style={[styles.subtitle, { color: C.textMuted }]}>
-                Aula: {grupoSeleccionado.aula || 'N/A'} | {grupoSeleccionado.alumnos.length} Alumnos
+                Aula: {claseSeleccionada.aula || 'N/A'} | {claseSeleccionada.alumnos.length} Alumnos Inscritos
               </Text>
             </View>
 
+            {/* Botón de descarga para el bloque específico */}
             <TouchableOpacity 
               style={[styles.actionExcelBtn, { backgroundColor: C.accent }]} 
               onPress={() => descargarExcel(
-                grupoSeleccionado.grupo_nombre, 
-                grupoSeleccionado.materia || grupoSeleccionado.materia_nombre || 'Asignatura', 
-                grupoSeleccionado.alumnos
+                claseSeleccionada.grupo_nombre, 
+                claseSeleccionada.materia, 
+                claseSeleccionada.horario,
+                claseSeleccionada.alumnos
               )}
             >
               <Text style={styles.actionExcelBtnText}>EXPORTAR LISTA A EXCEL 📥</Text>
             </TouchableOpacity>
 
-            {/* TABLA DE ALUMNOS */}
+            {/* TABLA DE ALUMNOS EN PANTALLA */}
             <View style={[styles.table, { borderColor: C.cardBorder }]}>
               <View style={[styles.tableRow, { backgroundColor: C.accent }]}>
                 <Text style={[styles.tableCell, styles.tableHeaderText, { flex: 1.5, textAlign: 'left' }]}>No. Control</Text>
                 <Text style={[styles.tableCell, styles.tableHeaderText, { flex: 2.5, textAlign: 'left' }]}>Nombre del Alumno</Text>
               </View>
 
-              {grupoSeleccionado.alumnos.length === 0 ? (
+              {claseSeleccionada.alumnos.length === 0 ? (
                 <View style={{ padding: 20 }}>
-                  <Text style={{ color: C.textMuted, textAlign: 'center', fontStyle: 'italic' }}>Sin alumnos inscritos.</Text>
+                  <Text style={{ color: C.textMuted, textAlign: 'center', fontStyle: 'italic' }}>Sin alumnos inscritos en esta clase.</Text>
                 </View>
               ) : (
-                grupoSeleccionado.alumnos.map((alumno: any, i: number) => (
+                claseSeleccionada.alumnos.map((alumno: any, i: number) => (
                   <View key={i} style={[styles.tableRow, { backgroundColor: i % 2 === 0 ? C.bg : C.rowAlt }]}>
                     <Text style={[styles.tableCell, { flex: 1.5, color: C.textMuted, fontSize: 12, fontWeight: '600' }]}>
                       {alumno.no_control}
@@ -186,39 +210,46 @@ export default function VerGrupo() {
             </View>
           </View>
         ) : (
-          /* VISTA 2: PANEL PRINCIPAL (SELECCIÓN DE GRUPOS) */
+          /* VISTA 2: PANEL PRINCIPAL (SELECCIÓN DE CLASES INDEPENDIENTES) */
           <View>
             <View style={styles.headerRow}>
-              <Text style={[styles.title, { color: C.text }]}>🏫 Mis Grupos</Text>
-              <Text style={[styles.subtitle, { color: C.textMuted }]}>Selecciona un grupo para gestionar la lista o exportar reportes.</Text>
+              <Text style={[styles.title, { color: C.text }]}>🏫 Mis Clases y Horarios</Text>
+              <Text style={[styles.subtitle, { color: C.textMuted }]}>
+                Selecciona una clase para ver sus estudiantes o bajar el reporte detallado.
+              </Text>
             </View>
 
-            {grupos.length === 0 ? (
+            {clases.length === 0 ? (
               <View style={styles.emptyContainer}>
-                <Text style={[styles.emptyText, { color: C.textMuted }]}>No tienes grupos asignados actualmente.</Text>
+                <Text style={[styles.emptyText, { color: C.textMuted }]}>No tienes clases asignadas actualmente.</Text>
               </View>
             ) : (
-              grupos.map((item, index) => (
+              clases.map((item, index) => (
                 <TouchableOpacity 
-                  key={index} 
+                  key={item.clase_id || index} 
                   style={[styles.groupCard, { backgroundColor: C.card, borderColor: C.cardBorder }]}
-                  onPress={() => setGrupoSeleccionado(item)}
+                  onPress={() => setClaseSeleccionada(item)}
                   activeOpacity={0.7}
                 >
                   <View style={styles.groupInfo}>
-                    <Text style={[styles.groupTitle, { color: C.accent }]}>Grupo: {item.grupo_nombre}</Text>
+                    <View style={styles.rowInline}>
+                      <Text style={[styles.groupTitle, { color: C.accent }]}>{item.materia}</Text>
+                      <Text style={[styles.claseIdTag, { color: C.textMuted }]}>ID: #{item.clase_id}</Text>
+                    </View>
                     
-                    {/* Indicador de Materia por Tarjeta */}
-                    <Text style={[styles.groupDetail, { color: C.text }]}>
-                      Asignatura: <Text style={{ fontWeight: '700', fontStyle: 'italic' }}>
-                        {item.materia || item.materia_nombre || materiaGlobal || 'Clase Asignada'}
-                      </Text>
+                    <Text style={[styles.groupDetail, { color: C.text, fontWeight: '700' }]}>
+                      Grupo: <Text style={{ fontWeight: '500' }}>{item.grupo_nombre}</Text>
                     </Text>
 
-                    <Text style={[styles.groupDetail, { color: C.text }]}>Aula: <Text style={{ fontWeight: '600' }}>{item.aula || 'N/A'}</Text></Text>
-                    <Text style={[styles.groupDetail, { color: C.textMuted }]}>{item.alumnos ? item.alumnos.length : 0} Alumnos asignados</Text>
+                    <Text style={[styles.groupDetail, { color: C.textMuted }]}>
+                      📅 {item.dias} — 🕒 {item.horario}
+                    </Text>
+
+                    <Text style={[styles.groupDetail, { color: C.textMuted }]}>
+                      Aula: <Text style={{ fontWeight: '600', color: C.text }}>{item.aula || 'N/A'}</Text> | {item.alumnos ? item.alumnos.length : 0} Alumnos
+                    </Text>
                   </View>
-                  <Text style={{ fontSize: 18, color: C.textMuted }}>➔</Text>
+                  <Text style={{ fontSize: 18, color: C.textMuted, marginLeft: 8 }}>➔</Text>
                 </TouchableOpacity>
               ))
             )}
@@ -253,20 +284,27 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     elevation: 1,
   },
-  groupInfo: { flex: 1, gap: 2 },
-  groupTitle: { fontSize: 18, fontWeight: '800', marginBottom: 2 },
+  groupInfo: { flex: 1, gap: 3 },
+  rowInline: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 2 },
+  groupTitle: { fontSize: 16, fontWeight: '800', flex: 1, marginRight: 8 },
+  claseIdTag: { fontSize: 11, fontStyle: 'italic' },
   groupDetail: { fontSize: 13 },
   
-  // Estilo de la píldora de materia superior
+  // Contenedores de las píldoras de datos (Materia y horarios)
+  pillsContainer: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginVertical: 6 },
   pillMateria: {
-    alignSelf: 'flex-start',
     paddingHorizontal: 12,
     paddingVertical: 4,
     borderRadius: 20,
     borderWidth: 1,
-    marginVertical: 6,
   },
   pillMateriaText: { fontSize: 11, fontWeight: '700' },
+  pillHorario: {
+    paddingHorizontal: 12,
+    paddingVertical: 4,
+    borderRadius: 20,
+  },
+  pillHorarioText: { fontSize: 11, fontWeight: '700' },
 
   actionExcelBtn: {
     width: '100%',

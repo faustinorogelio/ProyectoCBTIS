@@ -1,10 +1,10 @@
 // ============================================================
-// app/(tabs)/dashboard_alumno.tsx — CON HISTORIAL DE NOTIFICACIONES
+// app/(tabs)/dashboard_alumno.tsx 
 // ============================================================
 import React, { useState, useEffect } from 'react';
 import {
   View, Text, Image, StyleSheet,
-  TouchableOpacity, ScrollView, useColorScheme,
+  TouchableOpacity, ScrollView, useColorScheme, ActivityIndicator
 } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import HamburgerAlumno from '../../components/HamburgerAlumno';
@@ -37,7 +37,6 @@ const light = {
   logoutBorder:    '#E8E4E0',
   logoutText:      '#B0A8A0',
   heroLine:        '#69152B',
-  // Nuevos para alertas
   noticeRedBg:     'rgba(176,40,40,0.05)',
   noticeRedText:   '#B02828',
   noticeBlueBg:    'rgba(40,116,176,0.05)',
@@ -72,7 +71,6 @@ const dark = {
   logoutBorder:    '#2A1A1E',
   logoutText:      '#4A3A3E',
   heroLine:        '#8C1C39',
-  // Nuevos para alertas
   noticeRedBg:     'rgba(239,102,119,0.08)',
   noticeRedText:   '#CF6679',
   noticeBlueBg:    'rgba(52,152,219,0.08)',
@@ -89,7 +87,8 @@ export default function DashboardAlumno() {
   const [hasMounted, setHasMounted] = useState(false);
   const [aleatorio, setAleatorio]   = useState('');
   const [fotoError, setFotoError]   = useState(false);
-  const [mostrarNotificaciones, setMostrarNotificaciones] = useState(false); // <--- Controla el cajón de avisos
+  const [mostrarNotificaciones, setMostrarNotificaciones] = useState(false);
+  const [loadingNotif, setLoadingNotif] = useState(false);
   const params = useLocalSearchParams();
   const router = useRouter();
 
@@ -97,6 +96,9 @@ export default function DashboardAlumno() {
   // BLOQUE 3: PARÁMETROS
   // ============================================================
   const numControl = Array.isArray(params.numControl) ? params.numControl[0] : params.numControl;
+  // Agregamos estudiante_id para asociar correctamente la ruta del historial
+  const estudianteId = Array.isArray(params.estudiante_id) ? params.estudiante_id[0] : params.estudiante_id;
+
   const nombre = (Array.isArray(params.nombre) ? params.nombre[0] : params.nombre) || '';
   const apellido_paterno = (Array.isArray(params.apellido_paterno) ? params.apellido_paterno[0] : params.apellido_paterno) || (Array.isArray(params.ap_pat) ? params.ap_pat[0] : params.ap_pat) || '';
   const apellido_materno = (Array.isArray(params.apellido_materno) ? params.apellido_materno[0] : params.apellido_materno) || (Array.isArray(params.ap_mat) ? params.ap_mat[0] : params.ap_mat) || '';
@@ -110,15 +112,60 @@ export default function DashboardAlumno() {
   const valorRecibido = Array.isArray(params.enLaEscuela) ? params.enLaEscuela[0] : params.enLaEscuela;
   const [enLaEscuela, setEnLaEscuela] = useState(String(valorRecibido) === "1");
 
-  // Base de datos local mockeada para las notificaciones (Puedes migrarla luego a un Fetch de tu API)
-  const [notificaciones, setNotificaciones] = useState([
-    { id: 1, tipo: 'urgente', titulo: 'Actualización de Credencial QR', desc: 'Recuerda que tu código de acceso se regenera dinámicamente cada 10 segundos por seguridad.', tiempo: 'Hace un momento' },
-    { id: 2, tipo: 'info', titulo: 'Mantenimiento del Sistema Biométrico', desc: 'Las checadoras del plantel entrarán en mantenimiento este viernes a las 18:00 hrs.', tiempo: 'Ayer' }
-  ]);
+  // Historial dinámico recuperado de la base de datos
+  const [notificaciones, setNotificaciones] = useState<any[]>([]);
+  // Contador para saber cuántas notificaciones hay sin leer (leido = false)
+  const [noLeidasCount, setNoLeidasCount] = useState(0);
 
   // ============================================================
-  // BLOQUE 4: EFECTO DE MONTAJE
+  // BLOQUE 4: EFECTOS Y FETCH DE DATOS
   // ============================================================
+  
+  // Función para consultar historial y contar las no leídas
+  const obtenerHistorialNotificaciones = async () => {
+    if (!estudianteId) return;
+    try {
+      const URL = `https://proyectocbtis-production.up.railway.app/api/notificaciones/${estudianteId}`;
+      const respuesta = await fetch(`${URL}?t=${Date.now()}`);
+      if (respuesta.ok) {
+        const data = await respuesta.json();
+        setNotificaciones(data);
+        // Contamos cuántas alertas tienen 'leido' en false
+        const sinLeer = data.filter((n: any) => !n.leido).length;
+        setNoLeidasCount(sinLeer);
+      }
+    } catch (e) {
+      console.error("Error cargando notificaciones:", e);
+    }
+  };
+
+  // Manejador del botón desplegable (GET + POST)
+  const manejarToggleNotificaciones = async () => {
+    const nuevoEstado = !mostrarNotificaciones;
+    setMostrarNotificaciones(nuevoEstado);
+
+    if (nuevoEstado && estudianteId) {
+      setLoadingNotif(true);
+      // 1. Cargamos el último historial para renderizar al momento
+      await obtenerHistorialNotificaciones();
+      setLoadingNotif(false);
+
+      // 2. Si hay notificaciones sin leer, disparamos el POST para limpiarlas en BD
+      if (noLeidasCount > 0) {
+        try {
+          await fetch(`https://proyectocbtis-production.up.railway.app/api/notificaciones/${estudianteId}`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' }
+          });
+          // Limpiamos el indicador visual localmente de inmediato
+          setNoLeidasCount(0);
+        } catch (e) {
+          console.error("Error al marcar como leídas:", e);
+        }
+      }
+    }
+  };
+
   useEffect(() => {
     const nuevoCodigo = Math.random().toString(36).substring(2, 8).toUpperCase();
     setAleatorio(nuevoCodigo);
@@ -137,12 +184,19 @@ export default function DashboardAlumno() {
       }
     };
 
+    // Carga inicial de datos de escuela y notificaciones (para pintar el badge count)
     consultarEstadoSimple();
-    const intervalo = setInterval(consultarEstadoSimple, 10000);
+    obtenerHistorialNotificaciones();
+
+    // Polling cada 10 segundos
+    const intervalo = setInterval(() => {
+      consultarEstadoSimple();
+      obtenerHistorialNotificaciones();
+    }, 10000);
 
     setHasMounted(true);
     return () => clearInterval(intervalo);
-  }, [numControl]);
+  }, [numControl, estudianteId]);
 
   if (!hasMounted) return <View style={{ flex: 1, backgroundColor: C.bg }} />;
 
@@ -161,6 +215,7 @@ export default function DashboardAlumno() {
         apellido_materno: apellido_materno,
         numControl: numControl ?? '',
         grupo: grupo ?? '',
+        estudiante_id: estudianteId ?? '',
       }}
     >
       <ScrollView contentContainerStyle={[styles.container, { backgroundColor: C.bg }]}>
@@ -262,18 +317,20 @@ export default function DashboardAlumno() {
           </View>
         </View>
 
-        {/* ══ NUEVO: BOTÓN INTERACTIVO DE HISTORIAL DE NOTIFICACIONES ══ */}
+        {/* ══ BOTÓN INTERACTIVO DE HISTORIAL DE NOTIFICACIONES REAL ══ */}
         <TouchableOpacity
           style={[styles.notificationToggleBtn, { backgroundColor: C.card, borderColor: C.cardBorder }]}
-          onPress={() => setMostrarNotificaciones(!mostrarNotificaciones)}
+          onPress={manejarToggleNotificaciones}
           activeOpacity={0.8}
         >
           <Text style={[styles.notificationToggleText, { color: C.text }]}>
             {mostrarNotificaciones ? "⚠️ OCULTAR NOTIFICACIONES ▲" : "🔔 HISTORIAL DE NOTIFICACIONES ▼"}
           </Text>
-          {notificaciones.length > 0 && !mostrarNotificaciones && (
+          
+          {/* El badge se pinta solo si hay mensajes con leido = false */}
+          {noLeidasCount > 0 && !mostrarNotificaciones && (
             <View style={[styles.notificationBadgeCount, { backgroundColor: C.accent }]}>
-              <Text style={styles.notificationBadgeText}>{notificaciones.length}</Text>
+              <Text style={styles.notificationBadgeText}>{noLeidasCount}</Text>
             </View>
           )}
         </TouchableOpacity>
@@ -282,28 +339,37 @@ export default function DashboardAlumno() {
         {mostrarNotificaciones && (
           <View style={styles.noticesSection}>
             <Text style={[styles.noticesTitle, { color: C.textMuted }]}>Registros Recientes del Plantel</Text>
-            {notificaciones.map((item) => {
-              const esUrgente = item.tipo === 'urgente';
-              const cardBg = esUrgente ? C.noticeRedBg : C.noticeBlueBg;
-              const accentColor = esUrgente ? C.noticeRedText : C.noticeBlueText;
+            
+            {loadingNotif ? (
+              <ActivityIndicator size="small" color={C.accent} style={{ marginVertical: 10 }} />
+            ) : notificaciones.length === 0 ? (
+              <Text style={[styles.emptyNotifText, { color: C.textMuted }]}>
+                No se encontraron registros de asistencias o accesos en tu historial.
+              </Text>
+            ) : (
+              notificaciones.map((item) => {
+                // Evaluamos dinámicamente si es entrada o salida para cambiar los colores del banner
+                const esSalida = String(item.titulo).toLowerCase().includes('salida');
+                const cardBg = esSalida ? C.noticeRedBg : C.noticeBlueBg;
+                const accentColor = esSalida ? C.noticeRedText : C.noticeBlueText;
 
-              return (
-                <View key={item.id} style={[styles.noticeCard, { backgroundColor: cardBg, borderColor: C.cardBorder }]}>
-                  <View style={[styles.noticeAccent, { backgroundColor: accentColor }]} />
-                  <View style={[styles.noticeIcon, { backgroundColor: C.card }]}>
-                    <Text style={styles.noticeEmoji}>{esUrgente ? '⚠️' : '📢'}</Text>
+                return (
+                  <View key={item.notificacion_id} style={[styles.noticeCard, { backgroundColor: cardBg, borderColor: C.cardBorder }]}>
+                    <View style={[styles.noticeAccent, { backgroundColor: accentColor }]} />
+                    <View style={[styles.noticeIcon, { backgroundColor: C.card }]}>
+                      <Text style={styles.noticeEmoji}>{esSalida ? '🚪' : '✅'}</Text>
+                    </View>
+                    <View style={styles.noticeBody}>
+                      <Text style={[styles.noticeLabel, { color: accentColor }]}>
+                        {item.titulo}
+                      </Text>
+                      <Text style={[styles.noticeText, { color: C.text }]}>{item.cuerpo}</Text>
+                      <Text style={[styles.noticeTime, { color: C.textMuted }]}>🕒 {item.fecha}</Text>
+                    </View>
                   </View>
-                  <View style={styles.noticeBody}>
-                    <Text style={[styles.noticeLabel, { color: accentColor }]}>
-                      {esUrgente ? 'Aviso Urgente' : 'Información Escolar'}
-                    </Text>
-                    <Text style={[styles.noticeText, { color: C.text }]}>{item.titulo}</Text>
-                    <Text style={[styles.noticeSubText, { color: C.textMuted }]}>{item.desc}</Text>
-                    <Text style={[styles.noticeTime, { color: C.textMuted }]}>{item.tiempo}</Text>
-                  </View>
-                </View>
-              );
-            })}
+                );
+              })
+            )}
           </View>
         )}
 
@@ -394,7 +460,7 @@ const styles = StyleSheet.create({
   noticeEmoji: { fontSize: 16 },
   noticeBody: { flex: 1 },
   noticeLabel: { fontSize: 8, letterSpacing: 2, textTransform: 'uppercase', fontWeight: '800', marginBottom: 2 },
-  noticeText: { fontSize: 13, fontWeight: '800', marginBottom: 2 },
-  noticeSubText: { fontSize: 11, lineHeight: 15, marginBottom: 6 },
-  noticeTime: { fontSize: 9, fontWeight: '500' },
+  noticeText: { fontSize: 13, fontWeight: '500', marginBottom: 4 },
+  noticeTime: { fontSize: 9, fontWeight: '600', marginTop: 2 },
+  emptyNotifText: { fontSize: 12, fontStyle: 'italic', textAlign: 'center', marginVertical: 15 }
 });

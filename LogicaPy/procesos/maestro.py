@@ -333,41 +333,6 @@ def pasar_lista():
  # ============================================================
 # CAMBIAR CONTRASEÑA — MAESTRO
 # ============================================================
-@api_bp.route('/api/maestro/cambiar_contrasena', methods=['PUT'])
-def cambiar_contrasena_maestro():
-    datos = request.json
-    no_maestro        = datos.get('no_maestro')
-    nueva_contrasena  = datos.get('nueva_contrasena')
-    confirmar         = datos.get('confirmar_contrasena')
-
-    if not no_maestro or not nueva_contrasena or not confirmar:
-        return jsonify({"status": "error", "mensaje": "Faltan campos"}), 400
-    if nueva_contrasena != confirmar:
-        return jsonify({"status": "error", "mensaje": "Las contraseñas no coinciden"}), 400
-    if len(nueva_contrasena) < 5:
-        return jsonify({"status": "error", "mensaje": "Mínimo 5 dígitos"}), 400
-    if not nueva_contrasena.isdigit():
-        return jsonify({"status": "error", "mensaje": "Solo se permiten números"}), 400
-
-    conexion = obtener_conexion()
-    try:
-        with conexion.cursor() as cursor:
-            cursor.execute(
-                "UPDATE maestros SET contrasena = %s WHERE no_maestro = %s",
-                (nueva_contrasena, no_maestro)
-            )
-            if cursor.rowcount == 0:
-                return jsonify({"status": "error", "mensaje": "Maestro no encontrado"}), 404
-            conexion.commit()
-            return jsonify({"status": "ok", "mensaje": "Contraseña actualizada"}), 200
-    except Exception as e:
-        return jsonify({"status": "error", "mensaje": str(e)}), 500
-    finally:
-        conexion.close()
-
-# ============================================================
-# GRUPOS Y ALUMNOS DE UN MAESTRO — OBTENER (Sin duplicados)
-# ============================================================
 @api_bp.route('/api/maestro/grupos/<int:maestro_id>', methods=['GET'])
 def obtener_grupos_maestro(maestro_id):
     conexion = obtener_conexion()
@@ -376,9 +341,14 @@ def obtener_grupos_maestro(maestro_id):
 
     try:
         with conexion.cursor() as cursor:
-            # Usamos DISTINCT para evitar que el alumno se repita si el maestro le da varias materias
+            # Quitamos el DISTINCT global para que si el maestro da varias materias al mismo grupo,
+            # aparezcan todas las clases de manera independiente con sus respectivos alumnos.
             sql = """
-                SELECT DISTINCT
+                SELECT 
+                    c.clase_id,
+                    c.materia,
+                    JSON_UNQUOTE(COALESCE(c.Horario, '"--"')) AS horario,
+                    JSON_UNQUOTE(COALESCE(c.Dias, '"--"')) AS dias,
                     g.id_grupo,
                     g.grupo AS grupo_nombre,
                     g.aula,
@@ -391,39 +361,52 @@ def obtener_grupos_maestro(maestro_id):
                 INNER JOIN grupo g ON c.id_grupo = g.id_grupo
                 INNER JOIN estudiante e ON e.id_grupo = g.id_grupo
                 WHERE c.maestro_id = %s
-                ORDER BY g.grupo ASC, e.ap_paterno ASC, e.ap_materno ASC
+                ORDER BY c.clase_id ASC, e.ap_paterno ASC, e.ap_materno ASC
             """
             cursor.execute(sql, (maestro_id,))
             filas = cursor.fetchall()
 
-            grupos_dict = {}
+            clases_dict = {}
             for r in filas:
-                id_grupo     = r[0]
-                grupo_nombre = r[1]
-                aula         = r[2]
-                no_control   = r[3]
-                al_nombre    = r[4]
-                ap_paterno   = r[5]
-                ap_materno   = r[6]
-                especialidad = r[7]
+                clase_id     = r[0]
+                materia      = r[1] or "Sin materia"
+                horario      = str(r[2])
+                dias         = str(r[3])
+                id_grupo     = r[4]
+                grupo_nombre = r[5]
+                aula         = r[6]
+                no_control   = r[7]
+                al_nombre    = r[8]
+                ap_paterno   = r[9]
+                ap_materno   = r[10]
+                especialidad = r[11]
 
-                if id_grupo not in grupos_dict:
-                    grupos_dict[id_grupo] = {
+                # Ahora la clave del diccionario es 'clase_id', garantizando separar 
+                # las materias/bloques aunque coincidan en el mismo grupo.
+                if clase_id not in clases_dict:
+                    clases_dict[clase_id] = {
+                        "clase_id": clase_id,
+                        "materia": materia,
+                        "horario": horario,
+                        "dias": dias,
                         "grupo_id": id_grupo,
                         "grupo_nombre": grupo_nombre,
                         "aula": aula,
                         "alumnos": []
                     }
 
-                grupos_dict[id_grupo]["alumnos"].append({
-                    "no_control": no_control,
-                    "nombre": al_nombre,
-                    "ap_paterno": ap_paterno,
-                    "ap_materno": ap_materno,
-                    "especialidad": especialidad
-                })
+                # Evitamos duplicados de alumnos dentro de la misma clase_id
+                # (útil si por alguna razón el JOIN del modelo de datos duplicara filas de estudiantes)
+                if not any(al["no_control"] == no_control for al in clases_dict[clase_id]["alumnos"]):
+                    clases_dict[clase_id]["alumnos"].append({
+                        "no_control": no_control,
+                        "nombre": al_nombre,
+                        "ap_paterno": ap_paterno,
+                        "ap_materno": ap_materno,
+                        "especialidad": especialidad
+                    })
 
-            resultado = list(grupos_dict.values())
+            resultado = list(clases_dict.values())
             return jsonify(resultado), 200
 
     except Exception as e:

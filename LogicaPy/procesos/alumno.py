@@ -205,6 +205,15 @@ def registrar_asistencia(no_control, aleatorio):
                 "INSERT INTO asistencia_clase (estudiante_id, clase_id, fecha, presente) VALUES (%s, %s, %s, %s)",
                 (estudiante_db_id, clase_activa_id, ahora, estado)
             )
+
+            # ---- NUEVO: GUARDAR EN HISTORIAL DE NOTIFICACIONES ----
+            titulo_notif = "Registro de Clase"
+            cuerpo_clase = f"Asistencia registrada como {'Presente' if estado == 1 else 'Tardanza'} a las {ahora.strftime('%I:%M %p')}."
+            cursor.execute(
+                "INSERT INTO notificaciones (estudiante_id, titulo, cuerpo, fecha) VALUES (%s, %s, %s, %s)",
+                (estudiante_db_id, titulo_notif, cuerpo_clase, ahora)
+                )
+            
             conexion.commit()
 
 
@@ -439,6 +448,10 @@ def registrar_asistencia_huella():
             if token_alumno:
                 # Usamos la función enviar_push que definimos antes
                 enviar_push(token_alumno, f"Aviso de {texto_tipo}", cuerpo_notif)
+                cursor.execute(
+                    "INSERT INTO notificaciones (estudiante_id, titulo, cuerpo, fecha) VALUES (%s, %s, %s, %s)",
+                    (est_id, f"Aviso de {texto_tipo}", cuerpo_notif, ahora)
+                )
 
             conexion.commit()
             return jsonify({
@@ -686,6 +699,65 @@ def obtener_boleta(no_control):
 
     except Exception as e:
         print(f"Error en /api/boleta: {e}")
+        return jsonify({"status": "error", "mensaje": str(e)}), 500
+    finally:
+        conexion.close()
+
+
+@api_bp.route('/api/notificaciones/<int:estudiante_id>', methods=['GET', 'POST'])
+def gestionar_notificaciones_alumno(estudiante_id):
+    conexion = obtener_conexion()
+    if not conexion:
+        return jsonify({"status": "error", "mensaje": "Error de conexión a la base de datos"}), 500
+
+    try:
+        with conexion.cursor() as cursor:
+            # 1. Validar que el estudiante exista
+            cursor.execute("SELECT estudiante_id FROM estudiante WHERE estudiante_id = %s", (estudiante_id,))
+            if not cursor.fetchone():
+                return jsonify({"status": "error", "mensaje": "Estudiante no encontrado"}), 404
+
+            # Si el método es POST, asumimos que el usuario abrió el panel y las marcamos como leídas
+            if request.method == 'POST':
+                cursor.execute(
+                    "UPDATE notificaciones SET leido = 1 WHERE estudiante_id = %s AND leido = 0",
+                    (estudiante_id,)
+                )
+                conexion.commit()
+                return jsonify({"status": "ok", "mensaje": "Notificaciones marcadas como leídas"}), 200
+
+            # Si el método es GET, recuperamos el historial completo de alertas
+            sql = """
+                SELECT 
+                    notificacion_id,
+                    titulo,
+                    cuerpo,
+                    fecha,
+                    leido
+                FROM notificaciones
+                WHERE estudiante_id = %s
+                ORDER BY fecha DESC
+                LIMIT 50
+            """
+            cursor.execute(sql, (estudiante_id,))
+            filas = cursor.fetchall()
+
+            historial = []
+            for r in filas:
+                historial.append({
+                    "notificacion_id": r[0],
+                    "titulo": r[1],
+                    "cuerpo": r[2],
+                    # Formateamos la fecha para que sea fácil de pintar en el frontend
+                    "fecha": r[3].strftime('%d/%m/%Y %H:%M:%S'),
+                    "leido": bool(r[4])
+                })
+
+            return jsonify(historial), 200
+
+    except Exception as e:
+        if conexion: conexion.rollback()
+        print(f"Error en gestionar_notificaciones_alumno: {e}")
         return jsonify({"status": "error", "mensaje": str(e)}), 500
     finally:
         conexion.close()

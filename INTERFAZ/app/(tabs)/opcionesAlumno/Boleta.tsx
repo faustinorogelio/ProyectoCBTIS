@@ -1,11 +1,11 @@
 import React, { useState, useEffect } from 'react';
 import {
   View, Text, StyleSheet, ScrollView,
-  ActivityIndicator, Alert, useColorScheme,
+  ActivityIndicator, Alert,
 } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
 import HamburgerAlumno from '../../../components/HamburgerAlumno';
-
+import { useAppColorScheme } from '../../../hooks/useAppColorScheme';
 const light = {
   bg:          '#FDFCFB',
   title:       '#69152B',
@@ -28,7 +28,7 @@ const dark = {
 };
 
 export default function Boleta() {
-  const scheme = useColorScheme();
+  const scheme = useAppColorScheme();
   const C = scheme === 'dark' ? dark : light;
 
   const params = useLocalSearchParams();

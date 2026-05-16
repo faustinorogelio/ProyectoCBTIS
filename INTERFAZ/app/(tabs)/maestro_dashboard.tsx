@@ -10,10 +10,10 @@ import {
   StyleSheet,
   TouchableOpacity,
   ScrollView,
-  useColorScheme,
 } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import HamburgerMaestro from '../../components/HamburgerMaestro';
+import { useAppColorScheme } from '../../hooks/useAppColorScheme';
 
 // ─── MODO CLARO — imagen 1 ────────────────────────────────────────────────────
 const light = {
@@ -77,7 +77,7 @@ export default function DashboardMaestro() {
   const [hasMounted, setHasMounted] = useState(false);
   const params = useLocalSearchParams();
   const router = useRouter();
-  const scheme = useColorScheme();
+  const scheme = useAppColorScheme();
   const C = scheme === 'dark' ? dark : light;
 
   // ---- Extraer parámetros de la ruta ----

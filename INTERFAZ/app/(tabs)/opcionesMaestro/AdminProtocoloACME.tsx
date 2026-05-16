@@ -8,7 +8,7 @@ import HamburgerMaestro from '../../../components/HamburgerMaestro';
 import { MenuCategorias } from './MenuCategorias';
 import { FormularioACME } from './FormularioACME';
 import { Categoria, Accion } from './types';
-
+import { useAppColorScheme } from '../../../hooks/useAppColorScheme';
 // ─── PALETAS DE COLORES ────────────────────────────────────────
 const light = {
   bg: '#FDFCFB',
@@ -32,7 +32,7 @@ export default function AdminProtocoloACME() {
   const [accion, setAccion] = useState<Accion>('');
 
   // Detección de tema
-  const scheme = useColorScheme();
+  const scheme = useAppColorScheme();
   const C = scheme === 'dark' ? dark : light;
 
   const n = String(params.nombre ?? '');

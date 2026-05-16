@@ -5,11 +5,11 @@
 import React, { useState, useEffect } from 'react';
 import { 
   View, Text, StyleSheet, ScrollView, TextInput, 
-  TouchableOpacity, ActivityIndicator, Alert, useColorScheme 
+  TouchableOpacity, ActivityIndicator, Alert,
 } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
 import HamburgerMaestro from '../../../components/HamburgerMaestro';
-
+import { useAppColorScheme } from '../../../hooks/useAppColorScheme';
 const API_URL = "https://proyectocbtis-production.up.railway.app";
 
 // ─── PALETAS DE COLORES ──────────────────────────────────────
@@ -42,7 +42,7 @@ export default function Calificaciones() {
   const [loading, setLoading] = useState(true);
   const [alumnos, setAlumnos] = useState<any[]>([]);
   
-  const scheme = useColorScheme();
+  const scheme = useAppColorScheme();
   const C = scheme === 'dark' ? dark : light;
   const params = useLocalSearchParams();
 

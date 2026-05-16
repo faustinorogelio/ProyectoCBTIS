@@ -5,11 +5,11 @@ import React, { useState } from 'react';
 import {
   View, Text, TextInput, TouchableOpacity,
   StyleSheet, ScrollView, Alert, ActivityIndicator,
-  useColorScheme, // Añadido para detectar el tema
+   // Añadido para detectar el tema
 } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
 import HamburgerMaestro from '../../../components/HamburgerMaestro';
-
+import { useAppColorScheme } from '../../../hooks/useAppColorScheme';
 const API = 'https://proyectocbtis-production.up.railway.app';
 
 // ─── DEFINICIÓN DE PALETAS ───────────────────────────────────
@@ -41,7 +41,7 @@ const dark = {
 
 export default function AjustesMaestro() {
   const params = useLocalSearchParams();
-  const scheme = useColorScheme();
+  const scheme = useAppColorScheme();
   const C = scheme === 'dark' ? dark : light;
 
   // Limpieza de params

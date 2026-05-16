@@ -1,11 +1,11 @@
 import React, { useState } from 'react';
 import {
   View, Text, TextInput, TouchableOpacity,
-  StyleSheet, ScrollView, Alert, ActivityIndicator, useColorScheme,
+  StyleSheet, ScrollView, Alert, ActivityIndicator,
 } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
 import HamburgerAlumno from '../../../components/HamburgerAlumno';
-
+import { useAppColorScheme } from '../../../hooks/useAppColorScheme';
 const API = 'https://proyectocbtis-production.up.railway.app';
 
 const light = {
@@ -38,7 +38,7 @@ const dark = {
 };
 
 export default function Ajustes() {
-  const scheme = useColorScheme();
+  const scheme = useAppColorScheme();
   const C = scheme === 'dark' ? dark : light;
 
   const params = useLocalSearchParams();

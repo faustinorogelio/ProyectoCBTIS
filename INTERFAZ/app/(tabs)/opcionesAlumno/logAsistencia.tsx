@@ -1,11 +1,11 @@
 import React, { useEffect, useState } from 'react';
 import {
   View, Text, StyleSheet, FlatList,
-  ActivityIndicator, useColorScheme,
+  ActivityIndicator,
 } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
 import HamburgerAlumno from '../../../components/HamburgerAlumno';
-
+import { useAppColorScheme } from '../../../hooks/useAppColorScheme';
 const light = {
   bg:          '#FDFCFB',
   studentName: '#6B6B6B',
@@ -41,7 +41,7 @@ interface Registro {
 }
 
 export default function LogAsistencia() {
-  const scheme = useColorScheme();
+  const scheme = useAppColorScheme();
   const C = scheme === 'dark' ? dark : light;
 
   const params = useLocalSearchParams();

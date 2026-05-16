@@ -1,6 +1,6 @@
 import { useRouter } from 'expo-router';
-import { View, Text, TouchableOpacity, StyleSheet, Image, useWindowDimensions, useColorScheme } from 'react-native';
-
+import { View, Text, TouchableOpacity, StyleSheet, Image, useWindowDimensions } from 'react-native';
+import { useAppColorScheme } from '../../hooks/useAppColorScheme';
 const light = {
   bg:           '#FDFCFB',
   accent:       '#69152B',
@@ -33,7 +33,7 @@ export default function RoleSelector() {
   const isMobile = width < 768;
 
   // 1. Detectar el esquema del sistema (claro/oscuro) inmediatamente
-  const systemScheme = useColorScheme();
+  const systemScheme = useAppColorScheme();
   
   // 2. Determinar la paleta de colores. Si systemScheme es null o undefined, 
   // se puede poner un valor por defecto (en este caso 'light')

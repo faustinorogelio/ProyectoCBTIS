@@ -1,7 +1,7 @@
 import React from 'react';
-import { View, Text, TouchableOpacity, StyleSheet, useColorScheme } from 'react-native';
+import { View, Text, TouchableOpacity, StyleSheet, } from 'react-native';
 import { Categoria } from './types';
-
+import { useAppColorScheme } from '../../../hooks/useAppColorScheme';
 // --- PALETAS DE COLORES ---
 const themes = {
   light: {
@@ -27,7 +27,7 @@ interface Props {
 }
 
 export const MenuCategorias = ({ onSelect }: Props) => {
-  const colorScheme = useColorScheme();
+  const colorScheme = useAppColorScheme();
   const colors = themes[colorScheme === 'dark' ? 'dark' : 'light'];
 
   return (

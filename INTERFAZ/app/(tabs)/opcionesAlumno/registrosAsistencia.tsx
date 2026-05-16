@@ -1,11 +1,11 @@
 import React, { useEffect, useState } from 'react';
 import {
   View, Text, StyleSheet, ScrollView,
-  ActivityIndicator, TouchableOpacity, useColorScheme,
+  ActivityIndicator, TouchableOpacity,
 } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
 import HamburgerAlumno from '../../../components/HamburgerAlumno';
-
+import { useAppColorScheme } from '../../../hooks/useAppColorScheme';
 const BASE_URL = 'https://proyectocbtis-production.up.railway.app';
 
 const light = {
@@ -75,7 +75,7 @@ function parsearFecha(fechaStr: string): Date {
 }
 
 export default function RegistrosAsistencia() {
-  const scheme = useColorScheme();
+  const scheme = useAppColorScheme();
   const C = scheme === 'dark' ? dark : light;
 
   const params = useLocalSearchParams();

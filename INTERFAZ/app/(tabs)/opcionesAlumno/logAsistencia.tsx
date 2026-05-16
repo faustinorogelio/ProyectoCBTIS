@@ -64,7 +64,7 @@ export default function LogAsistencia() {
     try {
       const response = await fetch(`https://proyectocbtis-production.up.railway.app/api/historial/${numControl}`);
       const data = await response.json();
-      if (Array.isArray(data)) setLogs(data);
+      if (Array.isArray(data)) setLogs(data.slice(0,12));
     } catch (error) {
       console.error('Error al obtener logs:', error);
     } finally {

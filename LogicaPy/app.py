@@ -6,7 +6,10 @@ from functools import wraps
 from procesos.notis import *
 from procesos.alumno import *
 from procesos.maestro import *
- 
+from procesos.admin import *
+from procesos.generarqr import *
+
+
 # Localizar la carpeta dist
 base_dir = os.path.dirname(os.path.abspath(__file__))
 dist_folder = os.path.abspath(os.path.join(base_dir, "..", "INTERFAZ", "dist"))

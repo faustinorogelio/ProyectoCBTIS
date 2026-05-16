@@ -3,7 +3,7 @@
 
 from conexiones.conexion import obtener_conexion
 from flask import Blueprint, jsonify, request, send_file
-from notis import *
+from procesos.notis import *
 from generarqr import *
 from datetime import datetime
 import io

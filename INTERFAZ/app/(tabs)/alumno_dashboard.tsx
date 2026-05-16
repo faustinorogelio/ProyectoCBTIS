@@ -4,7 +4,7 @@
 import React, { useState, useEffect } from 'react';
 import {
   View, Text, Image, StyleSheet,
-  TouchableOpacity, ScrollView, useColorScheme,
+  TouchableOpacity, ScrollView,useColorScheme,
 } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import HamburgerAlumno from '../../components/HamburgerAlumno';

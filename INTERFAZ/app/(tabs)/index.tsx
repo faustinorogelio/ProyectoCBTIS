@@ -1,5 +1,5 @@
 import { useRouter } from 'expo-router';
-import { View, Text, TouchableOpacity, StyleSheet, Image, useWindowDimensions, useColorScheme } from 'react-native';
+import { View, Text, TouchableOpacity, StyleSheet, useColorScheme, Image, useWindowDimensions } from 'react-native';
 
 const light = {
   bg:           '#FDFCFB',

@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, Text, TouchableOpacity, StyleSheet, useColorScheme } from 'react-native';
+import { View, Text, TouchableOpacity, StyleSheet, useColorScheme, } from 'react-native';
 import { Categoria } from './types';
 
 // --- PALETAS DE COLORES ---

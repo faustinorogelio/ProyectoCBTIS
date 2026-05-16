@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { 
   View, Text, TextInput, TouchableOpacity, ActivityIndicator, 
-  Alert, StyleSheet, ScrollView, Image, Switch, useColorScheme 
+  Alert, StyleSheet, ScrollView, useColorScheme, Image, Switch, 
 } from 'react-native';
 import { Categoria, Accion } from './types';
 import * as ImagePicker from 'expo-image-picker'; 

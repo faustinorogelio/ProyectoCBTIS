@@ -5,7 +5,7 @@
 import React, { useState, useEffect } from 'react';
 import { 
   View, Text, StyleSheet, ScrollView, TextInput, 
-  TouchableOpacity, ActivityIndicator, Alert, useColorScheme 
+  TouchableOpacity, ActivityIndicator, Alert, useColorScheme,
 } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
 import HamburgerMaestro from '../../../components/HamburgerMaestro';

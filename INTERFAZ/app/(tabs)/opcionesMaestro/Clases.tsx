@@ -11,7 +11,8 @@ import {
   Alert,
   KeyboardAvoidingView,
   Platform,
-  useColorScheme, // Para detectar el modo claro/oscuro
+   // Para detectar el modo claro/oscuro
+  useColorScheme,
 } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
 import HamburgerMaestro from '../../../components/HamburgerMaestro';

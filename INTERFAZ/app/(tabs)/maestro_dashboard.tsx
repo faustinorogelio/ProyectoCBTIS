@@ -15,6 +15,7 @@ import {
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import HamburgerMaestro from '../../components/HamburgerMaestro';
 
+
 // ─── MODO CLARO — imagen 1 ────────────────────────────────────────────────────
 const light = {
   bg:            '#FDFCFB',

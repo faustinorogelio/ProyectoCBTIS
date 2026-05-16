@@ -366,7 +366,7 @@ def cambiar_contrasena_maestro():
         conexion.close()
 
 # ============================================================
-# GRUPOS Y ALUMNOS DE UN MAESTRO — OBTENER (para Excel)
+# GRUPOS Y ALUMNOS DE UN MAESTRO — OBTENER (Sin duplicados)
 # ============================================================
 @api_bp.route('/api/maestro/grupos/<int:maestro_id>', methods=['GET'])
 def obtener_grupos_maestro(maestro_id):
@@ -376,9 +376,9 @@ def obtener_grupos_maestro(maestro_id):
 
     try:
         with conexion.cursor() as cursor:
-            # La consulta une: clases -> grupo -> estudiante
+            # Usamos DISTINCT para evitar que el alumno se repita si el maestro le da varias materias
             sql = """
-                SELECT 
+                SELECT DISTINCT
                     g.id_grupo,
                     g.grupo AS grupo_nombre,
                     g.aula,
@@ -431,4 +431,3 @@ def obtener_grupos_maestro(maestro_id):
         return jsonify({"status": "error", "mensaje": str(e)}), 500
     finally:
         conexion.close()
-

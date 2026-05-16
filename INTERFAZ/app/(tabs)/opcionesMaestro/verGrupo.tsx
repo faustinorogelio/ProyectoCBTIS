@@ -12,7 +12,6 @@ import HamburgerMaestro from '../../../components/HamburgerMaestro';
 
 const API_URL = "https://proyectocbtis-production.up.railway.app";
 
-// ─── PALETAS DE COLORES INSTITUCIONALES ──────────────────────
 const light = {
   bg:              '#FDFCFB',
   card:            '#FFFFFF',
@@ -38,11 +37,13 @@ export default function VerGrupo() {
   const [loading, setLoading] = useState(true);
   const [grupos, setGrupos] = useState<any[]>([]);
   
+  // Estado para controlar qué grupo se está visualizando en pantalla
+  const [grupoSeleccionado, setGrupoSeleccionado] = useState<any | null>(null);
+  
   const scheme = useColorScheme();
   const C = scheme === 'dark' ? dark : light;
   const params = useLocalSearchParams();
 
-  // Parámetros heredados del login del maestro
   const numEmpleado = String(params.numEmpleado ?? params.id ?? '');
   const n = String(params.nombre ?? '');
   const ap = String(params.apellido ?? '');
@@ -52,12 +53,11 @@ export default function VerGrupo() {
     setHasMounted(true);
     const cargarGruposYAlumnos = async () => {
       try {
-        // Hacemos el fetch a tu backend de Flask
         const resp = await fetch(`${API_URL}/api/maestro/grupos/${numEmpleado}`);
         const data = await resp.json();
         setGrupos(data);
       } catch (e) {
-        Alert.alert("Error", "No se pudo conectar con el servidor para obtener los grupos.");
+        Alert.alert("Error", "No se pudo conectar con el servidor.");
       } finally {
         setLoading(false);
       }
@@ -65,32 +65,28 @@ export default function VerGrupo() {
     if (numEmpleado) cargarGruposYAlumnos();
   }, [numEmpleado]);
 
-  // ─── FUNCIÓN PARA DESCARGAR EXCEL (WEB COMPATIBLE) ───────────
+  // Función para exportar a Excel (Mantiene tu lógica Web compatible)
   const descargarExcel = (grupoNombre: string, listaAlumnos: any[]) => {
     if (!listaAlumnos || listaAlumnos.length === 0) {
       Alert.alert("Aviso", "Este grupo no contiene alumnos inscritos.");
       return;
     }
-
     try {
-      // 1. Construir plantilla XML/HTML estructurada para Excel
       let excelTemplate = `
         <html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns="http://www.w3.org/TR/REC-html40">
         <head><meta charset="UTF-8"></head>
         <body>
           <table border="1">
             <tr style="background-color: #69152B; color: #FFFFFF; font-weight: bold;">
-              <th colspan="4" style="font-size: 16px; padding: 10px;">LISTA DE ASISTENCIA - GRUPO: ${grupoNombre}</th>
+              <th colspan="3" style="font-size: 16px; padding: 10px;">LISTA DE ASISTENCIA - GRUPO: ${grupoNombre}</th>
             </tr>
             <tr style="background-color: #E8E4E0; font-weight: bold;">
               <th style="width: 150px;">Número de Control</th>
-              <th style="width: 250px;">Nombre Completo</th>
-              <th style="width: 120px;">Especialidad</th>
-              <th style="width: 100px;">Firma / Asistencia</th>
+              <th style="width: 300px;">Nombre Completo</th>
+              <th style="width: 150px;">Especialidad</th>
             </tr>
       `;
 
-      // 2. Inyectar dinámicamente las filas de los alumnos
       listaAlumnos.forEach((alumno) => {
         const nombreCompleto = `${alumno.ap_paterno || ''} ${alumno.ap_materno || ''} ${alumno.nombre || ''}`.trim();
         excelTemplate += `
@@ -98,26 +94,19 @@ export default function VerGrupo() {
             <td style="mso-number-format:'\\@'; text-align: center;">${alumno.no_control || ''}</td>
             <td>${nombreCompleto}</td>
             <td>${alumno.especialidad || 'Técnico'}</td>
-            <td></td>
           </tr>
         `;
       });
 
-      excelTemplate += `
-          </table>
-        </body>
-        </html>
-      `;
+      excelTemplate += `</table></body></html>`;
 
-      // 3. Crear el trigger de descarga en el DOM
       const dataUri = 'data:application/vnd.ms-excel;charset=utf-8,' + encodeURIComponent(excelTemplate);
       const link = document.createElement('a');
       link.href = dataUri;
-      link.download = `Lista_Grupo_${grupoNombre.replace(/\s+/g, '_')}.xls`;
+      link.download = `Lista_${grupoNombre.replace(/\s+/g, '_')}.xls`;
       document.body.appendChild(link);
       link.click();
       document.body.removeChild(link);
-
     } catch (error) {
       Alert.alert("Error", "Ocurrió un problema generando el archivo Excel.");
     }
@@ -133,51 +122,91 @@ export default function VerGrupo() {
     <HamburgerMaestro n={n} ap={ap} numEmpleado={numEmpleado} materia={materia} params={params}>
       <ScrollView contentContainerStyle={[styles.container, { backgroundColor: C.bg }]}>
         
-        <View style={styles.headerRow}>
-          <Text style={[styles.title, { color: C.text }]}>🏫 Mis Grupos</Text>
-          <Text style={[styles.subtitle, { color: C.textMuted }]}>
-            Docente: {n} {ap}
-          </Text>
-        </View>
-
-        {grupos.length === 0 ? (
-          <View style={styles.emptyContainer}>
-            <Text style={[styles.emptyText, { color: C.textMuted }]}>
-              No tienes grupos asignados actualmente.
-            </Text>
-          </View>
-        ) : (
-          grupos.map((item, index) => (
-            <View 
-              key={index} 
-              style={[styles.groupCard, { backgroundColor: C.card, borderColor: C.cardBorder }]}
+        {/* VISTA 1: DETALLE DEL GRUPO SELECCIONADO */}
+        {grupoSeleccionado ? (
+          <View>
+            {/* Encabezado de Navegación Interna */}
+            <TouchableOpacity 
+              style={styles.backBtn} 
+              onPress={() => setGrupoSeleccionado(null)}
             >
-              {/* Información General del Grupo */}
-              <View style={styles.groupInfo}>
-                <Text style={[styles.groupTitle, { color: C.accent }]}>
-                  Grupo: {item.grupo_nombre}
-                </Text>
-                <Text style={[styles.groupDetail, { color: C.text }]}>
-                  Aula: <Text style={{ fontWeight: '700' }}>{item.aula || 'N/A'}</Text>
-                </Text>
-                <Text style={[styles.groupDetail, { color: C.textMuted }]}>
-                  Total: {item.alumnos ? item.alumnos.length : 0} alumnos inscritos
-                </Text>
+              <Text style={[styles.backBtnText, { color: C.accent }]}>⬅️ Volver a Grupos</Text>
+            </TouchableOpacity>
+
+            <View style={styles.headerRow}>
+              <Text style={[styles.title, { color: C.text }]}>👥 {grupoSeleccionado.grupo_nombre}</Text>
+              <Text style={[styles.subtitle, { color: C.textMuted }]}>
+                Aula: {grupoSeleccionado.aula || 'N/A'} | {grupoSeleccionado.alumnos.length} Alumnos
+              </Text>
+            </View>
+
+            {/* Botón de descarga rápido para este grupo */}
+            <TouchableOpacity 
+              style={[styles.actionExcelBtn, { backgroundColor: C.accent }]} 
+              onPress={() => descargarExcel(grupoSeleccionado.grupo_nombre, grupoSeleccionado.alumnos)}
+            >
+              <Text style={styles.actionExcelBtnText}>EXPORTAR LISTA A EXCEL 📥</Text>
+            </TouchableOpacity>
+
+            {/* TABLA DE ALUMNOS EN PANTALLA */}
+            <View style={[styles.table, { borderColor: C.cardBorder }]}>
+              <View style={[styles.tableRow, { backgroundColor: C.accent }]}>
+                <Text style={[styles.tableCell, styles.tableHeaderText, { flex: 1.5, textAlign: 'left' }]}>No. Control</Text>
+                <Text style={[styles.tableCell, styles.tableHeaderText, { flex: 2.5, textAlign: 'left' }]}>Nombre del Alumno</Text>
               </View>
 
-              {/* Botón de acción para el Excel */}
-              <TouchableOpacity 
-                style={[styles.downloadBtn, { backgroundColor: C.accent }]} 
-                onPress={() => descargarExcel(item.grupo_nombre, item.alumnos || [])}
-              >
-                <Text style={styles.downloadBtnText}>DESCARGAR LISTA 📥</Text>
-              </TouchableOpacity>
+              {grupoSeleccionado.alumnos.length === 0 ? (
+                <View style={{ padding: 20 }}>
+                  <Text style={{ color: C.textMuted, textAlign: 'center', fontStyle: 'italic' }}>Sin alumnos inscritos.</Text>
+                </View>
+              ) : (
+                grupoSeleccionado.alumnos.map((alumno: any, i: number) => (
+                  <View key={i} style={[styles.tableRow, { backgroundColor: i % 2 === 0 ? C.bg : C.rowAlt }]}>
+                    <Text style={[styles.tableCell, { flex: 1.5, color: C.textMuted, fontSize: 12, fontWeight: '600' }]}>
+                      {alumno.no_control}
+                    </Text>
+                    <Text style={[styles.tableCell, { flex: 2.5, color: C.text, fontSize: 12, fontWeight: '500' }]} numberOfLines={1}>
+                      {`${alumno.ap_paterno} ${alumno.ap_materno} ${alumno.nombre}`}
+                    </Text>
+                  </View>
+                ))
+              )}
             </View>
-          ))
+          </View>
+        ) : (
+          /* VISTA 2: PANEL PRINCIPAL (SELECCIÓN DE GRUPOS) */
+          <View>
+            <View style={styles.headerRow}>
+              <Text style={[styles.title, { color: C.text }]}>🏫 Mis Grupos</Text>
+              <Text style={[styles.subtitle, { color: C.textMuted }]}>Selecciona un grupo para ver sus alumnos o descargar la lista.</Text>
+            </View>
+
+            {grupos.length === 0 ? (
+              <View style={styles.emptyContainer}>
+                <Text style={[styles.emptyText, { color: C.textMuted }]}>No tienes grupos asignados actualmente.</Text>
+              </View>
+            ) : (
+              grupos.map((item, index) => (
+                <TouchableOpacity 
+                  key={index} 
+                  style={[styles.groupCard, { backgroundColor: C.card, borderColor: C.cardBorder }]}
+                  onPress={() => setGrupoSeleccionado(item)}
+                  activeOpacity={0.7}
+                >
+                  <View style={styles.groupInfo}>
+                    <Text style={[styles.groupTitle, { color: C.accent }]}>Grupo: {item.grupo_nombre}</Text>
+                    <Text style={[styles.groupDetail, { color: C.text }]}>Aula: <Text style={{ fontWeight: '700' }}>{item.aula || 'N/A'}</Text></Text>
+                    <Text style={[styles.groupDetail, { color: C.textMuted }]}>{item.alumnos ? item.alumnos.length : 0} Alumnos asignados</Text>
+                  </View>
+                  <Text style={{ fontSize: 18, color: C.textMuted }}>➔</Text>
+                </TouchableOpacity>
+              ))
+            )}
+          </View>
         )}
 
         <Text style={[styles.note, { color: C.textMuted }]}>
-          Las listas de asistencia se exportan en formato compatible con Microsoft Excel (.xls).
+          Sistema de Control Escolar CBTis 149.
         </Text>
       </ScrollView>
     </HamburgerMaestro>
@@ -186,9 +215,11 @@ export default function VerGrupo() {
 
 const styles = StyleSheet.create({
   container: { flexGrow: 1, padding: 20, paddingBottom: 60 },
-  headerRow: { marginBottom: 25 },
-  title: { fontSize: 24, fontWeight: '800' },
-  subtitle: { fontSize: 13, marginTop: 4, fontWeight: '500' },
+  headerRow: { marginBottom: 20 },
+  title: { fontSize: 22, fontWeight: '800' },
+  subtitle: { fontSize: 12, marginTop: 4, fontWeight: '500' },
+  backBtn: { marginBottom: 15, alignSelf: 'flex-start', paddingVertical: 4 },
+  backBtnText: { fontSize: 14, fontWeight: '700' },
   emptyContainer: { padding: 40, alignItems: 'center' },
   emptyText: { fontSize: 14, fontStyle: 'italic' },
   groupCard: {
@@ -196,26 +227,26 @@ const styles = StyleSheet.create({
     borderRadius: 14,
     borderWidth: 1.5,
     padding: 16,
-    marginBottom: 16,
+    marginBottom: 14,
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.05,
-    shadowRadius: 4,
-    elevation: 2,
+    elevation: 1,
   },
-  groupInfo: { flex: 1, paddingRight: 10 },
-  groupTitle: { fontSize: 18, fontWeight: '800', marginBottom: 6 },
+  groupInfo: { flex: 1 },
+  groupTitle: { fontSize: 18, fontWeight: '800', marginBottom: 4 },
   groupDetail: { fontSize: 13, marginBottom: 2 },
-  downloadBtn: {
-    paddingHorizontal: 12,
-    paddingVertical: 10,
+  actionExcelBtn: {
+    width: '100%',
+    paddingVertical: 12,
     borderRadius: 8,
-    justifyContent: 'center',
     alignItems: 'center',
+    marginBottom: 20,
   },
-  downloadBtnText: { color: '#FFFFFF', fontSize: 11, fontWeight: '900' },
-  note: { fontSize: 11, marginTop: 25, textAlign: 'center', fontStyle: 'italic' },
+  actionExcelBtnText: { color: '#FFFFFF', fontSize: 12, fontWeight: '900', letterSpacing: 0.5 },
+  table: { width: '100%', borderRadius: 10, overflow: 'hidden', borderWidth: 1, marginTop: 5 },
+  tableHeaderText: { color: '#fff', fontWeight: '800', fontSize: 12 },
+  tableRow: { flexDirection: 'row', paddingVertical: 12, paddingHorizontal: 14, alignItems: 'center' },
+  tableCell: { flex: 1 },
+  note: { fontSize: 11, marginTop: 30, textAlign: 'center', fontStyle: 'italic' },
 });

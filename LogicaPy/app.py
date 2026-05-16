@@ -7,7 +7,6 @@ from procesos.notis import api_bp
 from procesos.alumno import api_bp
 from procesos.maestro import api_bp
 from procesos.admin import api_bp
-from procesos.generarqr import api_bp
 
 
 # Localizar la carpeta dist

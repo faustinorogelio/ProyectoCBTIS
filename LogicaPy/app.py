@@ -90,7 +90,7 @@ def send_static(path):
     return send_from_directory(app.static_folder, 'index.html')
  
  
-app.register_bp(api_bp)
+app.register_blueprint(api_bp)
 
 
 # ============================================================

@@ -718,6 +718,7 @@ def gestionar_notificaciones_alumno(no_control):
                 (no_control,)
             )
             alumno = cursor.fetchone()
+            print(f"DEBUG NOTIFICACIONES -> No. Control recibido: {no_control} | Alumno encontrado en BD: {alumno}")
             
             if not alumno:
                 return jsonify({"status": "error", "mensaje": "Alumno no encontrado con ese número de control"}), 404
@@ -768,7 +769,7 @@ def gestionar_notificaciones_alumno(no_control):
     finally:
         conexion.close()
 
-        
+
 # ============================================================
 # SCHEDULER — inicia con gunicorn y con python directo
 # ============================================================

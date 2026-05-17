@@ -110,7 +110,7 @@ def login_alumno():
 # ============================================================
 # PASO 1: VALIDAR CÓDIGO QR E IR A PANTALLA DE 2FA
 # ============================================================
-@api_bp.route('/api/validar_qr/<no_control', methods=['GET'])
+@api_bp.route('/api/validar_qr/<no_control>', methods=['GET'])
 def validar_qr_asistencia(no_control):
     conexion = obtener_conexion()
     try:

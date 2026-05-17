@@ -1,11 +1,11 @@
 import qrcode
 from flask import send_file
-
+import io
    
     
-def obtener_imagen_qr(no_control, aleatorio):
+def obtener_imagen_qr(no_control):
     # IMPORTANTE: Aquí creamos la URL real que va a abrir la cámara del maestro
-    url_maestro = f"https://proyectocbtis-production.up.railway.app/api/validar_qr/{no_control}/{aleatorio}"
+    url_maestro = f"https://proyectocbtis-production.up.railway.app/api/validar_qr/{no_control}"
     
     # Opcional: Aquí puedes hacer un UPDATE en tu BD para guardar cuál es el 'aleatorio' actual del alumno
     

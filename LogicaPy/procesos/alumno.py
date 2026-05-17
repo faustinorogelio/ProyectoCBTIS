@@ -110,8 +110,8 @@ def login_alumno():
 # ============================================================
 # PASO 1: VALIDAR CÓDIGO QR E IR A PANTALLA DE 2FA
 # ============================================================
-@api_bp.route('/api/validar_qr/<no_control>/<aleatorio>', methods=['GET'])
-def validar_qr_asistencia(no_control, aleatorio):
+@api_bp.route('/api/validar_qr/<no_control', methods=['GET'])
+def validar_qr_asistencia(no_control):
     conexion = obtener_conexion()
     try:
         with conexion.cursor() as cursor:
@@ -136,12 +136,7 @@ def validar_qr_asistencia(no_control, aleatorio):
             ahora            = datetime.now()
 
             # ─── NUEVA VALIDACIÓN CRÍTICA ──────────────────────────────────
-            # Comparamos el "aleatorio" de la URL con el que la app del alumno registró en BD
-            if qr_db_actual != aleatorio:
-                return jsonify({
-                    "status": "error", 
-                    "mensaje": "Código QR expirado o inválido. Genere uno nuevo."
-                }), 410  # 410 Gone (Expirado)
+            # Comparamos el "aleatorio" de la URL con el que la app del alumno registró en B
             # ───────────────────────────────────────────────────────────────
 
             # 2. Buscar qué clase le toca AHORA (Tu lógica actual se queda igual...)

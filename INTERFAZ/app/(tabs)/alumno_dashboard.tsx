@@ -170,12 +170,10 @@ const manejarToggleNotificaciones = async () => {
 };
 
 useEffect(() => {
-  const nuevoCodigo = Math.random().toString(36).substring(2, 8).toUpperCase();
-  setAleatorio(nuevoCodigo);
-
   const consultarEstadoSimple = async () => {
     if (!numControl) return;
     try {
+      // 1. Verificar si el alumno está físicamente registrado en el plantel
       const respuesta = await fetch(
         `https://proyectocbtis-production.up.railway.app/api/alumno/estado/${numControl}?t=${Date.now()}`
       );
@@ -184,39 +182,35 @@ useEffect(() => {
         setEnLaEscuela(String(data.enLaEscuela) === "1");
       }
       
+      // [Modificado]: Eliminamos la variable 'aleatorio' de la URL de validación
+      // 2. Verificar si el profesor ya escaneó nuestro QR estático
+      const resQR = await fetch(
+        `https://proyectocbtis-production.up.railway.app/api/validar_qr/${numControl}`
+      );
+      const dataQR = await resQR.json();
 
-      // 2. NUEVO: Verificar si el profesor ya escaneó nuestro QR dinámico actual
-        // Hacemos la petición a la ruta del Paso 1 que modificamos en el backend
-        const resQR = await fetch(
-          `https://proyectocbtis-production.up.railway.app/api/validar_qr/${numControl}/${aleatorio}`
-        );
-        const dataQR = await resQR.json();
-
-        if (resQR.ok && dataQR.status === "autorizado") {
-          // El profesor escaneó con éxito. Redirigimos de inmediato a la nueva pantalla
-          // pasando los datos necesarios como parámetros de ruta
-          router.push({
-            pathname: '/opcionesAlumno/codigo_asistencia' as any, 
-            params: {
-              estudiante_id: dataQR.datos_clase.estudiante_id,
-              clase_id: dataQR.datos_clase.clase_id,
-              nombre_alumno: dataQR.datos_clase.nombre_alumno,
-              numControl: numControl
-            }
-          });
-        }
-
-
+      if (resQR.ok && dataQR.status === "autorizado") {
+        // El profesor escaneó con éxito. Redirigimos a la pantalla para meter los 4 dígitos
+        router.push({
+          pathname: '/opcionesAlumno/codigo_asistencia' as any, 
+          params: {
+            estudiante_id: dataQR.datos_clase.estudiante_id,
+            clase_id: dataQR.datos_clase.clase_id,
+            nombre_alumno: dataQR.datos_clase.nombre_alumno,
+            numControl: numControl
+          }
+        });
+      }
     } catch (e) {
-      console.error("Error:", e);
+      console.error("Error en polling de asistencia:", e);
     }
   };
 
-  // Carga inicial usando el número de control
+  // Carga inicial
   consultarEstadoSimple();
   obtenerHistorialNotificaciones();
 
-  // Polling cada 10 segundos
+  // Polling estable cada 10 segundos
   const intervalo = setInterval(() => {
     consultarEstadoSimple();
     obtenerHistorialNotificaciones();
@@ -224,7 +218,7 @@ useEffect(() => {
 
   setHasMounted(true);
   return () => clearInterval(intervalo);
-}, [numControl]); // <-- Quitamos estudianteId de las dependencias
+}, [numControl]);
 
   if (!hasMounted) return <View style={{ flex: 1, backgroundColor: C.bg }} />;
 
@@ -258,10 +252,13 @@ useEffect(() => {
             <View style={styles.avatarWrap}>
               {!fotoError ? (
                 <Image
-                  source={{ uri: `https://proyectocbtis-production.up.railway.app/api/get_foto/${numControl}` }}
-                  style={[styles.avatarPhoto, { borderColor: C.accentBorder }]}
-                  onError={() => setFotoError(true)}
-                />
+                    source={{
+                      uri: `https://proyectocbtis-production.up.railway.app/api/get_qr/${numControl}`,
+                      cache: 'reload'
+                    }}
+                    style={styles.qrImage}
+                    key={numControl}
+                  />
               ) : (
                 <View style={[styles.avatar, { backgroundColor: C.accent }]}>
                   <Text style={styles.avatarLetter}>{inicial}</Text>

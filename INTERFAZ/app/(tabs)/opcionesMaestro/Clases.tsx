@@ -11,7 +11,7 @@ import {
   Alert,
   KeyboardAvoidingView,
   Platform,
-   // Para detectar el modo claro/oscuro
+  Linking,
   useColorScheme,
 } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
@@ -44,10 +44,11 @@ const API_URL = process.env.EXPO_PUBLIC_API_URL ?? 'https://proyectocbtis-produc
 
 interface ClaseItem {
   clase_id: number;
-  materia: string;
-  grupo: string;
-  horario: string;
-  dias: string;
+  materia:  string;
+  grupo:    string;
+  horario:  string;
+  dias:     string;
+  total_horas: number;
 }
 
 export default function Clases() {
@@ -67,9 +68,10 @@ export default function Clases() {
   const [error, setError] = useState<string | null>(null);
   const [claseEditar, setClaseEditar] = useState<ClaseItem | null>(null);
   const [editHoraInicio, setEditHoraInicio] = useState('');
-  const [editHoraFin, setEditHoraFin] = useState('');
-  const [editDias, setEditDias] = useState<string[]>([]);
-  const [guardando, setGuardando] = useState(false);
+  const [editHoraFin,    setEditHoraFin]    = useState('');
+  const [editDias,       setEditDias]       = useState<string[]>([]);
+  const [editTotalHoras, setEditTotalHoras] = useState('');
+  const [guardando,      setGuardando]      = useState(false);
 
   const DIAS_SEMANA = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie'];
 
@@ -97,6 +99,7 @@ export default function Clases() {
     setEditHoraFin(partes[1]?.trim() ?? '');
     const diasArr = clase.dias.split('-').map(d => d.trim()).filter(Boolean);
     setEditDias(diasArr);
+    setEditTotalHoras(clase.total_horas ? String(clase.total_horas) : '');
   };
 
   const guardarCambios = async () => {
@@ -109,10 +112,10 @@ export default function Clases() {
       const respuesta = await fetch(`${API_URL}/api/maestro/horario/${numEmpleado}/${claseEditar.clase_id}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ horario: horarioFinal, dias: diasFinal }),
+        body: JSON.stringify({ horario: horarioFinal, dias: diasFinal, total_horas: parseInt(editTotalHoras) || 0 }),
       });
       if (!respuesta.ok) throw new Error('Error al guardar');
-      setClases(prev => prev.map(c => c.clase_id === claseEditar.clase_id ? { ...c, horario: horarioFinal, dias: diasFinal } : c));
+      setClases(prev => prev.map(c => c.clase_id === claseEditar.clase_id ? { ...c, horario: horarioFinal, dias: diasFinal, total_horas: parseInt(editTotalHoras) || 0 } : c));
       setClaseEditar(null);
       Alert.alert('Éxito', 'Horario actualizado');
     } catch (err: any) {
@@ -150,10 +153,27 @@ export default function Clases() {
             <View style={[styles.divider, { backgroundColor: theme.divider }]} />
             <View style={styles.infoRow}><Text style={{ color: theme.textMuted }}>📅 Días</Text><Text style={{ color: theme.text }}>{item.dias}</Text></View>
             <View style={styles.infoRow}><Text style={{ color: theme.textMuted }}>🕐 Horario</Text><Text style={{ color: theme.text }}>{item.horario}</Text></View>
-            
-            <TouchableOpacity style={[styles.btnEditar, { borderColor: theme.accent }]} onPress={() => abrirEditor(item)}>
-              <Text style={{ color: theme.accent, fontWeight: '700' }}>✏️ Editar horario</Text>
-            </TouchableOpacity>
+            {item.total_horas > 0 && (
+              <View style={styles.infoRow}>
+                <Text style={{ color: theme.textMuted }}>📊 Total horas</Text>
+                <Text style={{ color: theme.text }}>{item.total_horas}h (mín. {Math.ceil(item.total_horas * 0.8)}h)</Text>
+              </View>
+            )}
+
+            <View style={{ flexDirection: 'row', gap: 8, marginTop: 15 }}>
+              <TouchableOpacity
+                style={[styles.btnEditar, { borderColor: theme.accent, flex: 1 }]}
+                onPress={() => abrirEditor(item)}
+              >
+                <Text style={{ color: theme.accent, fontWeight: '700' }}>✏️ Editar horario</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[styles.btnEditar, { borderColor: theme.textMuted, flex: 1 }]}
+                onPress={() => Linking.openURL(`${API_URL}/api/maestro/exportar_asistencias/${item.clase_id}`)}
+              >
+                <Text style={{ color: theme.textMuted, fontWeight: '700' }}>📥 Exportar Excel</Text>
+              </TouchableOpacity>
+            </View>
           </View>
         ))}
       </ScrollView>
@@ -184,6 +204,17 @@ export default function Clases() {
                 </TouchableOpacity>
               ))}
             </View>
+
+            <Text style={styles.inputLabel}>Total de horas del semestre</Text>
+            <TextInput
+              style={[styles.input, { backgroundColor: theme.inputBg, color: theme.text, borderColor: theme.cardBorder, marginBottom: 20 }]}
+              value={editTotalHoras}
+              onChangeText={setEditTotalHoras}
+              placeholder="ej. 50"
+              placeholderTextColor={theme.textMuted}
+              keyboardType="numeric"
+              maxLength={4}
+            />
 
             <View style={styles.modalBtns}>
               <TouchableOpacity onPress={() => setClaseEditar(null)} style={styles.btnCancelar}><Text style={{ color: theme.textMuted }}>Cancelar</Text></TouchableOpacity>

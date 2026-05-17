@@ -1,8 +1,11 @@
 from conexiones.conexion import obtener_conexion
-from flask import  Blueprint, jsonify,  request
+from flask import Blueprint, jsonify, request, send_file
 from datetime import datetime
 from procesos.blueprint import *
 from apscheduler.schedulers.background import BackgroundScheduler
+import io
+import openpyxl
+from openpyxl.styles import Font, PatternFill, Alignment
 
 # Días de la semana que maneja el sistema
 DIAS_MAP = {
@@ -222,7 +225,8 @@ def obtener_horario_maestro(no_maestro):
                     cl.materia,
                     COALESCE(g.grupo, 'Sin grupo')       AS grupo,
                     JSON_UNQUOTE(COALESCE(cl.Horario, '"--"')) AS horario,
-                    JSON_UNQUOTE(COALESCE(cl.Dias,    '"--"')) AS dias
+                    JSON_UNQUOTE(COALESCE(cl.Dias,    '"--"')) AS dias,
+                    COALESCE(cl.total_horas, 0)          AS total_horas
                 FROM clases cl
                 LEFT JOIN grupo g ON cl.id_grupo = g.id_grupo
                 WHERE cl.maestro_id = %s
@@ -234,11 +238,12 @@ def obtener_horario_maestro(no_maestro):
             clases = []
             for r in filas:
                 clases.append({
-                    "clase_id": r[0],
-                    "materia":  r[1] or "Sin materia",
-                    "grupo":    r[2],
-                    "horario":  str(r[3]),
-                    "dias":     str(r[4])
+                    "clase_id":    r[0],
+                    "materia":     r[1] or "Sin materia",
+                    "grupo":       r[2],
+                    "horario":     str(r[3]),
+                    "dias":        str(r[4]),
+                    "total_horas": int(r[5]) if r[5] else 0
                 })
 
             return jsonify(clases), 200
@@ -265,6 +270,7 @@ def actualizar_horario_maestro(no_maestro, clase_id):
     datos = request.json
     nuevo_horario = datos.get("horario")
     nuevos_dias   = datos.get("dias")
+    total_horas   = datos.get("total_horas", 0)
 
     if not nuevo_horario or not nuevos_dias:
         return jsonify({"status": "error", "mensaje": "Faltan campos horario o dias"}), 400
@@ -272,8 +278,6 @@ def actualizar_horario_maestro(no_maestro, clase_id):
     conexion = obtener_conexion()
     try:
         with conexion.cursor() as cursor:
-
-            # Verifica que la clase pertenezca a este maestro
             cursor.execute(
                 "SELECT clase_id FROM clases WHERE clase_id = %s AND maestro_id = %s",
                 (clase_id, no_maestro)
@@ -281,10 +285,9 @@ def actualizar_horario_maestro(no_maestro, clase_id):
             if not cursor.fetchone():
                 return jsonify({"status": "error", "mensaje": "Clase no encontrada o no autorizada"}), 404
 
-            # Guarda como JSON string porque la columna es de tipo JSON
             cursor.execute(
-                "UPDATE clases SET Horario = %s, Dias = %s WHERE clase_id = %s",
-                (f'"{nuevo_horario}"', f'"{nuevos_dias}"', clase_id)
+                "UPDATE clases SET Horario = %s, Dias = %s, total_horas = %s WHERE clase_id = %s",
+                (f'"{nuevo_horario}"', f'"{nuevos_dias}"', total_horas, clase_id)
             )
             conexion.commit()
             return jsonify({"status": "ok", "mensaje": "Horario actualizado"}), 200
@@ -492,6 +495,116 @@ def obtener_grupos_maestro(maestro_id):
 
     except Exception as e:
         print(f"Error en /api/maestro/grupos: {e}")
+        return jsonify({"status": "error", "mensaje": str(e)}), 500
+    finally:
+        conexion.close()
+
+# ============================================================
+# EXPORTAR ASISTENCIAS — EXCEL
+# ============================================================
+@api_bp.route('/api/maestro/exportar_asistencias/<int:clase_id>', methods=['GET'])
+def exportar_asistencias_excel(clase_id):
+    conexion = obtener_conexion()
+    try:
+        with conexion.cursor() as cursor:
+            # Info de la clase
+            cursor.execute(
+                "SELECT materia, total_horas FROM clases WHERE clase_id = %s", (clase_id,)
+            )
+            clase = cursor.fetchone()
+            materia     = clase[0] if clase else "Clase"
+            total_horas = int(clase[1]) if clase and clase[1] else 0
+            minimo      = round(total_horas * 0.8)
+
+            # Todos los registros de asistencia de esta clase
+            sql = """
+                SELECT
+                    e.no_control,
+                    CONCAT(e.ap_paterno, ' ', e.ap_materno, ', ', e.nombre) AS alumno,
+                    DATE(ac.fecha)  AS fecha,
+                    TIME(ac.fecha)  AS hora,
+                    ac.presente
+                FROM asistencia_clase ac
+                JOIN estudiante e ON ac.estudiante_id = e.estudiante_id
+                WHERE ac.clase_id = %s
+                ORDER BY e.ap_paterno ASC, ac.fecha DESC
+            """
+            cursor.execute(sql, (clase_id,))
+            filas = cursor.fetchall()
+
+        # ── Crear Excel ──
+        wb = openpyxl.Workbook()
+        ws = wb.active
+        ws.title = "Asistencias"
+
+        ROJO    = PatternFill("solid", fgColor="9E2323")
+        VERDE   = PatternFill("solid", fgColor="2E7D32")
+        AMARILLO= PatternFill("solid", fgColor="F9A825")
+        GRIS    = PatternFill("solid", fgColor="333333")
+        BLANCO  = Font(color="FFFFFF", bold=True)
+
+        # Título
+        ws.merge_cells("A1:F1")
+        ws["A1"] = f"Asistencias — {materia}"
+        ws["A1"].font = Font(color="FFFFFF", bold=True, size=14)
+        ws["A1"].fill = ROJO
+        ws["A1"].alignment = Alignment(horizontal="center")
+
+        if total_horas > 0:
+            ws.merge_cells("A2:F2")
+            ws["A2"] = f"Total horas: {total_horas}  |  Mínimo 80%: {minimo} horas"
+            ws["A2"].font = Font(color="FFFFFF", size=10)
+            ws["A2"].fill = GRIS
+            ws["A2"].alignment = Alignment(horizontal="center")
+            header_row = 3
+        else:
+            header_row = 2
+
+        # Encabezados
+        headers = ["No. Control", "Alumno", "Fecha", "Hora", "Estado"]
+        for col, h in enumerate(headers, 1):
+            cell = ws.cell(row=header_row, column=col, value=h)
+            cell.font = BLANCO
+            cell.fill = GRIS
+            cell.alignment = Alignment(horizontal="center")
+
+        ESTADOS = {0: "Ausente", 1: "Presente", 2: "Tardanza"}
+        COLORES = {0: PatternFill("solid", fgColor="2E0D0D"),
+                   1: PatternFill("solid", fgColor="0D2E1A"),
+                   2: PatternFill("solid", fgColor="2E200D")}
+        TEXTO   = {0: Font(color="E05555"), 1: Font(color="4CAF7D"), 2: Font(color="F0B429")}
+
+        for row_i, f in enumerate(filas, header_row + 1):
+            no_control, alumno, fecha, hora, presente = f
+            estado_num = int(presente) if presente is not None else 0
+            ws.cell(row=row_i, column=1, value=str(no_control))
+            ws.cell(row=row_i, column=2, value=alumno)
+            ws.cell(row=row_i, column=3, value=str(fecha))
+            ws.cell(row=row_i, column=4, value=str(hora)[:5])
+            estado_cell = ws.cell(row=row_i, column=5, value=ESTADOS[estado_num])
+            estado_cell.fill = COLORES[estado_num]
+            estado_cell.font = TEXTO[estado_num]
+
+        # Ajustar anchos
+        ws.column_dimensions['A'].width = 15
+        ws.column_dimensions['B'].width = 35
+        ws.column_dimensions['C'].width = 14
+        ws.column_dimensions['D'].width = 10
+        ws.column_dimensions['E'].width = 12
+
+        output = io.BytesIO()
+        wb.save(output)
+        output.seek(0)
+
+        return send_file(
+            output,
+            mimetype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            as_attachment=True,
+            download_name=f"asistencias_{materia.replace(' ', '_')}.xlsx"
+        )
+
+    except Exception as e:
+        print(f"Error exportar Excel: {e}")
         return jsonify({"status": "error", "mensaje": str(e)}), 500
     finally:
         conexion.close()

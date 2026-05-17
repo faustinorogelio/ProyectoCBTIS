@@ -115,9 +115,13 @@ def validar_qr_asistencia(no_control, aleatorio):
     conexion = obtener_conexion()
     try:
         with conexion.cursor() as cursor:
-            # 1. Buscar al alumno y su grupo
+            # 1. Buscar al alumno, su grupo Y SU CÓDIGO QR ACTIVO EN LA BASE DE DATOS
+            # (Asumiendo que tienes una columna 'qr_actual' o similar en tu tabla)
             cursor.execute(
-                "SELECT estudiante_id, nombre, id_grupo FROM estudiante WHERE no_control = %s",
+                """
+                SELECT estudiante_id, nombre, id_grupo, qr_actual 
+                FROM estudiante WHERE no_control = %s
+                """,
                 (no_control,)
             )
             alumno = cursor.fetchone()
@@ -128,15 +132,24 @@ def validar_qr_asistencia(no_control, aleatorio):
             estudiante_db_id = alumno[0]
             nombre_alumno    = alumno[1]
             id_grupo         = alumno[2]
+            qr_db_actual     = alumno[3] # El token aleatorio guardado en la BD
             ahora            = datetime.now()
 
-            # 2. Buscar qué clase le toca AHORA según el horario de su grupo
+            # ─── NUEVA VALIDACIÓN CRÍTICA ──────────────────────────────────
+            # Comparamos el "aleatorio" de la URL con el que la app del alumno registró en BD
+            if qr_db_actual != aleatorio:
+                return jsonify({
+                    "status": "error", 
+                    "mensaje": "Código QR expirado o inválido. Genere uno nuevo."
+                }), 410  # 410 Gone (Expirado)
+            # ───────────────────────────────────────────────────────────────
+
+            # 2. Buscar qué clase le toca AHORA (Tu lógica actual se queda igual...)
             cursor.execute(
                 "SELECT clase_id, Horario FROM clases WHERE id_grupo = %s",
                 (id_grupo,)
             )
             clases_grupo = cursor.fetchall()
-
             clase_activa_id = None
 
             for clase in clases_grupo:
@@ -161,7 +174,6 @@ def validar_qr_asistencia(no_control, aleatorio):
                 except ValueError:
                     continue
 
-                # Verificar si la clase está activa en este momento
                 if hora_inicio <= ahora and (hora_fin is None or ahora <= hora_fin):
                     clase_activa_id = clase_id
                     break
@@ -169,7 +181,7 @@ def validar_qr_asistencia(no_control, aleatorio):
             if clase_activa_id is None:
                 return jsonify({"status": "error", "mensaje": "No tienes ninguna clase activa en este horario"}), 400
 
-            # 3. Verificar si ya registró asistencia hoy para no dejarlo avanzar
+            # 3. Verificar si ya registró asistencia hoy
             cursor.execute(
                 """
                 SELECT asistencia_id FROM asistencia_clase 
@@ -185,7 +197,6 @@ def validar_qr_asistencia(no_control, aleatorio):
                     "mensaje": "Ya tienes asistencia registrada para esta clase hoy."
                 }), 200
 
-            # SI TODO ESTÁ BIEN: No registramos, solo damos permiso de ir a la pantalla 2FA
             return jsonify({
                 "status": "autorizado",
                 "mensaje": "QR Válido. Proceda a ingresar el código del profesor.",
@@ -200,7 +211,6 @@ def validar_qr_asistencia(no_control, aleatorio):
         return jsonify({"status": "error", "mensaje": str(e)}), 500
     finally:
         conexion.close()
-
 
 # ============================================================
 # PASO 2: VERIFICAR CÓDIGO 2FA Y REGISTRAR ASISTENCIA FINAL

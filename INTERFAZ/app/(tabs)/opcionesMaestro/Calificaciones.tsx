@@ -243,7 +243,7 @@ export default function Calificaciones() {
 }
 
 const styles = StyleSheet.create({
-  container:       { flexGrow: 1, padding: 20, paddingBottom: 60 },
+  container:       { flexGrow: 0, padding: 20, paddingBottom: 60 },
   headerRow:       { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 },
   title:           { fontSize: 20, fontWeight: '800' },
   saveBtn:         { paddingHorizontal: 15, paddingVertical: 8, borderRadius: 8, borderWidth: 1.5 },

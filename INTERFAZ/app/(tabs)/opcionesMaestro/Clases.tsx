@@ -160,18 +160,12 @@ export default function Clases() {
               </View>
             )}
 
-            <View style={{ flexDirection: 'row', gap: 8, marginTop: 15 }}>
+            <View style={{ marginTop: 15 }}>
               <TouchableOpacity
-                style={[styles.btnEditar, { borderColor: theme.accent, flex: 1 }]}
+                style={[styles.btnEditar, { borderColor: theme.accent }]}
                 onPress={() => abrirEditor(item)}
               >
                 <Text style={{ color: theme.accent, fontWeight: '700' }}>✏️ Editar horario</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={[styles.btnEditar, { borderColor: theme.textMuted, flex: 1 }]}
-                onPress={() => Linking.openURL(`${API_URL}/api/maestro/exportar_asistencias/${item.clase_id}`)}
-              >
-                <Text style={{ color: theme.textMuted, fontWeight: '700' }}>📥 Exportar Excel</Text>
               </TouchableOpacity>
             </View>
           </View>

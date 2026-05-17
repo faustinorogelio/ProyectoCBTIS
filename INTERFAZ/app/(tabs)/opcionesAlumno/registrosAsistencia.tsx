@@ -52,10 +52,11 @@ const dark = {
 };
 
 type Registro = {
-  fecha:   string;
-  estado:  'Presente' | 'Tardanza' | 'Ausente';
-  hora:    string;
-  materia: string;
+  fecha:       string;
+  estado:      'Presente' | 'Tardanza' | 'Ausente';
+  hora:        string;
+  materia:     string;
+  total_horas: number;
 };
 
 function semanaActual() {
@@ -104,6 +105,18 @@ export default function RegistrosAsistencia() {
   }, [numControl]);
 
   const { lunes, domingo } = semanaActual();
+
+  // ── Porcentaje por materia basado en total_horas del profesor ──
+  const materiasUnicas = Array.from(new Set(registros.map(r => r.materia)));
+  const porcentajes = materiasUnicas.map(mat => {
+    const regs       = registros.filter(r => r.materia === mat);
+    const totalHoras = regs[0]?.total_horas ?? 0;
+    const ausentes   = regs.filter(r => r.estado === 'Ausente').length;
+    const pct        = totalHoras > 0
+      ? Math.max(0, Math.round(((totalHoras - ausentes) / totalHoras) * 100))
+      : null; // null = sin horas configuradas
+    return { materia: mat, pct, ausentes, totalHoras };
+  });
   const semana = registros
     .filter(r => { const f = parsearFecha(r.fecha); return f >= lunes && f <= domingo; })
     .sort((a, b) => {
@@ -133,6 +146,40 @@ export default function RegistrosAsistencia() {
     <HamburgerAlumno nombre={nombre} nombreCompleto={nombreCompleto} numControl={numControl} grupo={grupo} params={flatParams}>
       <ScrollView contentContainerStyle={[styles.container, { backgroundColor: C.bg }]}>
         <Text style={[styles.title, { color: C.title }]}>Registros de Asistencia</Text>
+
+        {/* ── PORCENTAJES POR MATERIA ── */}
+        {!cargando && porcentajes.length > 0 && (
+          <>
+            <Text style={[styles.seccion, { color: C.recordMateria }]}>Porcentaje de asistencia</Text>
+            {porcentajes.map((p, i) => {
+              if (p.pct === null) return (
+                <View key={i} style={[styles.pctCard, { backgroundColor: C.recordBg, borderColor: C.recordBorder }]}>
+                  <View style={{ flex: 1 }}>
+                    <Text style={[styles.pctMateria, { color: C.recordDate }]}>{p.materia}</Text>
+                    <Text style={[styles.pctDetalle, { color: C.recordMateria }]}>Sin horas configuradas</Text>
+                  </View>
+                  <View style={[styles.pctBadge, { backgroundColor: '#1a1a1a' }]}>
+                    <Text style={[styles.pctNum, { color: '#555' }]}>--</Text>
+                  </View>
+                </View>
+              );
+              const color    = p.pct >= 80 ? '#4caf7d' : p.pct >= 70 ? '#f0b429' : '#e05555';
+              const bgColor  = p.pct >= 80 ? '#0d2e1a' : p.pct >= 70 ? '#2e200d' : '#2e0d0d';
+              const etiqueta = p.pct >= 80 ? '✓ Al corriente' : p.pct >= 70 ? '⚠ En riesgo' : '✗ NP';
+              return (
+                <View key={i} style={[styles.pctCard, { backgroundColor: C.recordBg, borderColor: C.recordBorder }]}>
+                  <View style={{ flex: 1 }}>
+                    <Text style={[styles.pctMateria, { color: C.recordDate }]}>{p.materia}</Text>
+                    <Text style={[styles.pctDetalle, { color: C.recordMateria }]}>{p.ausentes} faltas de {p.totalHoras}h · {etiqueta}</Text>
+                  </View>
+                  <View style={[styles.pctBadge, { backgroundColor: bgColor }]}>
+                    <Text style={[styles.pctNum, { color }]}>{p.pct}%</Text>
+                  </View>
+                </View>
+              );
+            })}
+          </>
+        )}
 
         <View style={[styles.tabs, { borderColor: C.tabBorder }]}>
           <TouchableOpacity
@@ -189,6 +236,12 @@ export default function RegistrosAsistencia() {
 const styles = StyleSheet.create({
   container: { flexGrow: 0, paddingHorizontal: 20, paddingTop: 20, paddingBottom: 60 },
   title: { fontSize: 20, fontWeight: '700', marginBottom: 16 },
+  seccion: { fontSize: 12, fontWeight: '700', marginBottom: 8, textTransform: 'uppercase', letterSpacing: 1 },
+  pctCard: { flexDirection: 'row', alignItems: 'center', borderRadius: 10, padding: 14, marginBottom: 8, borderWidth: 1 },
+  pctMateria: { fontSize: 14, fontWeight: '700' },
+  pctDetalle: { fontSize: 11, marginTop: 2 },
+  pctBadge: { paddingHorizontal: 14, paddingVertical: 8, borderRadius: 12 },
+  pctNum: { fontSize: 18, fontWeight: '900' },
   tabs: { flexDirection: 'row', marginBottom: 16, borderRadius: 10, overflow: 'hidden', borderWidth: 1 },
   tab: { flex: 1, paddingVertical: 10, alignItems: 'center' },
   tabText: { fontSize: 13, fontWeight: '600' },

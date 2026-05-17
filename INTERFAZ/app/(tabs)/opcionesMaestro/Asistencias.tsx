@@ -5,8 +5,7 @@
 import React, { useState, useEffect } from 'react';
 import {
   View, Text, StyleSheet, ScrollView,
-  ActivityIndicator, TouchableOpacity, Alert,
-   // Hook para detectar el tema
+  ActivityIndicator, TouchableOpacity, Alert, Linking,
   useColorScheme,
 } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
@@ -179,7 +178,17 @@ export default function Asistencias() {
                 style={[styles.btnAccion, { backgroundColor: C.card, borderColor: '#555' }]}
                 onPress={cancelarClase}
               >
-                <Text style={[styles.btnAccionText, { color: '#aaa' }]}>CANCELAR CLASE 🚫</Text>
+                <Text style={[styles.btnAccionText, { color: '#aaa' }]}>CANCELAR 🚫</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[styles.btnAccion, { backgroundColor: C.card, borderColor: '#555' }]}
+                onPress={() => {
+                  const claseId = asistencias[0]?.clase_id;
+                  if (!claseId) { Alert.alert('Sin datos', 'No hay clase seleccionada.'); return; }
+                  Linking.openURL(`${API}/api/maestro/exportar_asistencias/${claseId}`);
+                }}
+              >
+                <Text style={[styles.btnAccionText, { color: '#aaa' }]}>EXCEL 📥</Text>
               </TouchableOpacity>
               {editando ? (
                 <TouchableOpacity style={[styles.btnAccion, { backgroundColor: C.accent, borderColor: C.accent }]} onPress={guardarLista} disabled={guardando}>
@@ -187,7 +196,7 @@ export default function Asistencias() {
                 </TouchableOpacity>
               ) : (
                 <TouchableOpacity style={[styles.btnAccion, { backgroundColor: C.card, borderColor: C.accent }]} onPress={() => setEditando(true)}>
-                  <Text style={[styles.btnAccionText, { color: C.accent }]}>PASAR LISTA ✏️</Text>
+                  <Text style={[styles.btnAccionText, { color: C.accent }]}>LISTA ✏️</Text>
                 </TouchableOpacity>
               )}
             </View>

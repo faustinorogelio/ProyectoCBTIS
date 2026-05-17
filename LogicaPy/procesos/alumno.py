@@ -618,12 +618,13 @@ def obtener_registros_asistencia(no_control):
 
             estudiante_id = fila[0]
 
-            # Traer todos sus registros con el nombre de la materia
+            # Traer todos sus registros con el nombre de la materia y total_horas
             sql = """
                 SELECT 
                     ac.fecha,
                     ac.presente,
-                    cl.materia
+                    cl.materia,
+                    COALESCE(cl.total_horas, 0) AS total_horas
                 FROM asistencia_clase ac
                 JOIN clases cl ON ac.clase_id = cl.clase_id
                 WHERE ac.estudiante_id = %s
@@ -636,15 +637,17 @@ def obtener_registros_asistencia(no_control):
 
             registros = []
             for r in filas:
-                fecha_dt  = r[0]   # datetime
-                presente  = r[1]   # 0, 1 o 2
-                materia   = r[2] or 'Sin materia'
+                fecha_dt    = r[0]
+                presente    = r[1]
+                materia     = r[2] or 'Sin materia'
+                total_horas = int(r[3]) if r[3] else 0
 
                 registros.append({
-                    "fecha":   fecha_dt.strftime('%d %b %Y') if fecha_dt else '--',
-                    "hora":    fecha_dt.strftime('%H:%M')    if fecha_dt else '--:--',
-                    "estado":  ESTADOS.get(presente, 'Ausente'),
-                    "materia": materia
+                    "fecha":       fecha_dt.strftime('%d %b %Y') if fecha_dt else '--',
+                    "hora":        fecha_dt.strftime('%H:%M')    if fecha_dt else '--:--',
+                    "estado":      ESTADOS.get(presente, 'Ausente'),
+                    "materia":     materia,
+                    "total_horas": total_horas
                 })
 
             return jsonify(registros), 200

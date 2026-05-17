@@ -136,6 +136,37 @@ export default function Asistencias() {
     finally { setGuardando(false); }
   };
 
+  const cancelarClase = () => {
+    Alert.alert(
+      'Cancelar clase',
+      `¿Marcar a todos los alumnos de ${filtro} como Presente?`,
+      [
+        { text: 'No', style: 'cancel' },
+        {
+          text: 'Sí, cancelar clase',
+          style: 'destructive',
+          onPress: async () => {
+            const todosPresentes = todos
+              .filter(a => filtro === 'Todas' || a.materia === filtro)
+              .map(a => ({ ...a, estado: 'Presente' }));
+            setTodos(todos.map(a =>
+              (filtro === 'Todas' || a.materia === filtro) ? { ...a, estado: 'Presente' } : a
+            ));
+            try {
+              const resp = await fetch(`${API}/api/maestro/pasar_lista`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ alumnos: todosPresentes }),
+              });
+              if (resp.ok) Alert.alert('✅ Listo', 'Todos los alumnos marcados como Presente.');
+              else Alert.alert('Error', 'No se pudo guardar.');
+            } catch { Alert.alert('Error', 'No se pudo conectar al servidor.'); }
+          },
+        },
+      ]
+    );
+  };
+
   return (
     <HamburgerMaestro n={n} ap={ap} numEmpleado={numEmpleado} materia={materia} params={flatParams}>
       <ScrollView contentContainerStyle={[styles.container, { backgroundColor: C.bg }]}>
@@ -143,15 +174,23 @@ export default function Asistencias() {
         <View style={styles.headerRow}>
           <Text style={[styles.title, { color: C.accent }]}>📅  Asistencias – Hoy</Text>
           {!loading && !error && (
-            editando ? (
-              <TouchableOpacity style={[styles.btnAccion, { backgroundColor: C.accent, borderColor: C.accent }]} onPress={guardarLista} disabled={guardando}>
-                <Text style={styles.btnAccionText}>{guardando ? '...' : 'GUARDAR 💾'}</Text>
+            <View style={{ flexDirection: 'row', gap: 8 }}>
+              <TouchableOpacity
+                style={[styles.btnAccion, { backgroundColor: C.card, borderColor: '#555' }]}
+                onPress={cancelarClase}
+              >
+                <Text style={[styles.btnAccionText, { color: '#aaa' }]}>CANCELAR CLASE 🚫</Text>
               </TouchableOpacity>
-            ) : (
-              <TouchableOpacity style={[styles.btnAccion, { backgroundColor: C.card, borderColor: C.accent }]} onPress={() => setEditando(true)}>
-                <Text style={[styles.btnAccionText, { color: C.accent }]}>PASAR LISTA ✏️</Text>
-              </TouchableOpacity>
-            )
+              {editando ? (
+                <TouchableOpacity style={[styles.btnAccion, { backgroundColor: C.accent, borderColor: C.accent }]} onPress={guardarLista} disabled={guardando}>
+                  <Text style={styles.btnAccionText}>{guardando ? '...' : 'GUARDAR 💾'}</Text>
+                </TouchableOpacity>
+              ) : (
+                <TouchableOpacity style={[styles.btnAccion, { backgroundColor: C.card, borderColor: C.accent }]} onPress={() => setEditando(true)}>
+                  <Text style={[styles.btnAccionText, { color: C.accent }]}>PASAR LISTA ✏️</Text>
+                </TouchableOpacity>
+              )}
+            </View>
           )}
         </View>
 

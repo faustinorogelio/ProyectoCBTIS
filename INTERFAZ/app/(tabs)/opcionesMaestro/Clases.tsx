@@ -20,6 +20,7 @@ const dark = {
 
 const API_URL = 'https://proyectocbtis-production.up.railway.app';
 const DIAS_SEMANA = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie'];
+const REGEX_HORA = /^([01]\d|2[0-3]):([0-5]\d)$/;
 
 interface Sesion {
   dia:    string;
@@ -35,6 +36,13 @@ interface ClaseItem {
   sesiones:    Sesion[];
 }
 
+// Formatea automáticamente mientras escribe: "0700" → "07:00"
+const formatearHora = (texto: string): string => {
+  const solo = texto.replace(/[^0-9]/g, '').slice(0, 4);
+  if (solo.length <= 2) return solo;
+  return `${solo.slice(0, 2)}:${solo.slice(2)}`;
+};
+
 export default function Clases() {
   const colorScheme = useColorScheme();
   const C = colorScheme === 'dark' ? dark : light;
@@ -46,12 +54,12 @@ export default function Clases() {
   const ap = Array.isArray(params.apellido) ? params.apellido[0] : String(params.apellido ?? '');
   const materiaParam = Array.isArray(params.materia) ? params.materia[0] : String(params.materia ?? '');
 
-  const [clases,       setClases]       = useState<ClaseItem[]>([]);
-  const [cargando,     setCargando]     = useState(true);
-  const [claseEditar,  setClaseEditar]  = useState<ClaseItem | null>(null);
-  const [editSesiones, setEditSesiones] = useState<Sesion[]>([]);
+  const [clases,         setClases]         = useState<ClaseItem[]>([]);
+  const [cargando,       setCargando]       = useState(true);
+  const [claseEditar,    setClaseEditar]    = useState<ClaseItem | null>(null);
+  const [editSesiones,   setEditSesiones]   = useState<Sesion[]>([]);
   const [editTotalHoras, setEditTotalHoras] = useState('');
-  const [guardando,    setGuardando]    = useState(false);
+  const [guardando,      setGuardando]      = useState(false);
 
   const cargarClases = async () => {
     setCargando(true);
@@ -74,24 +82,22 @@ export default function Clases() {
     setEditTotalHoras(clase.total_horas ? String(clase.total_horas) : '');
   };
 
-  // Agregar o quitar un día
   const toggleDia = (dia: string) => {
     const existe = editSesiones.find(s => s.dia === dia);
     if (existe) {
       setEditSesiones(prev => prev.filter(s => s.dia !== dia));
     } else {
-      // Insertar en orden correcto
       const nueva: Sesion = { dia, inicio: '07:00', fin: '08:00' };
-      const orden = DIAS_SEMANA;
       setEditSesiones(prev => {
         const nueva_lista = [...prev, nueva];
-        return nueva_lista.sort((a, b) => orden.indexOf(a.dia) - orden.indexOf(b.dia));
+        return nueva_lista.sort((a, b) => DIAS_SEMANA.indexOf(a.dia) - DIAS_SEMANA.indexOf(b.dia));
       });
     }
   };
 
   const actualizarSesion = (dia: string, campo: 'inicio' | 'fin', valor: string) => {
-    setEditSesiones(prev => prev.map(s => s.dia === dia ? { ...s, [campo]: valor } : s));
+    const formateado = formatearHora(valor);
+    setEditSesiones(prev => prev.map(s => s.dia === dia ? { ...s, [campo]: formateado } : s));
   };
 
   const guardarCambios = async () => {
@@ -100,6 +106,29 @@ export default function Clases() {
       Alert.alert('Error', 'Selecciona al menos un día.');
       return;
     }
+
+    // ── VALIDACIONES ──
+    for (const s of editSesiones) {
+      if (!REGEX_HORA.test(s.inicio)) {
+        Alert.alert('Hora inválida', `Inicio en ${s.dia} debe ser HH:MM (ej. 07:00)`);
+        return;
+      }
+      if (!REGEX_HORA.test(s.fin)) {
+        Alert.alert('Hora inválida', `Fin en ${s.dia} debe ser HH:MM (ej. 08:00)`);
+        return;
+      }
+      if (s.fin <= s.inicio) {
+        Alert.alert('Hora inválida', `En ${s.dia} la hora de fin debe ser mayor que la de inicio.`);
+        return;
+      }
+    }
+    const horas = parseInt(editTotalHoras) || 0;
+    if (editTotalHoras && (horas < 1 || horas > 300)) {
+      Alert.alert('Error', 'El total de horas debe estar entre 1 y 300.');
+      return;
+    }
+    // ── FIN VALIDACIONES ──
+
     setGuardando(true);
     try {
       const res = await fetch(`${API_URL}/api/maestro/horario/${numEmpleado}/${claseEditar.clase_id}`, {
@@ -107,13 +136,13 @@ export default function Clases() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           sesiones:    editSesiones,
-          total_horas: parseInt(editTotalHoras) || 0,
+          total_horas: horas,
         }),
       });
       if (!res.ok) throw new Error();
       setClases(prev => prev.map(c =>
         c.clase_id === claseEditar.clase_id
-          ? { ...c, sesiones: editSesiones, total_horas: parseInt(editTotalHoras) || 0 }
+          ? { ...c, sesiones: editSesiones, total_horas: horas }
           : c
       ));
       setClaseEditar(null);
@@ -148,7 +177,6 @@ export default function Clases() {
             <Text style={[styles.materia, { color: C.accent }]}>{item.materia}</Text>
             <View style={[styles.divider, { backgroundColor: C.divider }]} />
 
-            {/* Sesiones por día */}
             {item.sesiones.length === 0 ? (
               <Text style={{ color: C.textMuted, fontSize: 12 }}>Sin horario configurado</Text>
             ) : (
@@ -181,7 +209,6 @@ export default function Clases() {
               <Text style={[styles.modalTitle, { color: C.text }]}>Editar horario</Text>
               <Text style={[styles.modalSub, { color: C.textMuted }]}>{claseEditar?.materia}</Text>
 
-              {/* Selección de días */}
               <Text style={styles.label}>Días</Text>
               <View style={styles.diasRow}>
                 {DIAS_SEMANA.map(dia => {
@@ -198,10 +225,10 @@ export default function Clases() {
                 })}
               </View>
 
-              {/* Horario por día */}
               {editSesiones.length > 0 && (
                 <>
                   <Text style={[styles.label, { marginTop: 16 }]}>Horario por día</Text>
+                  <Text style={[styles.hint, { color: C.textMuted }]}>Escribe en formato HH:MM · ej. 07:00</Text>
                   {editSesiones.map(s => (
                     <View key={s.dia} style={styles.sesionEditar}>
                       <Text style={[styles.sesionDiaLabel, { color: C.accent }]}>{s.dia}</Text>
@@ -211,6 +238,8 @@ export default function Clases() {
                         onChangeText={v => actualizarSesion(s.dia, 'inicio', v)}
                         placeholder="07:00"
                         placeholderTextColor={C.textMuted}
+                        keyboardType="numeric"
+                        maxLength={5}
                       />
                       <Text style={{ color: C.textMuted, marginHorizontal: 6 }}>→</Text>
                       <TextInput
@@ -219,22 +248,27 @@ export default function Clases() {
                         onChangeText={v => actualizarSesion(s.dia, 'fin', v)}
                         placeholder="08:00"
                         placeholderTextColor={C.textMuted}
+                        keyboardType="numeric"
+                        maxLength={5}
                       />
                     </View>
                   ))}
                 </>
               )}
 
-              {/* Total horas */}
               <Text style={[styles.label, { marginTop: 16 }]}>Total de horas del semestre</Text>
               <TextInput
                 style={[styles.inputFull, { backgroundColor: C.inputBg, color: C.text, borderColor: C.cardBorder, marginBottom: 20 }]}
                 value={editTotalHoras}
-                onChangeText={setEditTotalHoras}
+                onChangeText={v => {
+                  // Solo números
+                  const solo = v.replace(/[^0-9]/g, '');
+                  setEditTotalHoras(solo);
+                }}
                 placeholder="ej. 50"
                 placeholderTextColor={C.textMuted}
                 keyboardType="numeric"
-                maxLength={4}
+                maxLength={3}
               />
 
               <View style={styles.modalBtns}>
@@ -273,7 +307,8 @@ const styles = StyleSheet.create({
   modalBox:       { borderRadius: 16, padding: 25, borderTopWidth: 5, maxHeight: '90%' },
   modalTitle:     { fontSize: 20, fontWeight: '800', marginBottom: 5 },
   modalSub:       { fontSize: 14, marginBottom: 20 },
-  label:          { fontSize: 12, fontWeight: '700', marginBottom: 8, color: '#888' },
+  label:          { fontSize: 12, fontWeight: '700', marginBottom: 6, color: '#888' },
+  hint:           { fontSize: 11, marginBottom: 10 },
   diasRow:        { flexDirection: 'row', gap: 8, marginBottom: 4 },
   diaBtn:         { paddingVertical: 8, paddingHorizontal: 12, borderRadius: 20, borderWidth: 1 },
   sesionEditar:   { flexDirection: 'row', alignItems: 'center', marginBottom: 10 },

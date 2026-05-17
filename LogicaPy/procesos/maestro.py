@@ -2,6 +2,78 @@ from conexiones.conexion import obtener_conexion
 from flask import  Blueprint, jsonify,  request
 from datetime import datetime
 from procesos.blueprint import *
+from apscheduler.schedulers.background import BackgroundScheduler
+
+# Días de la semana que maneja el sistema
+DIAS_MAP = {
+    0: 'Lun', 1: 'Mar', 2: 'Mié', 3: 'Jue', 4: 'Vie', 5: 'Sáb', 6: 'Dom'
+}
+
+def registrar_ausentes_automatico():
+    ahora       = datetime.now()
+    hoy         = ahora.date()
+    hora_actual = ahora.strftime('%H:%M')
+    dia_hoy     = DIAS_MAP.get(ahora.weekday(), '')  # ej. 'Lun'
+
+    conexion = obtener_conexion()
+    try:
+        with conexion.cursor() as cursor:
+            cursor.execute(
+                "SELECT clase_id, id_grupo, Horario, Dias FROM clases WHERE Horario IS NOT NULL AND Dias IS NOT NULL"
+            )
+            clases = cursor.fetchall()
+
+            for clase in clases:
+                clase_id, id_grupo, horario, dias = clase
+                if not horario or not dias:
+                    continue
+
+                # Verificar que hoy sea un día de esta clase
+                dias_clean = dias.replace('"', '').replace('–', '-')
+                if dia_hoy not in dias_clean.split('-'):
+                    continue
+
+                # Verificar que la clase ya terminó
+                try:
+                    hora_fin = horario.replace('"', '').replace('–', '-').split('-')[1].strip()
+                    if hora_actual < hora_fin:
+                        continue
+                except Exception:
+                    continue
+
+                # Obtener alumnos del grupo
+                cursor.execute(
+                    "SELECT estudiante_id FROM estudiante WHERE id_grupo = %s", (id_grupo,)
+                )
+                alumnos = cursor.fetchall()
+
+                for (estudiante_id,) in alumnos:
+                    cursor.execute(
+                        """
+                        SELECT asistencia_id FROM asistencia_clase
+                        WHERE estudiante_id = %s AND clase_id = %s AND DATE(fecha) = %s
+                        """,
+                        (estudiante_id, clase_id, hoy)
+                    )
+                    if not cursor.fetchone():
+                        cursor.execute(
+                            """
+                            INSERT INTO asistencia_clase (estudiante_id, clase_id, fecha, presente)
+                            VALUES (%s, %s, %s, 0)
+                            """,
+                            (estudiante_id, clase_id, ahora)
+                        )
+            conexion.commit()
+    except Exception as e:
+        print(f"Error en job ausentes: {e}")
+    finally:
+        conexion.close()
+
+# Iniciar scheduler (corre con gunicorn y con python directo)
+_scheduler = BackgroundScheduler()
+_scheduler.add_job(registrar_ausentes_automatico, 'interval', minutes=1)
+_scheduler.start()
+
 
 
 

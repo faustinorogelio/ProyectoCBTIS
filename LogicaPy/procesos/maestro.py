@@ -6,6 +6,9 @@ from apscheduler.schedulers.background import BackgroundScheduler
 import io
 import openpyxl
 from openpyxl.styles import Font, PatternFill, Alignment
+import random 
+import string
+
 
 DIAS_MAP = {
     0: 'Lun', 1: 'Mar', 2: 'Mié', 3: 'Jue', 4: 'Vie', 5: 'Sáb', 6: 'Dom'
@@ -484,6 +487,7 @@ def obtener_grupos_maestro(maestro_id):
         conexion.close()
 
 
+
 # ============================================================
 # EXPORTAR ASISTENCIAS — EXCEL
 # ============================================================
@@ -588,6 +592,112 @@ def exportar_asistencias_excel(clase_id):
 
     except Exception as e:
         print(f"Error exportar Excel: {e}")
+        return jsonify({"status": "error", "mensaje": str(e)}), 500
+    finally:
+        conexion.close()
+
+
+
+# Función auxiliar para generar un código alfanumérico o numérico aleatorio
+def generar_codigo_aleatorio(longitud=4):
+    # Puedes usar string.digits si solo quieres números (ej. 8421)
+    return ''.join(random.choices(string.digits, k=longitud))
+
+
+
+# ============================================================
+# 1. OBTENER / GENERAR CÓDIGO 2FA DE LA CLASE
+# ============================================================
+@api_bp.route('/api/maestro/codigo_clase/<int:clase_id>', methods=['GET'])
+def obtener_codigo_clase(clase_id):
+    conexion = obtener_conexion()
+    try:
+        with conexion.cursor() as cursor:
+            # Necesitamos el código y la última vez que se actualizó
+            # NOTA: Si no tienes la columna 'actualizado_en', puedes agregarla o usar la hora del sistema
+            cursor.execute(
+                "SELECT codigo_2fa, actualizado_en FROM clases WHERE clase_id = %s",
+                (clase_id,)
+            )
+            clase = cursor.fetchone()
+
+            if not clase:
+                return jsonify({"status": "error", "mensaje": "Clase no encontrada"}), 404
+
+            codigo_actual = clase[0]
+            actualizado_en = clase[1]
+            ahora = datetime.now()
+            
+            generar_nuevo = False
+            segundos_restantes = 0
+
+            if codigo_actual is None or actualizado_en is None:
+                generar_nuevo = True
+            else:
+                # Calcular cuánto tiempo ha pasado desde la última actualización
+                tiempo_transcurrido = (ahora - actualizado_en).total_seconds()
+                if tiempo_transcurrido >= 60:  # Límite estricto de 1 minuto
+                    generar_nuevo = True
+                else:
+                    segundos_restantes = int(60 - tiempo_transcurrido)
+
+            # Si ya expiró o es la primera vez, creamos uno nuevo inmediatamente
+            if generar_nuevo:
+                nuevo_codigo = generar_codigo_aleatorio()
+                cursor.execute(
+                    "UPDATE clases SET codigo_2fa = %s, actualizado_en = %s WHERE clase_id = %s",
+                    (nuevo_codigo, ahora, clase_id)
+                )
+                conexion.commit()
+                codigo_actual = nuevo_codigo
+                segundos_restantes = 60
+
+            return jsonify({
+                "status": "success",
+                "clase_id": clase_id,
+                "codigo_2fa": codigo_actual,
+                "segundos_restantes": segundos_restantes
+            }), 200
+
+    except Exception as e:
+        print(f"Error en /api/maestro/codigo_clase: {e}")
+        return jsonify({"status": "error", "mensaje": str(e)}), 500
+    finally:
+        conexion.close()
+
+
+# ============================================================
+# 2. ACTUALIZAR MANUALMENTE EL CÓDIGO (BOTÓN REFRESCAR)
+# ============================================================
+@api_bp.route('/api/maestro/actualizar_codigo', methods=['POST'])
+def actualizar_codigo_clase():
+    datos = request.json
+    clase_id = datos.get('clase_id')
+    ahora = datetime.now()
+
+    if not clase_id:
+        return jsonify({"status": "error", "mensaje": "Falta el clase_id"}), 400
+
+    conexion = obtener_conexion()
+    try:
+        with conexion.cursor() as cursor:
+            nuevo_codigo = generar_codigo_aleatorio()
+            
+            cursor.execute(
+                "UPDATE clases SET codigo_2fa = %s, actualizado_en = %s WHERE clase_id = %s",
+                (nuevo_codigo, ahora, clase_id)
+            )
+            conexion.commit()
+
+            return jsonify({
+                "status": "success",
+                "mensaje": "Código actualizado correctamente",
+                "codigo_2fa": nuevo_codigo,
+                "segundos_restantes": 60
+            }), 200
+
+    except Exception as e:
+        print(f"Error en /api/maestro/actualizar_codigo: {e}")
         return jsonify({"status": "error", "mensaje": str(e)}), 500
     finally:
         conexion.close()

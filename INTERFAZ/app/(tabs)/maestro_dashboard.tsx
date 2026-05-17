@@ -180,7 +180,29 @@ export default function DashboardMaestro() {
             <Text style={[styles.statLabel, { color: C.textMuted }]}>Promedio gral.</Text>
           </View>
         </View>  */}
-
+        {/* ---- BOTÓN PARA IR AL CÓDIGO DINÁMICO (Sin restricción de Admin) ---- */}
+        <TouchableOpacity
+          style={[
+            styles.codigoButton, 
+            { backgroundColor: C.heroBg, borderColor: C.pillEmpBorder }
+          ]}
+          onPress={() => router.push({
+            pathname: '/opcionesMaestro/maestro_codigo' as any,
+            params: { 
+              clase_id: '1', // TODO: Reemplazar dinámicamente con el id real de la clase activa
+              materia: materia ?? 'Clase'
+            }
+          })}
+        >
+          <Text style={styles.codigoIcon}>🔐</Text>
+          <View style={{ flex: 1 }}>
+            <Text style={[styles.codigoTitle, { color: C.text }]}>TOKEN DINÁMICO 2FA</Text>
+            <Text style={[styles.codigoSubtitle, { color: C.textMuted }]}>
+              Generar pase de lista temporal para los alumnos.
+            </Text>
+          </View>
+          <Text style={[styles.codigoFlecha, { color: C.pillEmpBorder }]}>➔</Text>
+        </TouchableOpacity>
         {/* ---- Cerrar sesión ---- */}
         <TouchableOpacity
           style={[styles.logoutButton, { borderColor: C.logoutBorder }]}
@@ -326,4 +348,20 @@ const styles = StyleSheet.create({
     letterSpacing: 3,
     textTransform: 'uppercase',
   },
+
+  codigoButton: {
+    marginHorizontal: 16,
+    marginTop: 20,
+    marginBottom: 8,
+    padding: 16,
+    borderWidth: 1.5,
+    borderRadius: 14,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 14,
+  },
+  codigoIcon: { fontSize: 28 },
+  codigoTitle: { fontSize: 13, fontWeight: '900', letterSpacing: 1, fontStyle: 'italic' },
+  codigoSubtitle: { fontSize: 11, marginTop: 2, lineHeight: 14 },
+  codigoFlecha: { fontSize: 16, fontWeight: 'bold' },
 });

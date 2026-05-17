@@ -107,13 +107,11 @@ def login_alumno():
     finally:
         conexion.close()
 
-
 # ============================================================
-# REGISTRAR ASISTENCIA (por QR)
-# 0 = Ausente | 1 = Presente | 2 = Tardanza (después de 6 min)
+# PASO 1: VALIDAR CÓDIGO QR E IR A PANTALLA DE 2FA
 # ============================================================
-@api_bp.route('/api/asistencia/<no_control>/<aleatorio>', methods=['GET', 'POST'])
-def registrar_asistencia(no_control, aleatorio):
+@api_bp.route('/api/validar_qr/<no_control>/<aleatorio>', methods=['GET'])
+def validar_qr_asistencia(no_control, aleatorio):
     conexion = obtener_conexion()
     try:
         with conexion.cursor() as cursor:
@@ -139,20 +137,16 @@ def registrar_asistencia(no_control, aleatorio):
             )
             clases_grupo = cursor.fetchall()
 
-            clase_activa_id  = None
-            minutos_tardanza = 6  # <-- cambia este número si quieres más o menos tolerancia
+            clase_activa_id = None
 
             for clase in clases_grupo:
                 clase_id = clase[0]
-                horario  = clase[1]  # JSON: "07:00-09:00" o None
+                horario  = clase[1] 
 
                 if not horario:
                     continue
 
-                # Limpiar el string del JSON (quita comillas si las tiene)
                 horario_str = str(horario).strip().strip('"')
-
-                # Separar por guión (acepta – o -)
                 partes = horario_str.replace('–', '-').split('-')
                 if len(partes) < 1:
                     continue
@@ -167,21 +161,15 @@ def registrar_asistencia(no_control, aleatorio):
                 except ValueError:
                     continue
 
-                # La clase está activa si la hora actual está dentro del rango
+                # Verificar si la clase está activa en este momento
                 if hora_inicio <= ahora and (hora_fin is None or ahora <= hora_fin):
                     clase_activa_id = clase_id
-
-                    # Calcular si es Presente o Tardanza
-                    diferencia_minutos = (ahora - hora_inicio).total_seconds() / 60
-                    estado = 1 if diferencia_minutos <= minutos_tardanza else 2
                     break
 
-            # Si no encontró clase activa, usar clase_id=1 y marcar Presente
             if clase_activa_id is None:
-                clase_activa_id = 1
-                estado = 1
+                return jsonify({"status": "error", "mensaje": "No tienes ninguna clase activa en este horario"}), 400
 
-            # 3. Verificar si ya existe registro HOY para esta clase
+            # 3. Verificar si ya registró asistencia hoy para no dejarlo avanzar
             cursor.execute(
                 """
                 SELECT asistencia_id FROM asistencia_clase 
@@ -192,38 +180,20 @@ def registrar_asistencia(no_control, aleatorio):
             ya_existe = cursor.fetchone()
 
             if ya_existe:
-                estado_texto = 'Presente' if estado == 1 else 'Tardanza'
                 return jsonify({
-                    "alumno":  nombre_alumno,
-                    "hora":    ahora.strftime('%d/%m/%Y %H:%M'),
-                    "estado":  estado_texto,
-                    "mensaje": "Asistencia ya registrada anteriormente"
+                    "status": "ya_registrado",
+                    "mensaje": "Ya tienes asistencia registrada para esta clase hoy."
                 }), 200
 
-            # 4. Insertar el registro (solo si no existe)
-            cursor.execute(
-                "INSERT INTO asistencia_clase (estudiante_id, clase_id, fecha, presente) VALUES (%s, %s, %s, %s)",
-                (estudiante_db_id, clase_activa_id, ahora, estado)
-            )
-
-            # ---- NUEVO: GUARDAR EN HISTORIAL DE NOTIFICACIONES ----
-            titulo_notif = "Registro de Clase"
-            cuerpo_clase = f"Asistencia registrada como {'Presente' if estado == 1 else 'Tardanza'} a las {ahora.strftime('%I:%M %p')}."
-            cursor.execute(
-                "INSERT INTO notificaciones (estudiante_id, titulo, cuerpo, fecha) VALUES (%s, %s, %s, %s)",
-                (estudiante_db_id, titulo_notif, cuerpo_clase, ahora)
-                )
-            
-            conexion.commit()
-
-
-
-            estado_texto = 'Presente' if estado == 1 else 'Tardanza'
+            # SI TODO ESTÁ BIEN: No registramos, solo damos permiso de ir a la pantalla 2FA
             return jsonify({
-                "alumno":   nombre_alumno,
-                "hora":     ahora.strftime('%d/%m/%Y %H:%M'),
-                "estado":   estado_texto,
-                "mensaje":  f"Asistencia registrada: {estado_texto}"
+                "status": "autorizado",
+                "mensaje": "QR Válido. Proceda a ingresar el código del profesor.",
+                "datos_clase": {
+                    "estudiante_id": estudiante_db_id,
+                    "clase_id": clase_activa_id,
+                    "nombre_alumno": nombre_alumno
+                }
             }), 200
 
     except Exception as e:
@@ -231,6 +201,78 @@ def registrar_asistencia(no_control, aleatorio):
     finally:
         conexion.close()
 
+
+# ============================================================
+# PASO 2: VERIFICAR CÓDIGO 2FA Y REGISTRAR ASISTENCIA FINAL
+# ============================================================
+@api_bp.route('/api/verificar_codigo_2fa', methods=['POST'])
+def verificar_codigo_2fa():
+    datos = request.json
+    estudiante_id = datos.get('estudiante_id')
+    clase_id = datos.get('clase_id')
+    codigo_ingresado = datos.get('codigo_ingresado')
+
+    if not all([estudiante_id, clase_id, codigo_ingresado]):
+        return jsonify({"status": "error", "mensaje": "Faltan datos obligatorios"}), 400
+
+    conexion = obtener_conexion()
+    try:
+        with conexion.cursor() as cursor:
+            # 1. Obtener el código real de la clase y su horario de inicio
+            cursor.execute(
+                "SELECT codigo_2fa, Horario FROM clases WHERE clase_id = %s",
+                (clase_id,)
+            )
+            clase_info = cursor.fetchone()
+
+            if not clase_info:
+                return jsonify({"status": "error", "mensaje": "Clase no encontrada"}), 404
+
+            codigo_db = clase_info[0]
+            horario_str = str(clase_info[1]).replace('–', '-').split('-')[0].strip()
+            
+            ahora = datetime.now()
+            hora_inicio = datetime.strptime(horario_str, '%H:%M').replace(
+                year=ahora.year, month=ahora.month, day=ahora.day
+            )
+
+            # 2. Validar si el código coincide
+            if codigo_db is None or codigo_ingresado != codigo_db:
+                return jsonify({"status": "error", "mensaje": "Código de acceso incorrecto o expirado"}), 401
+
+            # 3. Calcular si es Presente (1) o Tardanza (2) basado en tus 6 minutos de regla
+            minutos_tardanza = 6
+            diferencia_minutos = (ahora - hora_inicio).total_seconds() / 60
+            estado = 1 if diferencia_minutos <= minutos_tardanza else 2
+
+            # 4. Insertar el registro oficial de asistencia
+            cursor.execute(
+                "INSERT INTO asistencia_clase (estudiante_id, clase_id, fecha, presente) VALUES (%s, %s, %s, %s)",
+                (estudiante_id, clase_id, ahora, estado)
+            )
+
+            # 5. Guardar en historial de notificaciones
+            estado_texto = 'Presente' if estado == 1 else 'Tardanza'
+            titulo_notif = "Registro de Clase (2FA)"
+            cuerpo_clase = f"Asistencia registrada como {estado_texto} a las {ahora.strftime('%I:%M %p')}."
+            
+            cursor.execute(
+                "INSERT INTO notificaciones (estudiante_id, titulo, cuerpo, fecha) VALUES (%s, %s, %s, %s)",
+                (estudiante_id, titulo_notif, cuerpo_clase, ahora)
+            )
+            
+            conexion.commit()
+
+            return jsonify({
+                "status": "success",
+                "estado": estado_texto,
+                "mensaje": f"Asistencia registrada exitosamente como: {estado_texto}"
+            }), 200
+
+    except Exception as e:
+        return jsonify({"status": "error", "mensaje": str(e)}), 500
+    finally:
+        conexion.close()
 
 # ============================================================
 # HISTORIAL DE ENTRADAS (huella)

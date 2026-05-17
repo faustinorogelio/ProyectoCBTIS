@@ -183,6 +183,30 @@ useEffect(() => {
       if (respuesta.ok) {
         setEnLaEscuela(String(data.enLaEscuela) === "1");
       }
+      
+
+      // 2. NUEVO: Verificar si el profesor ya escaneó nuestro QR dinámico actual
+        // Hacemos la petición a la ruta del Paso 1 que modificamos en el backend
+        const resQR = await fetch(
+          `https://proyectocbtis-production.up.railway.app/api/validar_qr/${numControl}/${aleatorio}`
+        );
+        const dataQR = await resQR.json();
+
+        if (resQR.ok && dataQR.status === "autorizado") {
+          // El profesor escaneó con éxito. Redirigimos de inmediato a la nueva pantalla
+          // pasando los datos necesarios como parámetros de ruta
+          router.push({
+            pathname: '/opcionesAlumno/codigo_asistencia' as any, 
+            params: {
+              estudiante_id: dataQR.datos_clase.estudiante_id,
+              clase_id: dataQR.datos_clase.clase_id,
+              nombre_alumno: dataQR.datos_clase.nombre_alumno,
+              numControl: numControl
+            }
+          });
+        }
+
+
     } catch (e) {
       console.error("Error:", e);
     }

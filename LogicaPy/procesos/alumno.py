@@ -107,181 +107,83 @@ def login_alumno():
     finally:
         conexion.close()
 
-# ============================================================
-# PASO 1: VALIDAR CÓDIGO QR E IR A PANTALLA DE 2FA
-# ============================================================
-
-
-from flask import redirect, jsonify
+from flask import jsonify, request
 from datetime import datetime
 
-@api_bp.route('/api/validar_qr/<no_control>', methods=['GET'])
-def validar_qr_asistencia(no_control):
-    conexion = obtener_conexion()
-    cursor = None
-    try:
-        # Usamos dictionary=True para poder acceder a las columnas por su nombre de texto limpio
-        cursor = conexion.cursor(dictionary=True)
-
-        # 1. Buscar al alumno y su grupo usando tus columnas reales
-        cursor.execute(
-            "SELECT estudiante_id, nombre, ap_paterno, id_grupo FROM estudiante WHERE no_control = %s", 
-            (no_control,)
-        )
-        alumno = cursor.fetchone()
-
-        if alumno is None:
-            return jsonify({"status": "error", "mensaje": "Alumno no encontrado"}), 404
-
-        estudiante_db_id = alumno['estudiante_id']
-        nombre_alumno = f"{alumno['nombre']} {alumno['ap_paterno']}".strip()
-        id_grupo = alumno['id_grupo']
-        ahora = datetime.now()
-
-        # 2. Buscar qué clase le toca AHORA según el horario de su grupo (Tu motor original)
-        cursor.execute(
-            "SELECT clase_id, Horario FROM clases WHERE id_grupo = %s", 
-            (id_grupo,)
-        )
-        clases_grupo = cursor.fetchall()
-
-        clase_activa_id = None
-        minutos_tardanza = 6  # Tolerancia de retardo
-        estado = 1  # 1 = Presente, 2 = Tardanza
-
-        for clase in clases_grupo:
-            clase_id = clase['clase_id']
-            horario = clase['Horario']  # JSON/String: "07:00-09:00" o None
-
-            if not horario:
-                continue
-
-            # Limpiar el string del horario
-            horario_str = str(horario).strip().strip('"')
-
-            # Separar por guión
-            partes = horario_str.replace('–', '-').split('-')
-            if len(partes) < 2:
-                continue
-
-            try:
-                hora_inicio = datetime.strptime(partes[0].strip(), '%H:%M').replace(
-                    year=ahora.year, month=ahora.month, day=ahora.day
-                )
-                hora_fin = datetime.strptime(partes[1].strip(), '%H:%M').replace(
-                    year=ahora.year, month=ahora.month, day=ahora.day
-                )
-            except ValueError:
-                continue
-
-            # La clase está activa si la hora actual está dentro del rango
-            if hora_inicio <= ahora and ahora <= hora_fin:
-                clase_activa_id = clase_id
-
-                # Calcular si es Presente o Tardanza
-                diferencia_minutos = (ahora - hora_inicio).total_seconds() / 60
-                estado = 1 if diferencia_minutos <= minutos_tardanza else 2
-                break
-
-        # Si no encontró clase activa en el horario, usar clase_id=1 por defecto
-        if clase_activa_id is None:
-            clase_activa_id = 1
-            estado = 1
-
-        # 3. Construir la redirección profunda pasando las variables calculadas
-        dominio_html = "https://proyectocbtis-production.up.railway.app"
-        
-        url_destino_frontend = (
-            f"{dominio_html}/#opcionesAlumno/codigo_asistencia"
-            f"?estudiante_id={estudiante_db_id}"
-            f"&clase_id={clase_activa_id}"
-            f"&nombre_alumno={nombre_alumno}"
-            f"&numControl={no_control}"
-            f"&estado_calculado={estado}"  # <-- Le pasamos el estado (1 o 2) por si tu pantalla final lo necesita
-        )
-
-        return redirect(url_destino_frontend)
-
-    except Exception as e:
-        print(f"Error en validación QR: {str(e)}")
-        # Esto imprimirá el error exacto y la línea exacta en la consola de Railway
-        import traceback
-        print("====== ERROR DETECTADO EN VALIDAR_QR ======")
-        traceback.print_exc() 
-        print("===========================================")
-        return jsonify({"status": "error", "mensaje": f"Error interno: {str(e)}"}), 500
-    finally:
-        if cursor: cursor.close()
-        if conexion: conexion.close()
-
-# ============================================================
-# PASO 2: VERIFICAR CÓDIGO 2FA Y REGISTRAR ASISTENCIA FINAL
-# ============================================================
-@api_bp.route('/api/verificar_codigo_2fa', methods=['POST'])
-def verificar_codigo_2fa():
-    datos = request.json
-    estudiante_id = datos.get('estudiante_id')
-    clase_id = datos.get('clase_id')
-    codigo_ingresado = datos.get('codigo_ingresado')
-
-    if not all([estudiante_id, clase_id, codigo_ingresado]):
-        return jsonify({"status": "error", "mensaje": "Faltan datos obligatorios"}), 400
-
+@api_bp.route('/api/alumno/verificar_clase_activa/<no_control>', methods=['GET'])
+def verificar_clase_activa(no_control):
     conexion = obtener_conexion()
     try:
         with conexion.cursor() as cursor:
-            # 1. Obtener el código real de la clase y su horario de inicio
+            # 1. Buscar al alumno y su grupo usando tus columnas reales conocidas
             cursor.execute(
-                "SELECT codigo_2fa, Horario FROM clases WHERE clase_id = %s",
-                (clase_id,)
+                "SELECT estudiante_id, nombre, ap_paterno, id_grupo FROM estudiante WHERE no_control = %s", 
+                (no_control,)
             )
-            clase_info = cursor.fetchone()
+            alumno = cursor.fetchone()
 
-            if not clase_info:
-                return jsonify({"status": "error", "mensaje": "Clase no encontrada"}), 404
+            if alumno is None:
+                return jsonify({"status": "error", "mensaje": "Alumno no registrado"}), 404
 
-            codigo_db = clase_info[0]
-            horario_str = str(clase_info[1]).replace('–', '-').split('-')[0].strip()
-            
+            estudiante_id = alumno[0]
+            nombre_completo = f"{alumno[1]} {alumno[2]}".strip()
+            id_grupo = alumno[3]
             ahora = datetime.now()
-            hora_inicio = datetime.strptime(horario_str, '%H:%M').replace(
-                year=ahora.year, month=ahora.month, day=ahora.day
-            )
 
-            # 2. Validar si el código coincide
-            if codigo_db is None or codigo_ingresado != codigo_db:
-                return jsonify({"status": "error", "mensaje": "Código de acceso incorrecto o expirado"}), 401
-
-            # 3. Calcular si es Presente (1) o Tardanza (2) basado en tus 6 minutos de regla
-            minutos_tardanza = 6
-            diferencia_minutos = (ahora - hora_inicio).total_seconds() / 60
-            estado = 1 if diferencia_minutos <= minutos_tardanza else 2
-
-            # 4. Insertar el registro oficial de asistencia
+            # 2. Buscar las clases de su grupo para validar cuál está activa AHORA
             cursor.execute(
-                "INSERT INTO asistencia_clase (estudiante_id, clase_id, fecha, presente) VALUES (%s, %s, %s, %s)",
-                (estudiante_id, clase_id, ahora, estado)
+                "SELECT id, Horario FROM clases WHERE id_grupo = %s", 
+                (id_grupo,)
             )
+            clases_grupo = cursor.fetchall()
 
-            # 5. Guardar en historial de notificaciones
-            estado_texto = 'Presente' if estado == 1 else 'Tardanza'
-            titulo_notif = "Registro de Clase (2FA)"
-            cuerpo_clase = f"Asistencia registrada como {estado_texto} a las {ahora.strftime('%I:%M %p')}."
-            
-            cursor.execute(
-                "INSERT INTO notificaciones (estudiante_id, titulo, cuerpo, fecha) VALUES (%s, %s, %s, %s)",
-                (estudiante_id, titulo_notif, cuerpo_clase, ahora)
-            )
-            
-            conexion.commit()
+            clase_activa_id = None
 
+            for clase in clases_grupo:
+                clase_id = clase[0]
+                horario = clase[1]  # Formato string: "07:00-09:00"
+
+                if not horario:
+                    continue
+
+                horario_str = str(horario).strip().strip('"')
+                partes = horario_str.replace('–', '-').split('-')
+                if len(partes) < 2:
+                    continue
+
+                try:
+                    hora_inicio = datetime.strptime(partes[0].strip(), '%H:%M').replace(
+                        year=ahora.year, month=ahora.month, day=ahora.day
+                    )
+                    hora_fin = datetime.strptime(partes[1].strip(), '%H:%M').replace(
+                        year=ahora.year, month=ahora.month, day=ahora.day
+                    )
+                except ValueError:
+                    continue
+
+                # Validar si está en el rango de tiempo actual
+                if hora_inicio <= ahora and ahora <= hora_fin:
+                    clase_activa_id = clase_id
+                    break
+
+            # Si no hay ninguna clase activa para su grupo en este horario
+            if clase_activa_id is None:
+                return jsonify({
+                    "status": "error", 
+                    "mensaje": "No tienes ninguna clase activa asignada en este momento."
+                }), 400
+
+            # Si todo está en orden, respondemos con los datos necesarios para redirigir
             return jsonify({
                 "status": "success",
-                "estado": estado_texto,
-                "mensaje": f"Asistencia registrada exitosamente como: {estado_texto}"
+                "estudiante_id": estudiante_id,
+                "clase_id": clase_activa_id,
+                "nombre_alumno": nombre_completo,
+                "numControl": no_control
             }), 200
 
     except Exception as e:
+        print(f"Error en verificar_clase_activa: {e}")
         return jsonify({"status": "error", "mensaje": str(e)}), 500
     finally:
         conexion.close()

@@ -4,7 +4,7 @@
 import React, { useState, useEffect } from 'react';
 import {
   View, Text, Image, StyleSheet,
-  TouchableOpacity, ScrollView, useColorScheme, ActivityIndicator
+  TouchableOpacity, ScrollView, useColorScheme, ActivityIndicator, Alert
 } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import HamburgerAlumno from '../../components/HamburgerAlumno';
@@ -27,9 +27,6 @@ const light = {
   pillCtrlBg:      '#F0EDEB',
   pillCtrlBorder:  '#D4C8C0',
   pillCtrlText:    '#6B6B6B',
-  qrMidBg:         '#FDFCFB',
-  qrFrameBg:       '#FFFFFF',
-  qrOuterBorder:   '#69152B',
   chip:            'rgba(46,125,50,0.1)',
   chipBorder:      'rgba(46,125,50,0.3)',
   chipText:        '#2E7D32',
@@ -61,9 +58,6 @@ const dark = {
   pillCtrlBg:      '#1E1014',
   pillCtrlBorder:  '#2A1A1E',
   pillCtrlText:    '#C292A1',
-  qrMidBg:         '#121212',
-  qrFrameBg:       '#1E1014',
-  qrOuterBorder:   '#8C1C39',
   chip:            'rgba(46,125,50,0.1)',
   chipBorder:      'rgba(46,125,50,0.3)',
   chipText:        '#4caf7d',
@@ -85,10 +79,10 @@ export default function DashboardAlumno() {
   // BLOQUE 2: ESTADOS
   // ============================================================
   const [hasMounted, setHasMounted] = useState(false);
-  const [aleatorio, setAleatorio]   = useState('');
   const [fotoError, setFotoError]   = useState(false);
   const [mostrarNotificaciones, setMostrarNotificaciones] = useState(false);
   const [loadingNotif, setLoadingNotif] = useState(false);
+  const [cargandoAsistencia, setCargandoAsistencia] = useState(false);
   const params = useLocalSearchParams();
   const router = useRouter();
 
@@ -96,7 +90,6 @@ export default function DashboardAlumno() {
   // BLOQUE 3: PARÁMETROS
   // ============================================================
   const numControl = Array.isArray(params.numControl) ? params.numControl[0] : params.numControl;
-  // Agregamos estudiante_id para asociar correctamente la ruta del historial
   const estudianteId = Array.isArray(params.estudiante_id) ? params.estudiante_id[0] : params.estudiante_id;
 
   const nombre = (Array.isArray(params.nombre) ? params.nombre[0] : params.nombre) || '';
@@ -112,113 +105,115 @@ export default function DashboardAlumno() {
   const valorRecibido = Array.isArray(params.enLaEscuela) ? params.enLaEscuela[0] : params.enLaEscuela;
   const [enLaEscuela, setEnLaEscuela] = useState(String(valorRecibido) === "1");
 
-  // Historial dinámico recuperado de la base de datos
   const [notificaciones, setNotificaciones] = useState<any[]>([]);
-  // Contador para saber cuántas notificaciones hay sin leer (leido = false)
   const [noLeidasCount, setNoLeidasCount] = useState(0);
 
   // ============================================================
-// BLOQUE 4: EFECTOS Y FETCH DE DATOS
-// ============================================================
+  // BLOQUE 4: EFECTOS Y FETCH DE DATOS
+  // ============================================================
 
-// Función para consultar historial usando el número de control
-const obtenerHistorialNotificaciones = async () => {
-  if (!numControl) return; // <-- Ahora validamos que exista el número de control
-  try {
-    // Apuntamos a la nueva ruta del backend que recibe el no_control
-    const URL = `https://proyectocbtis-production.up.railway.app/api/notificaciones/${numControl}`;
-    const respuesta = await fetch(`${URL}?t=${Date.now()}`);
-    
-    if (respuesta.ok) {
-      const data = await respuesta.json();
-      setNotificaciones(data);
-      
-      // Contamos cuántas alertas tienen 'leido' en false
-      const sinLeer = data.filter((n: any) => !n.leido).length;
-      setNoLeidasCount(sinLeer);
-    }
-  } catch (e) {
-    console.error("Error cargando notificaciones:", e);
-  }
-};
-
-// Manejador del botón desplegable (GET + POST)
-const manejarToggleNotificaciones = async () => {
-  const nuevoEstado = !mostrarNotificaciones;
-  setMostrarNotificaciones(nuevoEstado);
-
-  if (nuevoEstado && numControl) { // <-- Cambiado a numControl
-    setLoadingNotif(true);
-    // 1. Cargamos el último historial usando el número de control
-    await obtenerHistorialNotificaciones();
-    setLoadingNotif(false);
-
-    // 2. Si hay notificaciones sin leer, disparamos el POST usando el número de control
-    if (noLeidasCount > 0) {
-      try {
-        await fetch(`https://proyectocbtis-production.up.railway.app/api/notificaciones/${numControl}`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' }
-        });
-        // Limpiamos el indicador visual localmente de inmediato
-        setNoLeidasCount(0);
-      } catch (e) {
-        console.error("Error al marcar como leídas:", e);
-      }
-    }
-  }
-};
-
-useEffect(() => {
-  const consultarEstadoSimple = async () => {
+  const obtenerHistorialNotificaciones = async () => {
     if (!numControl) return;
     try {
-      // 1. Verificar si el alumno está físicamente registrado en el plantel
-      const respuesta = await fetch(
-        `https://proyectocbtis-production.up.railway.app/api/alumno/estado/${numControl}?t=${Date.now()}`
-      );
-      const data = await respuesta.json();
-      if (respuesta.ok) {
-        setEnLaEscuela(String(data.enLaEscuela) === "1");
-      }
+      const URL = `https://proyectocbtis-production.up.railway.app/api/notificaciones/${numControl}`;
+      const respuesta = await fetch(`${URL}?t=${Date.now()}`);
       
-      // [Modificado]: Eliminamos la variable 'aleatorio' de la URL de validación
-      // 2. Verificar si el profesor ya escaneó nuestro QR estático
-      const resQR = await fetch(
-        `https://proyectocbtis-production.up.railway.app/api/validar_qr/${numControl}`
-      );
-      const dataQR = await resQR.json();
-
-      if (resQR.ok && dataQR.status === "autorizado") {
-        // El profesor escaneó con éxito. Redirigimos a la pantalla para meter los 4 dígitos
-        router.push({
-          pathname: '/opcionesAlumno/codigo_asistencia' as any, 
-          params: {
-            estudiante_id: dataQR.datos_clase.estudiante_id,
-            clase_id: dataQR.datos_clase.clase_id,
-            nombre_alumno: dataQR.datos_clase.nombre_alumno,
-            numControl: numControl
-          }
-        });
+      if (respuesta.ok) {
+        const data = await respuesta.json();
+        setNotificaciones(data);
+        const sinLeer = data.filter((n: any) => !n.leido).length;
+        setNoLeidasCount(sinLeer);
       }
     } catch (e) {
-      console.error("Error en polling de asistencia:", e);
+      console.error("Error cargando notificaciones:", e);
     }
   };
 
-  // Carga inicial
-  consultarEstadoSimple();
-  obtenerHistorialNotificaciones();
+  const manejarToggleNotificaciones = async () => {
+    const nuevoEstado = !mostrarNotificaciones;
+    setMostrarNotificaciones(nuevoEstado);
 
-  // Polling estable cada 10 segundos
-  const intervalo = setInterval(() => {
+    if (nuevoEstado && numControl) {
+      setLoadingNotif(true);
+      await obtenerHistorialNotificaciones();
+      setLoadingNotif(false);
+
+      if (noLeidasCount > 0) {
+        try {
+          await fetch(`https://proyectocbtis-production.up.railway.app/api/notificaciones/${numControl}`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' }
+          });
+          setNoLeidasCount(0);
+        } catch (e) {
+          console.error("Error al marcar como leídas:", e);
+        }
+      }
+    }
+  };
+
+  // Botón manual que reemplaza toda la lógica anterior del QR
+  const manejarRegistroAsistenciaManual = async () => {
+    if (!numControl) {
+      Alert.alert("Error", "No se detectó el número de control del alumno.");
+      return;
+    }
+
+    setCargandoAsistencia(true);
+    try {
+      const respuesta = await fetch(
+        `https://proyectocbtis-production.up.railway.app/api/alumno/verificar_clase_activa/${numControl}`
+      );
+      const data = await respuesta.json();
+
+      if (respuesta.ok && data.status === "success") {
+        router.push({
+          pathname: '/opcionesAlumno/codigo_asistencia' as any,
+          params: {
+            estudiante_id: data.estudiante_id,
+            clase_id: data.clase_id,
+            nombre_alumno: data.nombre_alumno,
+            numControl: data.numControl,
+          }
+        });
+      } else {
+        Alert.alert("Aviso", data.mensaje || "No se pudo verificar ninguna clase activa en este momento.");
+      }
+    } catch (e) {
+      console.error("Error al verificar clase activa:", e);
+      Alert.alert("Error de Conexión", "No se pudo conectar con el servidor central.");
+    } finally {
+      setCargandoAsistencia(false);
+    }
+  };
+
+  useEffect(() => {
+    const consultarEstadoSimple = async () => {
+      if (!numControl) return;
+      try {
+        const respuesta = await fetch(
+          `https://proyectocbtis-production.up.railway.app/api/alumno/estado/${numControl}?t=${Date.now()}`
+        );
+        const data = await respuesta.json();
+        if (respuesta.ok) {
+          setEnLaEscuela(String(data.enLaEscuela) === "1");
+        }
+      } catch (e) {
+        console.error("Error en polling de estado físico:", e);
+      }
+    };
+
     consultarEstadoSimple();
     obtenerHistorialNotificaciones();
-  }, 10000);
 
-  setHasMounted(true);
-  return () => clearInterval(intervalo);
-}, [numControl]);
+    const intervalo = setInterval(() => {
+      consultarEstadoSimple();
+      obtenerHistorialNotificaciones();
+    }, 10000);
+
+    setHasMounted(true);
+    return () => clearInterval(intervalo);
+  }, [numControl]);
 
   if (!hasMounted) return <View style={{ flex: 1, backgroundColor: C.bg }} />;
 
@@ -253,13 +248,12 @@ useEffect(() => {
               {!fotoError ? (
                 <Image
                     source={{
-                    // 1. Apuntamos a la ruta correcta de la foto del alumno (NO al QR)
                     uri: `https://proyectocbtis-production.up.railway.app/api/get_foto/${numControl}`,
                     cache: 'reload'
                   }}
-                  style={styles.avatarPhoto} // <-- Usamos el estilo de foto de avatar, no el del QR masivo
+                  style={styles.avatarPhoto}
                   key={numControl}
-                  onError={() => setFotoError(true)} // Si el alumno no tiene foto asignada, muestra la inicial
+                  onError={() => setFotoError(true)}
                   />
               ) : (
                 <View style={[styles.avatar, { backgroundColor: C.accent }]}>
@@ -303,46 +297,19 @@ useEffect(() => {
           </View>
         </View>
 
-        {/* ══ SECCIÓN QR ══ */}
-        <View style={styles.qrSection}>
-          <View style={styles.qrTopRow}>
-            <Text style={[styles.qrLabel, { color: C.textMuted }]}>Código de asistencia</Text>
-            <View style={[styles.qrChip, { backgroundColor: C.chip, borderColor: C.chipBorder }]}>
-              <View style={[styles.chipDot, { backgroundColor: C.badge }]} />
-              <Text style={[styles.chipText, { color: C.chipText }]}>ACTIVO</Text>
-            </View>
-          </View>
-
-          <View style={[styles.qrOuter, { borderColor: C.qrOuterBorder }]}>
-            <View style={[styles.qrMid, { backgroundColor: C.qrMidBg }]}>
-              <View style={[styles.qrFrame, { backgroundColor: C.qrFrameBg }]}>
-                <View style={[styles.corner, styles.cornerTL, { borderColor: C.accent }]} />
-                <View style={[styles.corner, styles.cornerTR, { borderColor: C.accent }]} />
-                <View style={[styles.corner, styles.cornerBL, { borderColor: C.accent }]} />
-                <View style={[styles.corner, styles.cornerBR, { borderColor: C.accent }]} />
-
-                <View style={styles.qrWrapper}>
-                  <Image
-                    source={{
-                      uri: `https://proyectocbtis-production.up.railway.app/api/get_qr/${numControl}`,
-                      cache: 'reload'
-                    }}
-                    style={styles.qrImage}
-                    key={`${numControl}`}
-                  />
-                </View>
-              </View>
-            </View>
-          </View>
-
-          <View style={[styles.qrFooter, { backgroundColor: C.card, borderColor: C.cardBorder }]}>
-            <View>
-              <Text style={[styles.qrFooterName, { color: C.textSub }]}>{nombreCompleto}</Text>
-              <Text style={[styles.qrFooterSub, { color: C.textMuted }]}>No. Control · {numControl}</Text>
-            </View>
-            <Text style={styles.qrFooterIcon}>🎓</Text>
-          </View>
-        </View>
+        {/* ══ NUEVA SECCIÓN: BOTÓN DE REGISTRO DIRECTO (REMPLAZA AL QR) ══ */}
+        <TouchableOpacity
+          style={[styles.botonAsistencia, { backgroundColor: C.accent }]}
+          onPress={manejarRegistroAsistenciaManual}
+          disabled={cargandoAsistencia}
+          activeOpacity={0.8}
+        >
+          {cargandoAsistencia ? (
+            <ActivityIndicator color="#FFFFFF" />
+          ) : (
+            <Text style={styles.textoBotonAsistencia}>🔑 REGISTRAR ASISTENCIA A CLASE</Text>
+          )}
+        </TouchableOpacity>
 
         {/* ══ BOTÓN INTERACTIVO DE HISTORIAL DE NOTIFICACIONES REAL ══ */}
         <TouchableOpacity
@@ -354,7 +321,6 @@ useEffect(() => {
             {mostrarNotificaciones ? "⚠️ OCULTAR NOTIFICACIONES ▲" : "🔔 HISTORIAL DE NOTIFICACIONES ▼"}
           </Text>
           
-          {/* El badge se pinta solo si hay mensajes con leido = false */}
           {noLeidasCount > 0 && !mostrarNotificaciones && (
             <View style={[styles.notificationBadgeCount, { backgroundColor: C.accent }]}>
               <Text style={styles.notificationBadgeText}>{noLeidasCount}</Text>
@@ -375,7 +341,6 @@ useEffect(() => {
               </Text>
             ) : (
               notificaciones.map((item) => {
-                // Evaluamos dinámicamente si es entrada o salida para cambiar los colores del banner
                 const esSalida = String(item.titulo).toLowerCase().includes('salida');
                 const cardBg = esSalida ? C.noticeRedBg : C.noticeBlueBg;
                 const accentColor = esSalida ? C.noticeRedText : C.noticeBlueText;
@@ -439,26 +404,28 @@ const styles = StyleSheet.create({
   hStatNum: { fontSize: 14, fontWeight: '900', fontStyle: 'italic', textAlign: 'center' },
   hStatLabel: { fontSize: 8, letterSpacing: 1.5, textTransform: 'uppercase', marginTop: 3 },
   hStatSep: { width: 1, height: 30 },
-  qrSection: { alignItems: 'center', width: '100%', gap: 14, marginBottom: 4 },
-  qrTopRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', width: '100%' },
-  qrLabel: { fontSize: 9, letterSpacing: 3, textTransform: 'uppercase' },
-  qrChip: { flexDirection: 'row', alignItems: 'center', gap: 5, borderWidth: 1, borderRadius: 20, paddingHorizontal: 10, paddingVertical: 4 },
-  chipDot: { width: 6, height: 6, borderRadius: 3 },
-  chipText: { fontSize: 8, fontWeight: '700', letterSpacing: 1 },
-  qrOuter: { padding: 3, borderRadius: 26, borderWidth: 3 },
-  qrMid: { borderRadius: 22, padding: 8 },
-  qrFrame: { borderRadius: 16, padding: 14, position: 'relative' },
-  corner: { position: 'absolute', width: 18, height: 18 },
-  cornerTL: { top: 7, left: 7, borderTopWidth: 2, borderLeftWidth: 2, borderTopLeftRadius: 3 },
-  cornerTR: { top: 7, right: 7, borderTopWidth: 2, borderRightWidth: 2, borderTopRightRadius: 3 },
-  cornerBL: { bottom: 7, left: 7, borderBottomWidth: 2, borderLeftWidth: 2, borderBottomLeftRadius: 3 },
-  cornerBR: { bottom: 7, right: 7, borderBottomWidth: 2, borderRightWidth: 2, borderBottomRightRadius: 3 },
-  qrWrapper: { backgroundColor: '#fff', padding: 10, borderRadius: 10 },
-  qrImage: { width: 220, height: 220 },
-  qrFooter: { width: '100%', borderRadius: 12, padding: 14, borderWidth: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  qrFooterName: { fontSize: 13, fontWeight: '700', fontStyle: 'italic', marginBottom: 3 },
-  qrFooterSub: { fontSize: 9, letterSpacing: 2, textTransform: 'uppercase' },
-  qrFooterIcon: { fontSize: 22 },
+  
+  // Estilos del Nuevo Botón de Asistencia
+  botonAsistencia: {
+    width: '100%',
+    paddingVertical: 16,
+    borderRadius: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: 4,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 4,
+    elevation: 3,
+  },
+  textoBotonAsistencia: {
+    color: '#FFFFFF',
+    fontSize: 12,
+    fontWeight: '800',
+    letterSpacing: 1.5,
+  },
+
   logoutButton: { width: '100%', paddingVertical: 14, borderWidth: 1, borderRadius: 10, alignItems: 'center', marginTop: 4 },
   logoutText: { fontSize: 10, letterSpacing: 3, textTransform: 'uppercase' },
 
@@ -472,7 +439,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
     gap: 10,
-    marginTop: 10,
+    marginTop: 4,
   },
   notificationToggleText: { fontSize: 11, fontWeight: '800', letterSpacing: 1.5 },
   notificationBadgeCount: { paddingHorizontal: 7, paddingVertical: 2, borderRadius: 10, justifyContent: 'center', alignItems: 'center' },

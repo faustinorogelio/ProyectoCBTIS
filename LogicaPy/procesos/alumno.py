@@ -110,101 +110,60 @@ def login_alumno():
 # ============================================================
 # PASO 1: VALIDAR CÓDIGO QR E IR A PANTALLA DE 2FA
 # ============================================================
+from flask import redirect, request, jsonify
+
 @api_bp.route('/api/validar_qr/<no_control>', methods=['GET'])
 def validar_qr_asistencia(no_control):
-    conexion = obtener_conexion()
+    conexion = None
+    cursor = None
     try:
-        with conexion.cursor() as cursor:
-            # 1. Buscar al alumno, su grupo Y SU CÓDIGO QR ACTIVO EN LA BASE DE DATOS
-            # (Asumiendo que tienes una columna 'qr_actual' o similar en tu tabla)
-            cursor.execute(
-                """
-                SELECT estudiante_id, nombre, id_grupo
-                FROM estudiante WHERE no_control = %s
-                """,
-                (no_control,)
-            )
-            alumno = cursor.fetchone()
+        conexion = obtener_conexion()
+        cursor = conexion.cursor(dictionary=True)
 
-            if alumno is None:
-                return jsonify({"status": "error", "mensaje": "Alumno no encontrado"}), 404
+        # 1. Traer datos limpios del alumno (eliminando 'qr_actual')
+        query_alumno = """
+            SELECT id AS estudiante_id, nombre, apellido_paterno, apellido_materno, grupo 
+            FROM alumnos 
+            WHERE no_control = %s
+        """
+        cursor.execute(query_alumno, (no_control,))
+        alumno = cursor.fetchone()
 
-            estudiante_db_id = alumno[0]
-            nombre_alumno    = alumno[1]
-            id_grupo         = alumno[2]
-            ahora            = datetime.now()
+        if not alumno:
+            return jsonify({"status": "error", "mensaje": "Alumno no registrado"}), 404
 
-            # ─── NUEVA VALIDACIÓN CRÍTICA ──────────────────────────────────
-            # Comparamos el "aleatorio" de la URL con el que la app del alumno registró en B
-            # ───────────────────────────────────────────────────────────────
+        # 2. Buscar la clase que está activa en este momento para su grupo
+        query_clase = """
+            SELECT id AS clase_id 
+            FROM clases 
+            WHERE grupo = %s AND activa = 1 
+            LIMIT 1
+        """
+        cursor.execute(query_clase, (alumno['grupo'],))
+        clase_activa = cursor.fetchone()
 
-            # 2. Buscar qué clase le toca AHORA (Tu lógica actual se queda igual...)
-            cursor.execute(
-                "SELECT clase_id, Horario FROM clases WHERE id_grupo = %s",
-                (id_grupo,)
-            )
-            clases_grupo = cursor.fetchall()
-            clase_activa_id = None
+        # Si no hay clase activa, le asignamos una temporal o manejamos un ID por defecto
+        clase_id = clase_activa['clase_id'] if clase_activa else 0
+        nombre_completo = f"{alumno['nombre']} {alumno['apellido_paterno']}".strip()
 
-            for clase in clases_grupo:
-                clase_id = clase[0]
-                horario  = clase[1] 
+        # 3. [LA CLAVE] En lugar de escupir un JSON, construimos la URL de tu Expo web (carpeta dist)
+        # Pasamos todas las variables requeridas por tu componente como Query Parameters
+        url_destino_frontend = (
+            f"https://proyectocbtis-production.up.railway.app/opcionesAlumno/codigo_asistencia"
+            f"?estudiante_id={alumno['estudiante_id']}"
+            f"&clase_id={clase_id}"
+            f"&nombre_alumno={nombre_completo}"
+            f"&numControl={no_control}"
+        )
 
-                if not horario:
-                    continue
-
-                horario_str = str(horario).strip().strip('"')
-                partes = horario_str.replace('–', '-').split('-')
-                if len(partes) < 1:
-                    continue
-
-                try:
-                    hora_inicio = datetime.strptime(partes[0].strip(), '%H:%M').replace(
-                        year=ahora.year, month=ahora.month, day=ahora.day
-                    )
-                    hora_fin = datetime.strptime(partes[1].strip(), '%H:%M').replace(
-                        year=ahora.year, month=ahora.month, day=ahora.day
-                    ) if len(partes) > 1 else None
-                except ValueError:
-                    continue
-
-                if hora_inicio <= ahora and (hora_fin is None or ahora <= hora_fin):
-                    clase_activa_id = clase_id
-                    break
-
-            if clase_activa_id is None:
-                return jsonify({"status": "error", "mensaje": "No tienes ninguna clase activa en este horario"}), 400
-
-            # 3. Verificar si ya registró asistencia hoy
-            cursor.execute(
-                """
-                SELECT asistencia_id FROM asistencia_clase 
-                WHERE estudiante_id = %s AND clase_id = %s AND DATE(fecha) = %s
-                """,
-                (estudiante_db_id, clase_activa_id, ahora.date())
-            )
-            ya_existe = cursor.fetchone()
-
-            if ya_existe:
-                return jsonify({
-                    "status": "ya_registrado",
-                    "mensaje": "Ya tienes asistencia registrada para esta clase hoy."
-                }), 200
-
-            return jsonify({
-                "status": "autorizado",
-                "mensaje": "QR Válido. Proceda a ingresar el código del profesor.",
-                "datos_clase": {
-                    "estudiante_id": estudiante_db_id,
-                    "clase_id": clase_activa_id,
-                    "nombre_alumno": nombre_alumno
-                }
-            }), 200
+        # Redireccionamos el navegador del teléfono directamente a la pantalla de la App
+        return redirect(url_destino_frontend)
 
     except Exception as e:
-        return jsonify({"status": "error", "mensaje": str(e)}), 500
+        return jsonify({"status": "error", "mensaje": f"Error interno: {str(e)}"}), 500
     finally:
-        conexion.close()
+        if cursor: cursor.close()
+        if conexion: conexion.close()
 
 # ============================================================
 # PASO 2: VERIFICAR CÓDIGO 2FA Y REGISTRAR ASISTENCIA FINAL

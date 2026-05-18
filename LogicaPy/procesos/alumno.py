@@ -112,6 +112,8 @@ def login_alumno():
 # ============================================================
 from flask import redirect, request, jsonify
 
+from flask import redirect, jsonify
+
 @api_bp.route('/api/validar_qr/<no_control>', methods=['GET'])
 def validar_qr_asistencia(no_control):
     conexion = None
@@ -120,9 +122,9 @@ def validar_qr_asistencia(no_control):
         conexion = obtener_conexion()
         cursor = conexion.cursor(dictionary=True)
 
-        # 1. Traer datos limpios del alumno (eliminando 'qr_actual')
+        # 1. Traer datos limpios del alumno usando tus columnas reales
         query_alumno = """
-            SELECT id AS estudiante_id, nombre, apellido_paterno, apellido_materno, grupo 
+            SELECT id AS estudiante_id, nombre, ap_paterno, ap_materno, id_grupo
             FROM estudiante
             WHERE no_control = %s
         """
@@ -132,34 +134,37 @@ def validar_qr_asistencia(no_control):
         if not alumno:
             return jsonify({"status": "error", "mensaje": "Alumno no registrado"}), 404
 
-        # 2. Buscar la clase que está activa en este momento para su grupo
+        # 2. Buscar la clase activa para el id_grupo del alumno
         query_clase = """
             SELECT id AS clase_id 
             FROM clases 
-            WHERE grupo = %s AND activa = 1 
+            WHERE id_grupo = %s AND activa = 1 
             LIMIT 1
         """
-        cursor.execute(query_clase, (alumno['grupo'],))
+        cursor.execute(query_clase, (alumno['id_grupo'],)) # <-- Usamos 'id_grupo' del diccionario del alumno
         clase_activa = cursor.fetchone()
 
-        # Si no hay clase activa, le asignamos una temporal o manejamos un ID por defecto
+        # Si no hay clase activa en este instante, evitamos un crash asignando 0
         clase_id = clase_activa['clase_id'] if clase_activa else 0
-        nombre_completo = f"{alumno['nombre']} {alumno['apellido_paterno']}".strip()
+        
+        # Construimos el nombre completo usando tus variables: nombre y ap_paterno
+        nombre_completo = f"{alumno['nombre']} {alumno['ap_paterno']}".strip()
 
-        # 3. [LA CLAVE] En lugar de escupir un JSON, construimos la URL de tu Expo web (carpeta dist)
-        # Pasamos todas las variables requeridas por tu componente como Query Parameters
+        # 3. Redirección profunda hacia tu Expo Web (carpeta dist)
+        dominio_html = "https://proyectocbtis-production.up.railway.app"
+        
         url_destino_frontend = (
-            f"https://proyectocbtis-production.up.railway.app/opcionesAlumno/codigo_asistencia"
+            f"{dominio_html}/#opcionesAlumno/codigo_asistencia"
             f"?estudiante_id={alumno['estudiante_id']}"
             f"&clase_id={clase_id}"
             f"&nombre_alumno={nombre_completo}"
             f"&numControl={no_control}"
         )
 
-        # Redireccionamos el navegador del teléfono directamente a la pantalla de la App
         return redirect(url_destino_frontend)
 
     except Exception as e:
+        print(f"Error en la BD: {str(e)}") 
         return jsonify({"status": "error", "mensaje": f"Error interno: {str(e)}"}), 500
     finally:
         if cursor: cursor.close()

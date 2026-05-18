@@ -125,7 +125,7 @@ def validar_qr_asistencia(no_control):
 
         # 1. Buscar al alumno y su grupo usando tus columnas reales
         cursor.execute(
-            "SELECT id AS estudiante_id, nombre, ap_paterno, id_grupo FROM estudiante WHERE no_control = %s", 
+            "SELECT estudiante_id, nombre, ap_paterno, id_grupo FROM estudiante WHERE no_control = %s", 
             (no_control,)
         )
         alumno = cursor.fetchone()
@@ -140,7 +140,7 @@ def validar_qr_asistencia(no_control):
 
         # 2. Buscar qué clase le toca AHORA según el horario de su grupo (Tu motor original)
         cursor.execute(
-            "SELECT id AS clase_id, Horario FROM clases WHERE id_grupo = %s", 
+            "SELECT clase_id, Horario FROM clases WHERE id_grupo = %s", 
             (id_grupo,)
         )
         clases_grupo = cursor.fetchall()

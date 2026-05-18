@@ -204,6 +204,11 @@ def validar_qr_asistencia(no_control):
 
     except Exception as e:
         print(f"Error en validación QR: {str(e)}")
+        # Esto imprimirá el error exacto y la línea exacta en la consola de Railway
+        import traceback
+        print("====== ERROR DETECTADO EN VALIDAR_QR ======")
+        traceback.print_exc() 
+        print("===========================================")
         return jsonify({"status": "error", "mensaje": f"Error interno: {str(e)}"}), 500
     finally:
         if cursor: cursor.close()

@@ -206,10 +206,11 @@ def verificar_clase_activa(no_control):
 
 
 @api_bp.route('/api/verificar_codigo_2fa', methods=['POST'])
-def verificar_codigo_2fa():  # <-- Asegúrate de que no haya otro 'def verificar_codigo_2fa():' en el archivo
+def verificar_codigo_2fa():
     conexion = obtener_conexion()
     cursor = None
     try:
+        # Recibir los datos crudos del frontend
         datos = request.get_json()
         clase_id = datos.get('clase_id')
         estudiante_id = datos.get('estudiante_id')
@@ -217,15 +218,18 @@ def verificar_codigo_2fa():  # <-- Asegúrate de que no haya otro 'def verificar
 
         cursor = conexion.cursor(dictionary=True)
 
+        # 1. Obtener el código de la clase enviado por el dashboard
         cursor.execute(
             "SELECT codigo_2fa FROM clases WHERE clase_id = %s", 
             (clase_id,)
         )
         clase = cursor.fetchone()
 
+        # 2. Comparación directa de los códigos (limpiando espacios por seguridad)
         if str(clase['codigo_2fa']).strip() != str(codigo_ingresado).strip():
             return jsonify({"status": "error", "mensaje": "El código de asistencia es incorrecto."}), 400
 
+        # 3. Registrar únicamente la asistencia (asistencia_id se genera solo por ser AUTO_INCREMENT)
         ahora = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
         
         query_asistencia = """
@@ -235,23 +239,24 @@ def verificar_codigo_2fa():  # <-- Asegúrate de que no haya otro 'def verificar
         """
         cursor.execute(query_asistencia, (estudiante_id, clase_id, ahora, ahora))
         
-        cursor.execute(
-            "UPDATE estudiante SET enLaEscuela = 1 WHERE estudiante_id = %s", 
-            (estudiante_id,)
-        )
-        
+        # Confirmar cambios en la base de datos
         conexion.commit()
-        return jsonify({"status": "success", "mensaje": "¡Asistencia registrada con éxito!"}), 200
+
+        return jsonify({
+            "status": "success",
+            "mensaje": "¡Asistencia registrada con éxito!"
+        }), 200
 
     except Exception as e:
         print("====== ERROR EN VERIFICAR_CODIGO_2FA ======")
         traceback.print_exc()
+        print("===========================================")
         return jsonify({"status": "error", "mensaje": f"Error interno: {str(e)}"}), 500
     finally:
         if cursor: cursor.close()
         if conexion: conexion.close()
 
-        
+
 # ============================================================
 # HISTORIAL DE ENTRADAS (huella)
 # ============================================================

@@ -1,10 +1,11 @@
 // ============================================================
 // app/(tabs)/dashboard_alumno.tsx 
 // ============================================================
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   View, Text, Image, StyleSheet,
-  TouchableOpacity, ScrollView, useColorScheme, ActivityIndicator, Alert
+  TouchableOpacity, ScrollView, useColorScheme,
+  ActivityIndicator, Animated, Modal
 } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import HamburgerAlumno from '../../components/HamburgerAlumno';
@@ -71,94 +72,130 @@ const dark = {
   noticeBlueText:  '#3498db',
 };
 
+// ─── TIPOS DE POPUP ────────────────────────────────────────────────
+type PopupTipo = 'exito' | 'aviso' | 'error' | null;
+
+interface PopupConfig {
+  tipo:     PopupTipo;
+  titulo:   string;
+  mensaje:  string;
+  segundos: number;
+}
+
+const POPUP_COLORES = {
+  exito: { bg: '#0d2e1a', border: '#4caf7d', icon: '✅', titulo: '#4caf7d', barra: '#4caf7d' },
+  aviso: { bg: '#2e200d', border: '#f0b429', icon: '⚠️', titulo: '#f0b429', barra: '#f0b429' },
+  error: { bg: '#2e0d0d', border: '#e05555', icon: '❌', titulo: '#e05555', barra: '#e05555' },
+};
+
 export default function DashboardAlumno() {
   const scheme = useColorScheme();
   const C = scheme === 'dark' ? dark : light;
 
-  // ============================================================
-  // BLOQUE 2: ESTADOS
-  // ============================================================
-  const [hasMounted, setHasMounted] = useState(false);
-  const [fotoError, setFotoError]   = useState(false);
+  const [hasMounted, setHasMounted]   = useState(false);
+  const [fotoError, setFotoError]     = useState(false);
   const [mostrarNotificaciones, setMostrarNotificaciones] = useState(false);
-  const [loadingNotif, setLoadingNotif] = useState(false);
+  const [loadingNotif, setLoadingNotif]   = useState(false);
   const [cargandoAsistencia, setCargandoAsistencia] = useState(false);
-  const params = useLocalSearchParams();
-  const router = useRouter();
 
-  // ============================================================
-  // BLOQUE 3: PARÁMETROS
-  // ============================================================
-  const numControl = Array.isArray(params.numControl) ? params.numControl[0] : params.numControl;
+  // ── POPUP STATE ──
+  const [popup, setPopup]         = useState<PopupConfig | null>(null);
+  const [cuenta, setCuenta]       = useState(10);
+  const barraAnim                 = useRef(new Animated.Value(1)).current;
+  const cuentaRef                 = useRef<ReturnType<typeof setInterval> | null>(null);
+
+  const params  = useLocalSearchParams();
+  const router  = useRouter();
+
+  const numControl   = Array.isArray(params.numControl)   ? params.numControl[0]   : params.numControl;
   const estudianteId = Array.isArray(params.estudiante_id) ? params.estudiante_id[0] : params.estudiante_id;
-
-  const nombre = (Array.isArray(params.nombre) ? params.nombre[0] : params.nombre) || '';
+  const nombre           = (Array.isArray(params.nombre)           ? params.nombre[0]           : params.nombre)           || '';
   const apellido_paterno = (Array.isArray(params.apellido_paterno) ? params.apellido_paterno[0] : params.apellido_paterno) || (Array.isArray(params.ap_pat) ? params.ap_pat[0] : params.ap_pat) || '';
   const apellido_materno = (Array.isArray(params.apellido_materno) ? params.apellido_materno[0] : params.apellido_materno) || (Array.isArray(params.ap_mat) ? params.ap_mat[0] : params.ap_mat) || '';
-  const grupo = Array.isArray(params.grupo) ? params.grupo[0] : params.grupo;
-  const aula = Array.isArray(params.aula) ? params.turno[0] : params.aula;
-  const sampleTurno = Array.isArray(params.turno) ? params.turno[0] : params.turno;
+  const grupo       = Array.isArray(params.grupo)       ? params.grupo[0]       : params.grupo;
+  const aula        = Array.isArray(params.aula)        ? params.turno[0]       : params.aula;
+  const sampleTurno = Array.isArray(params.turno)       ? params.turno[0]       : params.turno;
   const especialidad = Array.isArray(params.especialidad) ? params.especialidad[0] : params.especialidad;
   const nombreCompleto = `${nombre} ${apellido_paterno} ${apellido_materno}`.trim();
   const inicial = nombre ? nombre.charAt(0).toUpperCase() : '?';
 
   const valorRecibido = Array.isArray(params.enLaEscuela) ? params.enLaEscuela[0] : params.enLaEscuela;
   const [enLaEscuela, setEnLaEscuela] = useState(String(valorRecibido) === "1");
-
   const [notificaciones, setNotificaciones] = useState<any[]>([]);
-  const [noLeidasCount, setNoLeidasCount] = useState(0);
+  const [noLeidasCount, setNoLeidasCount]   = useState(0);
 
-  // ============================================================
-  // BLOQUE 4: EFECTOS Y FETCH DE DATOS
-  // ============================================================
+  // ── MOSTRAR POPUP CON CUENTA REGRESIVA ──
+  const mostrarPopup = (tipo: PopupTipo, titulo: string, mensaje: string) => {
+    setPopup({ tipo, titulo, mensaje, segundos: 10 });
+    setCuenta(10);
 
+    barraAnim.setValue(1);
+    Animated.timing(barraAnim, {
+      toValue: 0,
+      duration: 10000,
+      useNativeDriver: false,
+    }).start();
+
+    if (cuentaRef.current) clearInterval(cuentaRef.current);
+    cuentaRef.current = setInterval(() => {
+      setCuenta(prev => {
+        if (prev <= 1) {
+          clearInterval(cuentaRef.current!);
+          setPopup(null);
+          return 0;
+        }
+        return prev - 1;
+      });
+    }, 1000);
+  };
+
+  const cerrarPopup = () => {
+    if (cuentaRef.current) clearInterval(cuentaRef.current);
+    barraAnim.stopAnimation();
+    setPopup(null);
+  };
+
+  useEffect(() => {
+    return () => { if (cuentaRef.current) clearInterval(cuentaRef.current); };
+  }, []);
+
+  // ── NOTIFICACIONES ──
   const obtenerHistorialNotificaciones = async () => {
     if (!numControl) return;
     try {
-      const URL = `https://proyectocbtis-production.up.railway.app/api/notificaciones/${numControl}`;
-      const respuesta = await fetch(`${URL}?t=${Date.now()}`);
-      
-      if (respuesta.ok) {
-        const data = await respuesta.json();
+      const res = await fetch(`https://proyectocbtis-production.up.railway.app/api/notificaciones/${numControl}?t=${Date.now()}`);
+      if (res.ok) {
+        const data = await res.json();
         setNotificaciones(data);
-        const sinLeer = data.filter((n: any) => !n.leido).length;
-        setNoLeidasCount(sinLeer);
+        setNoLeidasCount(data.filter((n: any) => !n.leido).length);
       }
-    } catch (e) {
-      console.error("Error cargando notificaciones:", e);
-    }
+    } catch (e) { console.error("Error notificaciones:", e); }
   };
 
   const manejarToggleNotificaciones = async () => {
     const nuevoEstado = !mostrarNotificaciones;
     setMostrarNotificaciones(nuevoEstado);
-
     if (nuevoEstado && numControl) {
       setLoadingNotif(true);
       await obtenerHistorialNotificaciones();
       setLoadingNotif(false);
-
       if (noLeidasCount > 0) {
         try {
           await fetch(`https://proyectocbtis-production.up.railway.app/api/notificaciones/${numControl}`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' }
+            method: 'POST', headers: { 'Content-Type': 'application/json' }
           });
           setNoLeidasCount(0);
-        } catch (e) {
-          console.error("Error al marcar como leídas:", e);
-        }
+        } catch (e) { console.error("Error marcar leídas:", e); }
       }
     }
   };
 
-  // Botón manual que reemplaza toda la lógica anterior del QR
+  // ── REGISTRAR ASISTENCIA ──
   const manejarRegistroAsistenciaManual = async () => {
     if (!numControl) {
-      Alert.alert("Error", "No se detectó el número de control del alumno.");
+      mostrarPopup('error', 'Sin identificación', 'No se detectó el número de control del alumno.');
       return;
     }
-
     setCargandoAsistencia(true);
     try {
       const respuesta = await fetch(
@@ -167,21 +204,31 @@ export default function DashboardAlumno() {
       const data = await respuesta.json();
 
       if (respuesta.ok && data.status === "success") {
-        router.push({
-          pathname: '/opcionesAlumno/codigo_asistencia' as any,
-          params: {
-            estudiante_id: data.estudiante_id,
-            clase_id: data.clase_id,
-            nombre_alumno: data.nombre_alumno,
-            numControl: data.numControl,
-          }
-        });
+        // Navega a la pantalla de código y muestra popup de éxito
+        mostrarPopup('exito', '¡Lista pasada!', `Tu asistencia a ${data.nombre_clase || 'clase'} fue registrada correctamente.`);
+        setTimeout(() => {
+          router.push({
+            pathname: '/opcionesAlumno/codigo_asistencia' as any,
+            params: {
+              estudiante_id: data.estudiante_id,
+              clase_id:      data.clase_id,
+              nombre_alumno: data.nombre_alumno,
+              numControl:    data.numControl,
+            }
+          });
+        }, 500);
+      } else if (respuesta.status === 404 || data.status === "sin_clase") {
+        mostrarPopup(
+          'aviso',
+          'No hay clase activa',
+          'Debes estar en clase para que se registre tu asistencia. Si el profesor ya inició la clase, espera un momento e intenta de nuevo.'
+        );
       } else {
-        Alert.alert("Aviso", data.mensaje || "No se pudo verificar ninguna clase activa en este momento.");
+        mostrarPopup('aviso', 'Aviso', data.mensaje || 'No se pudo verificar ninguna clase activa en este momento.');
       }
     } catch (e) {
       console.error("Error al verificar clase activa:", e);
-      Alert.alert("Error de Conexión", "No se pudo conectar con el servidor central.");
+      mostrarPopup('error', 'Error de conexión', 'No se pudo conectar con el servidor. Verifica tu internet e intenta de nuevo.');
     } finally {
       setCargandoAsistencia(false);
     }
@@ -191,26 +238,18 @@ export default function DashboardAlumno() {
     const consultarEstadoSimple = async () => {
       if (!numControl) return;
       try {
-        const respuesta = await fetch(
-          `https://proyectocbtis-production.up.railway.app/api/alumno/estado/${numControl}?t=${Date.now()}`
-        );
-        const data = await respuesta.json();
-        if (respuesta.ok) {
-          setEnLaEscuela(String(data.enLaEscuela) === "1");
-        }
-      } catch (e) {
-        console.error("Error en polling de estado físico:", e);
-      }
+        const res = await fetch(`https://proyectocbtis-production.up.railway.app/api/alumno/estado/${numControl}?t=${Date.now()}`);
+        const data = await res.json();
+        if (res.ok) setEnLaEscuela(String(data.enLaEscuela) === "1");
+      } catch (e) { console.error("Error polling estado:", e); }
     };
 
     consultarEstadoSimple();
     obtenerHistorialNotificaciones();
-
     const intervalo = setInterval(() => {
       consultarEstadoSimple();
       obtenerHistorialNotificaciones();
     }, 10000);
-
     setHasMounted(true);
     return () => clearInterval(intervalo);
   }, [numControl]);
@@ -225,16 +264,53 @@ export default function DashboardAlumno() {
       grupo={grupo ?? ''}
       params={{
         ...Object.fromEntries(Object.entries(params).map(([k, v]) => [k, Array.isArray(v) ? v[0] : v])),
-        especialidad: especialidad ?? '',
-        aula: aula ?? '',
-        nombre: nombre,
-        apellido_paterno: apellido_paterno,
-        apellido_materno: apellido_materno,
-        numControl: numControl ?? '',
-        grupo: grupo ?? '',
-        estudiante_id: estudianteId ?? '',
+        especialidad:    especialidad ?? '',
+        aula:            aula ?? '',
+        nombre,
+        apellido_paterno,
+        apellido_materno,
+        numControl:      numControl ?? '',
+        grupo:           grupo ?? '',
+        estudiante_id:   estudianteId ?? '',
       }}
     >
+      {/* ── POPUP FLOTANTE ── */}
+      {popup && popup.tipo && (
+        <Modal transparent animationType="fade" visible={!!popup}>
+          <View style={styles.popupOverlay}>
+            <View style={[styles.popupBox, {
+              backgroundColor: POPUP_COLORES[popup.tipo].bg,
+              borderColor:     POPUP_COLORES[popup.tipo].border,
+            }]}>
+              {/* Barra de progreso */}
+              <Animated.View style={[styles.popupBarra, {
+                backgroundColor: POPUP_COLORES[popup.tipo].barra,
+                width: barraAnim.interpolate({ inputRange: [0, 1], outputRange: ['0%', '100%'] }),
+              }]} />
+
+              <View style={styles.popupContent}>
+                <Text style={styles.popupIcono}>{POPUP_COLORES[popup.tipo].icon}</Text>
+                <View style={styles.popupTextos}>
+                  <Text style={[styles.popupTitulo, { color: POPUP_COLORES[popup.tipo].titulo }]}>
+                    {popup.titulo}
+                  </Text>
+                  <Text style={styles.popupMensaje}>{popup.mensaje}</Text>
+                </View>
+              </View>
+
+              <View style={styles.popupFooter}>
+                <Text style={[styles.popupCuenta, { color: POPUP_COLORES[popup.tipo].titulo }]}>
+                  Se cierra en {cuenta}s
+                </Text>
+                <TouchableOpacity onPress={cerrarPopup} style={[styles.popupCerrar, { borderColor: POPUP_COLORES[popup.tipo].border }]}>
+                  <Text style={{ color: POPUP_COLORES[popup.tipo].titulo, fontSize: 12, fontWeight: '700' }}>Cerrar</Text>
+                </TouchableOpacity>
+              </View>
+            </View>
+          </View>
+        </Modal>
+      )}
+
       <ScrollView contentContainerStyle={[styles.container, { backgroundColor: C.bg }]}>
 
         {/* ══ HERO CARD ══ */}
@@ -247,14 +323,11 @@ export default function DashboardAlumno() {
             <View style={styles.avatarWrap}>
               {!fotoError ? (
                 <Image
-                    source={{
-                    uri: `https://proyectocbtis-production.up.railway.app/api/get_foto/${numControl}`,
-                    cache: 'reload'
-                  }}
+                  source={{ uri: `https://proyectocbtis-production.up.railway.app/api/get_foto/${numControl}`, cache: 'reload' }}
                   style={styles.avatarPhoto}
                   key={numControl}
                   onError={() => setFotoError(true)}
-                  />
+                />
               ) : (
                 <View style={[styles.avatar, { backgroundColor: C.accent }]}>
                   <Text style={styles.avatarLetter}>{inicial}</Text>
@@ -297,7 +370,7 @@ export default function DashboardAlumno() {
           </View>
         </View>
 
-        {/* ══ NUEVA SECCIÓN: BOTÓN DE REGISTRO DIRECTO (REMPLAZA AL QR) ══ */}
+        {/* ══ BOTÓN DE REGISTRO ══ */}
         <TouchableOpacity
           style={[styles.botonAsistencia, { backgroundColor: C.accent }]}
           onPress={manejarRegistroAsistenciaManual}
@@ -311,7 +384,7 @@ export default function DashboardAlumno() {
           )}
         </TouchableOpacity>
 
-        {/* ══ BOTÓN INTERACTIVO DE HISTORIAL DE NOTIFICACIONES REAL ══ */}
+        {/* ══ NOTIFICACIONES ══ */}
         <TouchableOpacity
           style={[styles.notificationToggleBtn, { backgroundColor: C.card, borderColor: C.cardBorder }]}
           onPress={manejarToggleNotificaciones}
@@ -320,7 +393,6 @@ export default function DashboardAlumno() {
           <Text style={[styles.notificationToggleText, { color: C.text }]}>
             {mostrarNotificaciones ? "⚠️ OCULTAR NOTIFICACIONES ▲" : "🔔 HISTORIAL DE NOTIFICACIONES ▼"}
           </Text>
-          
           {noLeidasCount > 0 && !mostrarNotificaciones && (
             <View style={[styles.notificationBadgeCount, { backgroundColor: C.accent }]}>
               <Text style={styles.notificationBadgeText}>{noLeidasCount}</Text>
@@ -328,11 +400,9 @@ export default function DashboardAlumno() {
           )}
         </TouchableOpacity>
 
-        {/* CAJÓN DESPLEGABLE DE ALERTAS */}
         {mostrarNotificaciones && (
           <View style={styles.noticesSection}>
             <Text style={[styles.noticesTitle, { color: C.textMuted }]}>Registros Recientes del Plantel</Text>
-            
             {loadingNotif ? (
               <ActivityIndicator size="small" color={C.accent} style={{ marginVertical: 10 }} />
             ) : notificaciones.length === 0 ? (
@@ -341,10 +411,9 @@ export default function DashboardAlumno() {
               </Text>
             ) : (
               notificaciones.map((item) => {
-                const esSalida = String(item.titulo).toLowerCase().includes('salida');
-                const cardBg = esSalida ? C.noticeRedBg : C.noticeBlueBg;
-                const accentColor = esSalida ? C.noticeRedText : C.noticeBlueText;
-
+                const esSalida     = String(item.titulo).toLowerCase().includes('salida');
+                const cardBg       = esSalida ? C.noticeRedBg    : C.noticeBlueBg;
+                const accentColor  = esSalida ? C.noticeRedText  : C.noticeBlueText;
                 return (
                   <View key={item.notificacion_id} style={[styles.noticeCard, { backgroundColor: cardBg, borderColor: C.cardBorder }]}>
                     <View style={[styles.noticeAccent, { backgroundColor: accentColor }]} />
@@ -352,11 +421,9 @@ export default function DashboardAlumno() {
                       <Text style={styles.noticeEmoji}>{esSalida ? '🚪' : '✅'}</Text>
                     </View>
                     <View style={styles.noticeBody}>
-                      <Text style={[styles.noticeLabel, { color: accentColor }]}>
-                        {item.titulo}
-                      </Text>
-                      <Text style={[styles.noticeText, { color: C.text }]}>{item.cuerpo}</Text>
-                      <Text style={[styles.noticeTime, { color: C.textMuted }]}>🕒 {item.fecha}</Text>
+                      <Text style={[styles.noticeLabel, { color: accentColor }]}>{item.titulo}</Text>
+                      <Text style={[styles.noticeText,  { color: C.text }]}>{item.cuerpo}</Text>
+                      <Text style={[styles.noticeTime,  { color: C.textMuted }]}>🕒 {item.fecha}</Text>
                     </View>
                   </View>
                 );
@@ -379,82 +446,90 @@ export default function DashboardAlumno() {
 }
 
 const styles = StyleSheet.create({
-  container: { padding: 16, gap: 16, paddingBottom: 40 },
-  heroCard: { width: '100%', borderRadius: 20, padding: 18, borderWidth: 1, overflow: 'hidden', position: 'relative' },
-  heroLine: { position: 'absolute', top: 0, left: 0, right: 0, height: 3, borderTopLeftRadius: 20, borderTopRightRadius: 20 },
-  heroCircle1: { position: 'absolute', top: -30, right: -30, width: 120, height: 120, borderRadius: 60 },
-  heroCircle2: { position: 'absolute', bottom: -20, left: -20, width: 80, height: 80, borderRadius: 40 },
-  heroTop: { flexDirection: 'row', alignItems: 'center', gap: 14, marginTop: 8 },
-  avatarWrap: { position: 'relative' },
-  avatarPhoto: { width: 62, height: 62, borderRadius: 31, borderWidth: 2 },
-  avatar: { width: 62, height: 62, borderRadius: 31, justifyContent: 'center', alignItems: 'center' },
+  container:    { padding: 16, gap: 16, paddingBottom: 40 },
+  heroCard:     { width: '100%', borderRadius: 20, padding: 18, borderWidth: 1, overflow: 'hidden', position: 'relative' },
+  heroLine:     { position: 'absolute', top: 0, left: 0, right: 0, height: 3, borderTopLeftRadius: 20, borderTopRightRadius: 20 },
+  heroCircle1:  { position: 'absolute', top: -30, right: -30, width: 120, height: 120, borderRadius: 60 },
+  heroCircle2:  { position: 'absolute', bottom: -20, left: -20, width: 80, height: 80, borderRadius: 40 },
+  heroTop:      { flexDirection: 'row', alignItems: 'center', gap: 14, marginTop: 8 },
+  avatarWrap:   { position: 'relative' },
+  avatarPhoto:  { width: 62, height: 62, borderRadius: 31, borderWidth: 2 },
+  avatar:       { width: 62, height: 62, borderRadius: 31, justifyContent: 'center', alignItems: 'center' },
   avatarLetter: { fontSize: 26, fontWeight: '900', color: '#fff', fontStyle: 'italic' },
   avatarStatus: { position: 'absolute', bottom: 2, right: 2, width: 12, height: 12, borderRadius: 6, borderWidth: 2, borderColor: '#fff' },
-  heroText: { flex: 1 },
-  heroTag: { fontSize: 10, letterSpacing: 1, marginBottom: 4 },
-  heroName: { fontSize: 16, fontWeight: '900', fontStyle: 'italic', marginBottom: 10 },
-  pillsRow: { flexDirection: 'row', gap: 6, flexWrap: 'wrap' },
-  pillGrupo: { borderWidth: 1, borderRadius: 20, paddingHorizontal: 10, paddingVertical: 4 },
-  pillGrupoText: { fontSize: 9, fontWeight: '700', letterSpacing: 1 },
-  pillCtrl: { borderWidth: 1, borderRadius: 20, paddingHorizontal: 10, paddingVertical: 4 },
+  heroText:     { flex: 1 },
+  heroTag:      { fontSize: 10, letterSpacing: 1, marginBottom: 4 },
+  heroName:     { fontSize: 16, fontWeight: '900', fontStyle: 'italic', marginBottom: 10 },
+  pillsRow:     { flexDirection: 'row', gap: 6, flexWrap: 'wrap' },
+  pillGrupo:    { borderWidth: 1, borderRadius: 20, paddingHorizontal: 10, paddingVertical: 4 },
+  pillGrupoText:{ fontSize: 9, fontWeight: '700', letterSpacing: 1 },
+  pillCtrl:     { borderWidth: 1, borderRadius: 20, paddingHorizontal: 10, paddingVertical: 4 },
   pillCtrlText: { fontSize: 9, letterSpacing: 1 },
   heroStatsDivider: { width: '100%', height: 1, marginVertical: 14 },
-  heroStats: { flexDirection: 'row', justifyContent: 'space-around', alignItems: 'center' },
-  hStat: { flex: 1, alignItems: 'center' },
-  hStatNum: { fontSize: 14, fontWeight: '900', fontStyle: 'italic', textAlign: 'center' },
-  hStatLabel: { fontSize: 8, letterSpacing: 1.5, textTransform: 'uppercase', marginTop: 3 },
-  hStatSep: { width: 1, height: 30 },
-  
-  // Estilos del Nuevo Botón de Asistencia
+  heroStats:    { flexDirection: 'row', justifyContent: 'space-around', alignItems: 'center' },
+  hStat:        { flex: 1, alignItems: 'center' },
+  hStatNum:     { fontSize: 14, fontWeight: '900', fontStyle: 'italic', textAlign: 'center' },
+  hStatLabel:   { fontSize: 8, letterSpacing: 1.5, textTransform: 'uppercase', marginTop: 3 },
+  hStatSep:     { width: 1, height: 30 },
+
   botonAsistencia: {
-    width: '100%',
-    paddingVertical: 16,
-    borderRadius: 14,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginTop: 4,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 4,
-    elevation: 3,
+    width: '100%', paddingVertical: 16, borderRadius: 14,
+    alignItems: 'center', justifyContent: 'center', marginTop: 4,
+    shadowColor: '#000', shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1, shadowRadius: 4, elevation: 3,
   },
-  textoBotonAsistencia: {
-    color: '#FFFFFF',
-    fontSize: 12,
-    fontWeight: '800',
-    letterSpacing: 1.5,
-  },
+  textoBotonAsistencia: { color: '#FFFFFF', fontSize: 12, fontWeight: '800', letterSpacing: 1.5 },
 
   logoutButton: { width: '100%', paddingVertical: 14, borderWidth: 1, borderRadius: 10, alignItems: 'center', marginTop: 4 },
-  logoutText: { fontSize: 10, letterSpacing: 3, textTransform: 'uppercase' },
+  logoutText:   { fontSize: 10, letterSpacing: 3, textTransform: 'uppercase' },
 
-  // Estilos del Botón Toggle de Notificaciones
   notificationToggleBtn: {
-    width: '100%',
-    paddingVertical: 15,
-    borderRadius: 12,
-    borderWidth: 1.5,
-    flexDirection: 'row',
-    justifyContent: 'center',
-    alignItems: 'center',
-    gap: 10,
-    marginTop: 4,
+    width: '100%', paddingVertical: 15, borderRadius: 12, borderWidth: 1.5,
+    flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 10, marginTop: 4,
   },
-  notificationToggleText: { fontSize: 11, fontWeight: '800', letterSpacing: 1.5 },
-  notificationBadgeCount: { paddingHorizontal: 7, paddingVertical: 2, borderRadius: 10, justifyContent: 'center', alignItems: 'center' },
-  notificationBadgeText: { color: '#FFF', fontSize: 10, fontWeight: '900' },
+  notificationToggleText:  { fontSize: 11, fontWeight: '800', letterSpacing: 1.5 },
+  notificationBadgeCount:  { paddingHorizontal: 7, paddingVertical: 2, borderRadius: 10, justifyContent: 'center', alignItems: 'center' },
+  notificationBadgeText:   { color: '#FFF', fontSize: 10, fontWeight: '900' },
 
-  // Sección de Avisos Desplegados
   noticesSection: { width: '100%', gap: 12, marginTop: 4 },
-  noticesTitle: { fontSize: 9, letterSpacing: 2, textTransform: 'uppercase', marginBottom: 2, paddingLeft: 4, fontWeight: '700' },
-  noticeCard: { width: '100%', borderRadius: 12, padding: 14, borderWidth: 1, flexDirection: 'row', alignItems: 'flex-start', gap: 12, position: 'relative', overflow: 'hidden' },
-  noticeAccent: { position: 'absolute', top: 0, left: 0, bottom: 0, width: 4 },
-  noticeIcon: { width: 36, height: 36, borderRadius: 10, justifyContent: 'center', alignItems: 'center', flexShrink: 0, borderWidth: 1, borderColor: 'rgba(0,0,0,0.05)' },
-  noticeEmoji: { fontSize: 16 },
-  noticeBody: { flex: 1 },
-  noticeLabel: { fontSize: 8, letterSpacing: 2, textTransform: 'uppercase', fontWeight: '800', marginBottom: 2 },
-  noticeText: { fontSize: 13, fontWeight: '500', marginBottom: 4 },
-  noticeTime: { fontSize: 9, fontWeight: '600', marginTop: 2 },
-  emptyNotifText: { fontSize: 12, fontStyle: 'italic', textAlign: 'center', marginVertical: 15 }
+  noticesTitle:   { fontSize: 9, letterSpacing: 2, textTransform: 'uppercase', marginBottom: 2, paddingLeft: 4, fontWeight: '700' },
+  noticeCard:     { width: '100%', borderRadius: 12, padding: 14, borderWidth: 1, flexDirection: 'row', alignItems: 'flex-start', gap: 12, position: 'relative', overflow: 'hidden' },
+  noticeAccent:   { position: 'absolute', top: 0, left: 0, bottom: 0, width: 4 },
+  noticeIcon:     { width: 36, height: 36, borderRadius: 10, justifyContent: 'center', alignItems: 'center', flexShrink: 0, borderWidth: 1, borderColor: 'rgba(0,0,0,0.05)' },
+  noticeEmoji:    { fontSize: 16 },
+  noticeBody:     { flex: 1 },
+  noticeLabel:    { fontSize: 8, letterSpacing: 2, textTransform: 'uppercase', fontWeight: '800', marginBottom: 2 },
+  noticeText:     { fontSize: 13, fontWeight: '500', marginBottom: 4 },
+  noticeTime:     { fontSize: 9, fontWeight: '600', marginTop: 2 },
+  emptyNotifText: { fontSize: 12, fontStyle: 'italic', textAlign: 'center', marginVertical: 15 },
+
+  // ── POPUP ──
+  popupOverlay: {
+    flex: 1, backgroundColor: 'rgba(0,0,0,0.5)',
+    justifyContent: 'flex-end', padding: 16, paddingBottom: 40,
+  },
+  popupBox: {
+    borderRadius: 16, borderWidth: 1.5,
+    overflow: 'hidden',
+  },
+  popupBarra: {
+    height: 3,
+  },
+  popupContent: {
+    flexDirection: 'row', alignItems: 'flex-start',
+    padding: 18, gap: 14,
+  },
+  popupIcono:  { fontSize: 28, marginTop: 2 },
+  popupTextos: { flex: 1 },
+  popupTitulo: { fontSize: 15, fontWeight: '800', marginBottom: 6 },
+  popupMensaje:{ color: '#ccc', fontSize: 13, lineHeight: 20 },
+  popupFooter: {
+    flexDirection: 'row', justifyContent: 'space-between',
+    alignItems: 'center', paddingHorizontal: 18, paddingBottom: 14,
+  },
+  popupCuenta: { fontSize: 11, fontWeight: '600' },
+  popupCerrar: {
+    borderWidth: 1, borderRadius: 8,
+    paddingHorizontal: 14, paddingVertical: 6,
+  },
 });

@@ -17,15 +17,15 @@ from procesos.blueprint import *
 # ============================================================
 
 #Crea el QR para el alumno en alumno_dashboard.tsx
-@api_bp.route('/api/get_qr/<no_control>/<aleatorio>')
-def manejar_qr(no_control, aleatorio):
+@api_bp.route('/api/get_qr/<no_control>')
+def manejar_qr(no_control):
     try:
         conexion = obtener_conexion()
         with conexion.cursor() as cursor:
             cursor.execute("SELECT no_control FROM estudiante WHERE no_control = %s", (no_control,))
             id = cursor.fetchone()
             if id:
-                return generar_qr(id[0], aleatorio)
+                return generar_qr(id[0])
             return jsonify({"Mensaje": "Error"})
     except Exception as e:
         return jsonify({"status": "error", "mensaje": str(e)}), 500

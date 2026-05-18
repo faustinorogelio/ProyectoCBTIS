@@ -254,7 +254,7 @@ useEffect(() => {
                 <Image
                     source={{
                     // 1. Apuntamos a la ruta correcta de la foto del alumno (NO al QR)
-                    uri: `https://proyectocbtis-production.up.railway.app/api/alumno/foto/${numControl}`,
+                    uri: `https://proyectocbtis-production.up.railway.app/api/get_foto/${numControl}`,
                     cache: 'reload'
                   }}
                   style={styles.avatarPhoto} // <-- Usamos el estilo de foto de avatar, no el del QR masivo
@@ -324,7 +324,7 @@ useEffect(() => {
                 <View style={styles.qrWrapper}>
                   <Image
                     source={{
-                      uri: `https://proyectocbtis-production.up.railway.app/api/get_qr/${numControl}/`,
+                      uri: `https://proyectocbtis-production.up.railway.app/api/get_qr/${numControl}`,
                       cache: 'reload'
                     }}
                     style={styles.qrImage}

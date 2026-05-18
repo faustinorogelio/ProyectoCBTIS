@@ -3,7 +3,7 @@ from flask import send_file
 import io
    
     
-def obtener_imagen_qr(no_control):
+def generar_qr(no_control):
     # IMPORTANTE: Aquí creamos la URL real que va a abrir la cámara del maestro
     url_maestro = f"https://proyectocbtis-production.up.railway.app/api/validar_qr/{no_control}"
     

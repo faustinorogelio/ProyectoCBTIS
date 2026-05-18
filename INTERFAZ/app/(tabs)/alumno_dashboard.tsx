@@ -253,11 +253,13 @@ useEffect(() => {
               {!fotoError ? (
                 <Image
                     source={{
-                      uri: `https://proyectocbtis-production.up.railway.app/api/get_qr/${numControl}`,
-                      cache: 'reload'
-                    }}
-                    style={styles.qrImage}
-                    key={numControl}
+                    // 1. Apuntamos a la ruta correcta de la foto del alumno (NO al QR)
+                    uri: `https://proyectocbtis-production.up.railway.app/api/alumno/foto/${numControl}`,
+                    cache: 'reload'
+                  }}
+                  style={styles.avatarPhoto} // <-- Usamos el estilo de foto de avatar, no el del QR masivo
+                  key={numControl}
+                  onError={() => setFotoError(true)} // Si el alumno no tiene foto asignada, muestra la inicial
                   />
               ) : (
                 <View style={[styles.avatar, { backgroundColor: C.accent }]}>
@@ -322,11 +324,11 @@ useEffect(() => {
                 <View style={styles.qrWrapper}>
                   <Image
                     source={{
-                      uri: `https://proyectocbtis-production.up.railway.app/api/get_qr/${numControl}/${aleatorio}`,
+                      uri: `https://proyectocbtis-production.up.railway.app/api/get_qr/${numControl}/`,
                       cache: 'reload'
                     }}
                     style={styles.qrImage}
-                    key={`${numControl}-${aleatorio}`}
+                    key={`${numControl}`}
                   />
                 </View>
               </View>

@@ -307,7 +307,7 @@ export default function DashboardAlumno() {
           {cargandoAsistencia ? (
             <ActivityIndicator color="#FFFFFF" />
           ) : (
-            <Text style={styles.textoBotonAsistencia}>🔑 REGISTRAR ASISTENCIA A CLASE</Text>
+            <Text style={styles.textoBotonAsistencia}>REGISTRAR ASISTENCIA A CLASE</Text>
           )}
         </TouchableOpacity>
 

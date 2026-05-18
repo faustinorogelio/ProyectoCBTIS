@@ -108,83 +108,94 @@ def login_alumno():
         conexion.close()
 
 
+from flask import jsonify
+from datetime import datetime
+import traceback
+
 @api_bp.route('/api/alumno/verificar_clase_activa/<no_control>', methods=['GET'])
 def verificar_clase_activa(no_control):
     conexion = obtener_conexion()
+    cursor = None
     try:
-        with conexion.cursor() as cursor:
-            # 1. Buscar al alumno y su grupo usando tus columnas reales conocidas
-            cursor.execute(
-                "SELECT estudiante_id, nombre, ap_paterno, id_grupo FROM estudiante WHERE no_control = %s", 
-                (no_control,)
-            )
-            alumno = cursor.fetchone()
+        # Usamos diccionario para mapear directo los nombres de tus columnas
+        cursor = conexion.cursor(dictionary=True)
 
-            if alumno is None:
-                return jsonify({"status": "error", "mensaje": "Alumno no registrado"}), 404
+        # 1. Buscar al alumno usando tus columnas reales: estudiante_id, id_grupo
+        cursor.execute(
+            "SELECT estudiante_id, nombre, ap_paterno, id_grupo FROM estudiante WHERE no_control = %s", 
+            (no_control,)
+        )
+        alumno = cursor.fetchone()
 
-            estudiante_id = alumno[0]
-            nombre_completo = f"{alumno[1]} {alumno[2]}".strip()
-            id_grupo = alumno[3]
-            ahora = datetime.now()
+        if alumno is None:
+            return jsonify({"status": "error", "mensaje": "Alumno no registrado en el sistema"}), 404
 
-            # 2. Buscar las clases de su grupo para validar cuál está activa AHORA
-            cursor.execute(
-                "SELECT clase_id, Horario FROM clases WHERE id_grupo = %s", 
-                (id_grupo,)
-            )
-            clases_grupo = cursor.fetchall()
+        estudiante_id = alumno['estudiante_id']
+        nombre_completo = f"{alumno['nombre']} {alumno['ap_paterno']}".strip()
+        id_grupo = alumno['id_grupo']
+        ahora = datetime.now()
 
-            clase_activa_id = None
+        # 2. Buscar las clases usando tus columnas reales: clase_id, Horario, id_grupo
+        cursor.execute(
+            "SELECT clase_id, Horario FROM clases WHERE id_grupo = %s", 
+            (id_grupo,)
+        )
+        clases_grupo = cursor.fetchall()
 
-            for clase in clases_grupo:
-                clase_id = clase[0]
-                horario = clase[1]  # Formato string: "07:00-09:00"
+        clase_activa_id = None
 
-                if not horario:
-                    continue
+        for clase in clases_grupo:
+            clase_id = clase['clase_id']  # <-- Corregido de 'id' a 'clase_id'
+            horario = clase['Horario']    # H mayúscula como en tu esquema
 
-                horario_str = str(horario).strip().strip('"')
-                partes = horario_str.replace('–', '-').split('-')
-                if len(partes) < 2:
-                    continue
+            if not horario:
+                continue
 
-                try:
-                    hora_inicio = datetime.strptime(partes[0].strip(), '%H:%M').replace(
-                        year=ahora.year, month=ahora.month, day=ahora.day
-                    )
-                    hora_fin = datetime.strptime(partes[1].strip(), '%H:%M').replace(
-                        year=ahora.year, month=ahora.month, day=ahora.day
-                    )
-                except ValueError:
-                    continue
+            # Sanitizar el string del horario por si trae comillas del JSON
+            horario_str = str(horario).strip().strip('"')
+            partes = horario_str.replace('–', '-').split('-')
+            if len(partes) < 2:
+                continue
 
-                # Validar si está en el rango de tiempo actual
-                if hora_inicio <= ahora and ahora <= hora_fin:
-                    clase_activa_id = clase_id
-                    break
+            try:
+                hora_inicio = datetime.strptime(partes[0].strip(), '%H:%M').replace(
+                    year=ahora.year, month=ahora.month, day=ahora.day
+                )
+                hora_fin = datetime.strptime(partes[1].strip(), '%H:%M').replace(
+                    year=ahora.year, month=ahora.month, day=ahora.day
+                )
+            except ValueError:
+                continue
 
-            # Si no hay ninguna clase activa para su grupo en este horario
-            if clase_activa_id is None:
-                return jsonify({
-                    "status": "error", 
-                    "mensaje": "No tienes ninguna clase activa asignada en este momento."
-                }), 400
+            # Validar si la hora actual cae dentro del rango de la clase
+            if hora_inicio <= ahora and ahora <= hora_fin:
+                clase_activa_id = clase_id
+                break
 
-            # Si todo está en orden, respondemos con los datos necesarios para redirigir
+        # Si no hay ninguna clase en este momento para su grupo
+        if clase_activa_id is None:
             return jsonify({
-                "status": "success",
-                "estudiante_id": estudiante_id,
-                "clase_id": clase_activa_id,
-                "nombre_alumno": nombre_completo,
-                "numControl": no_control
-            }), 200
+                "status": "error", 
+                "mensaje": "No tienes ninguna clase activa asignada en este momento."
+            }), 400
+
+        # Todo correcto, mandamos los datos idénticos a como los espera el frontend
+        return jsonify({
+            "status": "success",
+            "estudiante_id": estudiante_id,
+            "clase_id": clase_activa_id,
+            "nombre_alumno": nombre_completo,
+            "numControl": no_control
+        }), 200
 
     except Exception as e:
-        print(f"Error en verificar_clase_activa: {e}")
-        return jsonify({"status": "error", "mensaje": str(e)}), 500
+        print("====== ERROR EN VERIFICAR_CLASE_ACTIVA ======")
+        traceback.print_exc()
+        print("==============================================")
+        return jsonify({"status": "error", "mensaje": f"Error interno: {str(e)}"}), 500
     finally:
-        conexion.close()
+        if cursor: cursor.close()
+        if conexion: conexion.close()
 
 # ============================================================
 # HISTORIAL DE ENTRADAS (huella)

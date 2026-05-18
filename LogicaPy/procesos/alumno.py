@@ -123,7 +123,7 @@ def validar_qr_asistencia(no_control):
         # 1. Traer datos limpios del alumno (eliminando 'qr_actual')
         query_alumno = """
             SELECT id AS estudiante_id, nombre, apellido_paterno, apellido_materno, grupo 
-            FROM alumnos 
+            FROM estudiante
             WHERE no_control = %s
         """
         cursor.execute(query_alumno, (no_control,))

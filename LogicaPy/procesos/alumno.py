@@ -119,7 +119,7 @@ def validar_qr_asistencia(no_control):
             # (Asumiendo que tienes una columna 'qr_actual' o similar en tu tabla)
             cursor.execute(
                 """
-                SELECT estudiante_id, nombre, id_grupo, qr_actual 
+                SELECT estudiante_id, nombre, id_grupo
                 FROM estudiante WHERE no_control = %s
                 """,
                 (no_control,)
@@ -132,7 +132,6 @@ def validar_qr_asistencia(no_control):
             estudiante_db_id = alumno[0]
             nombre_alumno    = alumno[1]
             id_grupo         = alumno[2]
-            qr_db_actual     = alumno[3] # El token aleatorio guardado en la BD
             ahora            = datetime.now()
 
             # ─── NUEVA VALIDACIÓN CRÍTICA ──────────────────────────────────

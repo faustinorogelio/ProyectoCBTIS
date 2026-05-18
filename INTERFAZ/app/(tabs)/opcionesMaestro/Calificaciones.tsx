@@ -114,6 +114,8 @@ export default function Calificaciones() {
   };
 
   const handleEdit = (index: number, campo: string, valor: string) => {
+    // Solo permitir números entre 0 y 10
+    if (valor !== '' && (isNaN(Number(valor)) || Number(valor) < 0 || Number(valor) > 10)) return;
     const nuevaLista = [...alumnosFiltrados];
     nuevaLista[index][campo as 'p1' | 'p2' | 'p3'] = valor;
     setAlumnosFiltrados(nuevaLista);
@@ -124,11 +126,14 @@ export default function Calificaciones() {
     try {
       setGuardando(true);
       const payload = {
+        maestro_id: numEmpleado,
         alumnos: alumnosFiltrados.map(al => ({
           calificaciones_id: al.calificaciones_id,
-          p1: parseFloat(al.p1) || 0.0,
-          p2: parseFloat(al.p2) || 0.0,
-          p3: parseFloat(al.p3) || 0.0
+          estudiante_id:     al.estudiante_id,
+          clase_id:          claseSeleccionadaId,
+          p1: Math.min(10, Math.max(0, parseFloat(al.p1) || 0)),
+          p2: Math.min(10, Math.max(0, parseFloat(al.p2) || 0)),
+          p3: Math.min(10, Math.max(0, parseFloat(al.p3) || 0)),
         }))
       };
       const resp = await fetch(`${API_URL}/api/maestro/actualizar_nota`, {

@@ -104,21 +104,34 @@ def ingresarMaestro():
 def actualizar_nota():
     datos_recibidos = request.json
     lista_alumnos   = datos_recibidos.get('alumnos', [])
+    maestro_id      = datos_recibidos.get('maestro_id')
 
     conexion = obtener_conexion()
     try:
         with conexion.cursor() as cursor:
             for alumno in lista_alumnos:
-                cursor.execute("""
-                    UPDATE calificaciones
-                    SET primer_parcial = %s, segundo_parcial = %s, tercer_parcial = %s
-                    WHERE calificaciones_id = %s
-                """, (
-                    alumno.get('p1'),
-                    alumno.get('p2'),
-                    alumno.get('p3'),
-                    alumno.get('calificaciones_id')
-                ))
+                calif_id      = alumno.get('calificaciones_id')
+                p1            = alumno.get('p1', 0)
+                p2            = alumno.get('p2', 0)
+                p3            = alumno.get('p3', 0)
+                estudiante_id = alumno.get('estudiante_id')
+                clase_id      = alumno.get('clase_id')
+
+                if calif_id:
+                    cursor.execute("""
+                        UPDATE calificaciones
+                        SET primer_parcial = %s, segundo_parcial = %s, tercer_parcial = %s
+                        WHERE calificaciones_id = %s
+                    """, (p1, p2, p3, calif_id))
+                elif estudiante_id and clase_id:
+                    # No existe registro — insertar nuevo
+                    cursor.execute("""
+                        INSERT INTO calificaciones
+                            (estudiante_id, maestro_id, id_grupo, primer_parcial, segundo_parcial, tercer_parcial, clase_id)
+                        SELECT %s, cl.maestro_id, cl.id_grupo, %s, %s, %s, %s
+                        FROM clases cl WHERE cl.clase_id = %s
+                    """, (estudiante_id, p1, p2, p3, clase_id, clase_id))
+
             conexion.commit()
             return jsonify({"status": "success"}), 200
     except Exception as e:
@@ -428,7 +441,7 @@ def obtener_grupos_maestro(maestro_id):
                 INNER JOIN estudiante e ON e.id_grupo = g.id_grupo
                 LEFT JOIN calificaciones cal
                     ON cal.estudiante_id = e.estudiante_id
-                    AND cal.maestro_id = c.maestro_id
+                    AND cal.clase_id = c.clase_id
                 WHERE c.maestro_id = %s
                 ORDER BY c.clase_id ASC, e.ap_paterno ASC, e.ap_materno ASC
             """

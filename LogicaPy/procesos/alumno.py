@@ -9,7 +9,7 @@ from datetime import datetime
 import io
 from apscheduler.schedulers.background import BackgroundScheduler
 from procesos.blueprint import *
-
+from flask import redirect
 
 
 # ============================================================
@@ -110,61 +110,100 @@ def login_alumno():
 # ============================================================
 # PASO 1: VALIDAR CÓDIGO QR E IR A PANTALLA DE 2FA
 # ============================================================
-from flask import redirect, request, jsonify
+
 
 from flask import redirect, jsonify
+from datetime import datetime
 
 @api_bp.route('/api/validar_qr/<no_control>', methods=['GET'])
 def validar_qr_asistencia(no_control):
-    conexion = None
+    conexion = obtener_conexion()
     cursor = None
     try:
-        conexion = obtener_conexion()
+        # Usamos dictionary=True para poder acceder a las columnas por su nombre de texto limpio
         cursor = conexion.cursor(dictionary=True)
 
-        # 1. Traer datos limpios del alumno usando tus columnas reales
-        query_alumno = """
-            SELECT id AS estudiante_id, nombre, ap_paterno, ap_materno, id_grupo
-            FROM estudiante
-            WHERE no_control = %s
-        """
-        cursor.execute(query_alumno, (no_control,))
+        # 1. Buscar al alumno y su grupo usando tus columnas reales
+        cursor.execute(
+            "SELECT id AS estudiante_id, nombre, ap_paterno, id_grupo FROM estudiante WHERE no_control = %s", 
+            (no_control,)
+        )
         alumno = cursor.fetchone()
 
-        if not alumno:
-            return jsonify({"status": "error", "mensaje": "Alumno no registrado"}), 404
+        if alumno is None:
+            return jsonify({"status": "error", "mensaje": "Alumno no encontrado"}), 404
 
-        # 2. Buscar la clase activa para el id_grupo del alumno
-        query_clase = """
-            SELECT id AS clase_id 
-            FROM clases 
-            WHERE id_grupo = %s AND activa = 1 
-            LIMIT 1
-        """
-        cursor.execute(query_clase, (alumno['id_grupo'],)) # <-- Usamos 'id_grupo' del diccionario del alumno
-        clase_activa = cursor.fetchone()
+        estudiante_db_id = alumno['estudiante_id']
+        nombre_alumno = f"{alumno['nombre']} {alumno['ap_paterno']}".strip()
+        id_grupo = alumno['id_grupo']
+        ahora = datetime.now()
 
-        # Si no hay clase activa en este instante, evitamos un crash asignando 0
-        clase_id = clase_activa['clase_id'] if clase_activa else 0
-        
-        # Construimos el nombre completo usando tus variables: nombre y ap_paterno
-        nombre_completo = f"{alumno['nombre']} {alumno['ap_paterno']}".strip()
+        # 2. Buscar qué clase le toca AHORA según el horario de su grupo (Tu motor original)
+        cursor.execute(
+            "SELECT id AS clase_id, Horario FROM clases WHERE id_grupo = %s", 
+            (id_grupo,)
+        )
+        clases_grupo = cursor.fetchall()
 
-        # 3. Redirección profunda hacia tu Expo Web (carpeta dist)
+        clase_activa_id = None
+        minutos_tardanza = 6  # Tolerancia de retardo
+        estado = 1  # 1 = Presente, 2 = Tardanza
+
+        for clase in clases_grupo:
+            clase_id = clase['clase_id']
+            horario = clase['Horario']  # JSON/String: "07:00-09:00" o None
+
+            if not horario:
+                continue
+
+            # Limpiar el string del horario
+            horario_str = str(horario).strip().strip('"')
+
+            # Separar por guión
+            partes = horario_str.replace('–', '-').split('-')
+            if len(partes) < 2:
+                continue
+
+            try:
+                hora_inicio = datetime.strptime(partes[0].strip(), '%H:%M').replace(
+                    year=ahora.year, month=ahora.month, day=ahora.day
+                )
+                hora_fin = datetime.strptime(partes[1].strip(), '%H:%M').replace(
+                    year=ahora.year, month=ahora.month, day=ahora.day
+                )
+            except ValueError:
+                continue
+
+            # La clase está activa si la hora actual está dentro del rango
+            if hora_inicio <= ahora and ahora <= hora_fin:
+                clase_activa_id = clase_id
+
+                # Calcular si es Presente o Tardanza
+                diferencia_minutos = (ahora - hora_inicio).total_seconds() / 60
+                estado = 1 if diferencia_minutos <= minutos_tardanza else 2
+                break
+
+        # Si no encontró clase activa en el horario, usar clase_id=1 por defecto
+        if clase_activa_id is None:
+            clase_activa_id = 1
+            estado = 1
+
+        # 3. Construir la redirección profunda pasando las variables calculadas
         dominio_html = "https://proyectocbtis-production.up.railway.app"
         
         url_destino_frontend = (
             f"{dominio_html}/#opcionesAlumno/codigo_asistencia"
-            f"?estudiante_id={alumno['estudiante_id']}"
-            f"&clase_id={clase_id}"
-            f"&nombre_alumno={nombre_completo}"
+            f"?estudiante_id={estudiante_db_id}"
+            f"&clase_id={clase_activa_id}"
+            f"&nombre_alumno={nombre_alumno}"
             f"&numControl={no_control}"
+            f"&estado_calculado={estado}"  # <-- Le pasamos el estado (1 o 2) por si tu pantalla final lo necesita
         )
 
         return redirect(url_destino_frontend)
 
     except Exception as e:
-        print(f"Error en la BD: {str(e)}") 
+        print(f"Error en validación QR: {str(e)}")
         return jsonify({"status": "error", "mensaje": f"Error interno: {str(e)}"}), 500
     finally:
         if cursor: cursor.close()

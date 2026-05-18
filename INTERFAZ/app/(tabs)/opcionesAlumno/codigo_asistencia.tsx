@@ -46,35 +46,46 @@ export default function CodigoAsistencia() {
         body: JSON.stringify({
           estudiante_id: estudianteId,
           clase_id: claseId,
-          codigo: codigo.trim() // <-- Cambiado de 'codigo_ingresado' a 'codigo' para machacar con el backend
+          codigo: codigo.trim()
         })
       });
 
-      const data = await respuesta.json();
+      // Validar si la respuesta no es un JSON válido antes de decodificarlo
+      const textoRespuesta = await respuesta.text();
+      let data;
+      try {
+        data = JSON.parse(textoRespuesta);
+      } catch (e) {
+        throw new Error("El servidor no devolvió una respuesta válida.");
+      }
 
       if (respuesta.ok && data.status === "success") {
         Alert.alert("¡Éxito!", data.mensaje || "Asistencia registrada correctamente.", [
           { 
             text: "Volver al Inicio", 
-            onPress: () => router.replace({
-              pathname: '/(tabs)/alumno_dashboard' as any, // <-- Corregido al nombre real de tu pestaña
-              params: { numControl: numControl }    // Pasa el parámetro para recargar el dashboard limpio
-            }) 
+            onPress: () => {
+              // Navegación segura compatible con Expo Router sin romper el historial de pestañas
+              router.dismissAll();
+              router.replace({
+                pathname: '/alumno_dashboard',
+                params: { numControl: numControl }
+              });
+            } 
           }
         ]);
       } else {
-        // Muestra el mensaje exacto de error enviado desde el backend (ej: "El código de asistencia es incorrecto.")
+        // Muestra el error exacto controlado del backend
         Alert.alert(
           "Validación Fallida", 
           data.mensaje || "El código ingresado no es válido para esta clase.",
           [{ text: "Intentar de nuevo", style: "default" }]
         );
       }
-    } catch (error) {
+    } catch (error: any) {
       console.error("Error en petición 2fa:", error);
       Alert.alert(
-        "Error de Conexión", 
-        "No se pudo establecer comunicación con el servidor central. Verifica tu internet."
+        "Error de Comunicación", 
+        error.message || "No se pudo conectar con el servidor. Por favor verifica tu conexión de internet o intenta de nuevo."
       );
     } finally {
       setEnviando(false);
@@ -99,7 +110,7 @@ export default function CodigoAsistencia() {
           placeholderTextColor={isDark ? '#4A3A3E' : '#B0A8A0'}
           maxLength={6}
           autoCapitalize="characters"
-          keyboardType="number-pad" // Cambiado a pad numérico para facilitar la escritura en celular
+          keyboardType="number-pad"
           value={codigo}
           onChangeText={setCodigo}
           editable={!enviando}

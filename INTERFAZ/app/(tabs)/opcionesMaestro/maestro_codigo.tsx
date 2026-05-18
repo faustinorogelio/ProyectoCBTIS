@@ -92,15 +92,20 @@ export default function MaestroCodigo() {
 
   return (
     <View style={[styles.container, { backgroundColor: C.bg }]}>
-      <TouchableOpacity style={styles.btnVolver} onPress={() => router.back()}>
-        <Text style={[styles.btnVolverTexto, { color: C.textMuted }]}>➔ VOLVER AL PANEL</Text>
-      </TouchableOpacity>
+      <TouchableOpacity 
+  style={[styles.btnVolver, { transform: [{ rotate: '180deg' }] }]} 
+  onPress={() => router.back()}
+>
+  <Text style={[styles.btnVolverTexto, { color: C.textMuted }]}>
+    ➔ VOLVER AL PANEL
+  </Text>
+</TouchableOpacity>
 
       <View style={[styles.card, { backgroundColor: C.card, borderColor: C.border }]}>
         <Text style={[styles.materiaTag, { color: C.accent }]}>{String(materia).toUpperCase()}</Text>
         <Text style={[styles.title, { color: C.text }]}>Código de Asistencia Autoadministrado</Text>
         <Text style={[styles.subtitle, { color: C.textMuted }]}>
-          Los alumnos deben introducir este token temporal en sus aplicaciones móviles tras escanear el QR estructural.
+          Los alumnos deben introducir este token temporal en sus aplicaciones móviles, asegurese de actualizarlo una vez que todos tomen lista.
         </Text>
 
         <View style={[styles.tokenContainer, { backgroundColor: C.bg, borderColor: C.border }]}>

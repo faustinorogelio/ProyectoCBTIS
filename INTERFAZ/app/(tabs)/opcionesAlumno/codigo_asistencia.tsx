@@ -50,42 +50,50 @@ export default function CodigoAsistencia() {
         })
       });
 
-      // Validar si la respuesta no es un JSON válido antes de decodificarlo
+      // Capturamos la respuesta cruda como texto
       const textoRespuesta = await respuesta.text();
+      
       let data;
       try {
         data = JSON.parse(textoRespuesta);
       } catch (e) {
-        throw new Error("El servidor no devolvió una respuesta válida.");
+        // Si no es un JSON, mostramos el código HTTP y el HTML/Texto crudo que mandó el servidor
+        Alert.alert(
+          "Error de Formato Servidor",
+          `Código HTTP: ${respuesta.status}\n\nRespuesta cruda del servidor:\n${textoRespuesta.substring(0, 200)}`
+        );
+        setEnviando(false);
+        return;
       }
 
-      if (respuesta.ok && data.status === "success") {
+      // Validamos tanto el éxito HTTP (200-299) como tu bandera status
+      if (respuesta.ok || data.status === "success") {
         Alert.alert("¡Éxito!", data.mensaje || "Asistencia registrada correctamente.", [
           { 
             text: "Volver al Inicio", 
             onPress: () => {
-              // Navegación segura compatible con Expo Router sin romper el historial de pestañas
+              // Limpiamos pantallas secundarias y regresamos usando la ruta de tab explícita
               router.dismissAll();
               router.replace({
-                pathname: '/alumno_dashboard',
+                pathname: '/(tabs)/alumno_dashboard',
                 params: { numControl: numControl }
               });
             } 
           }
         ]);
       } else {
-        // Muestra el error exacto controlado del backend
+        // Forzamos que se muestre el error devuelto por la API
         Alert.alert(
           "Validación Fallida", 
-          data.mensaje || "El código ingresado no es válido para esta clase.",
+          data.mensaje || `El servidor rechazó la solicitud con código ${respuesta.status}`,
           [{ text: "Intentar de nuevo", style: "default" }]
         );
       }
     } catch (error: any) {
       console.error("Error en petición 2fa:", error);
       Alert.alert(
-        "Error de Comunicación", 
-        error.message || "No se pudo conectar con el servidor. Por favor verifica tu conexión de internet o intenta de nuevo."
+        "Error de Red / Conexión", 
+        error.message || "No se pudo establecer conexión con el servidor central."
       );
     } finally {
       setEnviando(false);

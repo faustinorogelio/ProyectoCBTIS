@@ -611,59 +611,66 @@ def generar_codigo_aleatorio(longitud=4):
 @api_bp.route('/api/maestro/codigo_clase/<int:clase_id>', methods=['GET'])
 def obtener_codigo_clase(clase_id):
     conexion = obtener_conexion()
+    cursor = None
     try:
-        with conexion.cursor() as cursor:
-            # Necesitamos el código y la última vez que se actualizó
-            # NOTA: Si no tienes la columna 'actualizado_en', puedes agregarla o usar la hora del sistema
-            cursor.execute(
-                "SELECT codigo_2fa, actualizado_en FROM clases WHERE clase_id = %s",
-                (clase_id,)
-            )
-            clase = cursor.fetchone()
+        # Usamos cursor estándar (tupla) para asegurar la compatibilidad con clase[0] y clase[1]
+        cursor = conexion.cursor()
+        
+        # 1. Obtener el código y marca de tiempo específicos de ESTA clase_id
+        cursor.execute(
+            "SELECT codigo_2fa, actualizado_en FROM clases WHERE clase_id = %s",
+            (clase_id,)
+        )
+        clase = cursor.fetchone()
 
-            if not clase:
-                return jsonify({"status": "error", "mensaje": "Clase no encontrada"}), 404
+        if not clase:
+            return jsonify({"status": "error", "mensaje": "La clase especificada no existe."}), 404
 
-            codigo_actual = clase[0]
-            actualizado_en = clase[1]
-            ahora = datetime.now()
-            
-            generar_nuevo = False
-            segundos_restantes = 0
+        codigo_actual = clase[0]
+        actualizado_en = clase[1]
+        ahora = datetime.now()
+        
+        generar_nuevo = False
+        segundos_restantes = 0
 
-            if codigo_actual is None or actualizado_en is None:
+        # 2. Lógica de expiración temporal (1 minuto)
+        if codigo_actual is None or actualizado_en is None:
+            generar_nuevo = True
+        else:
+            # Calcular cuántos segundos han pasado desde la última actualización
+            tiempo_transcurrido = (ahora - actualizado_en).total_seconds()
+            if tiempo_transcurrido >= 60:  # Límite de 60 segundos
                 generar_nuevo = True
             else:
-                # Calcular cuánto tiempo ha pasado desde la última actualización
-                tiempo_transcurrido = (ahora - actualizado_en).total_seconds()
-                if tiempo_transcurrido >= 60:  # Límite estricto de 1 minuto
-                    generar_nuevo = True
-                else:
-                    segundos_restantes = int(60 - tiempo_transcurrido)
+                segundos_restantes = int(60 - tiempo_transcurrido)
 
-            # Si ya expiró o es la primera vez, creamos uno nuevo inmediatamente
-            if generar_nuevo:
-                nuevo_codigo = generar_codigo_aleatorio()
-                cursor.execute(
-                    "UPDATE clases SET codigo_2fa = %s, actualizado_en = %s WHERE clase_id = %s",
-                    (nuevo_codigo, ahora, clase_id)
-                )
-                conexion.commit()
-                codigo_actual = nuevo_codigo
-                segundos_restantes = 60
+        # 3. Si expiró o está vacío, generar un nuevo código exclusivo para esta clase
+        if generar_nuevo:
+            codigo_actual = generar_codigo_aleatorio()
+            cursor.execute(
+                "UPDATE clases SET codigo_2fa = %s, actualizado_en = %s WHERE clase_id = %s",
+                (codigo_actual, ahora, clase_id)
+            )
+            conexion.commit()
+            segundos_restantes = 60
 
-            return jsonify({
-                "status": "success",
-                "clase_id": clase_id,
-                "codigo_2fa": codigo_actual,
-                "segundos_restantes": segundos_restantes
-            }), 200
+        # 4. Enviar la información limpia al frontend del maestro
+        return jsonify({
+            "status": "success",
+            "clase_id": clase_id,
+            "codigo_2fa": codigo_actual,
+            "segundos_restantes": segundos_restantes
+        }), 200
 
     except Exception as e:
-        print(f"Error en /api/maestro/codigo_clase: {e}")
-        return jsonify({"status": "error", "mensaje": str(e)}), 500
+        print(f"====== ERROR EN /api/maestro/codigo_clase/{clase_id} ======")
+        import traceback
+        traceback.print_exc()
+        print("==========================================================")
+        return jsonify({"status": "error", "mensaje": f"Error en el servidor: {str(e)}"}), 500
     finally:
-        conexion.close()
+        if cursor: cursor.close()
+        if conexion: conexion.close()
 
 
 # ============================================================

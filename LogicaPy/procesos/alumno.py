@@ -210,7 +210,6 @@ def verificar_codigo_2fa():
     conexion = obtener_conexion()
     cursor = None
     try:
-        # Recibir los datos crudos del frontend
         datos = request.get_json()
         clase_id = datos.get('clase_id')
         estudiante_id = datos.get('estudiante_id')
@@ -225,21 +224,22 @@ def verificar_codigo_2fa():
         )
         clase = cursor.fetchone()
 
-        # 2. Comparación directa de los códigos (limpiando espacios por seguridad)
+        # 2. Comparación directa de los códigos
         if str(clase['codigo_2fa']).strip() != str(codigo_ingresado).strip():
             return jsonify({"status": "error", "mensaje": "El código de asistencia es incorrecto."}), 400
 
-        # 3. Registrar únicamente la asistencia (asistencia_id se genera solo por ser AUTO_INCREMENT)
+        # 3. Registrar la asistencia con las columnas reales: fecha y presente
         ahora = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
         
+        # Mapeo exacto: fecha recibe el timestamp y presente recibe 1 (asistencia)
         query_asistencia = """
-            INSERT INTO asistencia_clase (estudiante_id, clase_id, fechapresente) 
-            VALUES (%s, %s, %s)
-            ON DUPLICATE KEY UPDATE fechapresente = %s
+            INSERT INTO asistencia_clase (estudiante_id, clase_id, fecha, presente) 
+            VALUES (%s, %s, %s, %s)
         """
-        cursor.execute(query_asistencia, (estudiante_id, clase_id, ahora, ahora))
+        # Enviamos 1 en el último parámetro para marcar asistencia activa
+        cursor.execute(query_asistencia, (estudiante_id, clase_id, ahora, 1))
         
-        # Confirmar cambios en la base de datos
+        # Confirmar cambios en MySQL
         conexion.commit()
 
         return jsonify({
@@ -251,11 +251,10 @@ def verificar_codigo_2fa():
         print("====== ERROR EN VERIFICAR_CODIGO_2FA ======")
         traceback.print_exc()
         print("===========================================")
-        return jsonify({"status": "error", "mensaje": f"Error interno: {str(e)}"}), 500
+        return jsonify({"status": "error", "mensaje": f"Error interno en base de datos: {str(e)}"}), 500
     finally:
         if cursor: cursor.close()
         if conexion: conexion.close()
-
 
 # ============================================================
 # HISTORIAL DE ENTRADAS (huella)

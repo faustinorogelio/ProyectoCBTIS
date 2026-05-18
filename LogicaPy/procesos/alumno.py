@@ -117,10 +117,9 @@ def verificar_clase_activa(no_control):
     conexion = obtener_conexion()
     cursor = None
     try:
-        # Usamos diccionario para mapear directo los nombres de tus columnas
         cursor = conexion.cursor(dictionary=True)
 
-        # 1. Buscar al alumno usando tus columnas reales: estudiante_id, id_grupo
+        # 1. Buscar al alumno y su grupo
         cursor.execute(
             "SELECT estudiante_id, nombre, ap_paterno, id_grupo FROM estudiante WHERE no_control = %s", 
             (no_control,)
@@ -135,7 +134,7 @@ def verificar_clase_activa(no_control):
         id_grupo = alumno['id_grupo']
         ahora = datetime.now()
 
-        # 2. Buscar las clases usando tus columnas reales: clase_id, Horario, id_grupo
+        # 2. Traer todas las clases asignadas a su grupo (Sin importar el campo 'Dias')
         cursor.execute(
             "SELECT clase_id, Horario FROM clases WHERE id_grupo = %s", 
             (id_grupo,)
@@ -145,19 +144,23 @@ def verificar_clase_activa(no_control):
         clase_activa_id = None
 
         for clase in clases_grupo:
-            clase_id = clase['clase_id']  # <-- Corregido de 'id' a 'clase_id'
-            horario = clase['Horario']    # H mayúscula como en tu esquema
+            clase_id = clase['clase_id']
+            horario = clase['Horario']
 
             if not horario:
                 continue
 
-            # Sanitizar el string del horario por si trae comillas del JSON
+            # Limpieza estándar del string por si viene con comillas ("07:00-09:00")
             horario_str = str(horario).strip().strip('"')
+            
+            # Soportar guiones cortos (-) y largos (–) de procesadores de texto
             partes = horario_str.replace('–', '-').split('-')
             if len(partes) < 2:
                 continue
 
             try:
+                # Construimos horas válidas usando el año, mes y día de HOY
+                # Ignorando por completo qué día de la semana sea en el calendario
                 hora_inicio = datetime.strptime(partes[0].strip(), '%H:%M').replace(
                     year=ahora.year, month=ahora.month, day=ahora.day
                 )
@@ -165,21 +168,22 @@ def verificar_clase_activa(no_control):
                     year=ahora.year, month=ahora.month, day=ahora.day
                 )
             except ValueError:
+                # Si algún horario está mal formateado en la BD, se lo salta y no tona un 500
                 continue
 
-            # Validar si la hora actual cae dentro del rango de la clase
+            # Comprobar exclusivamente el rango de tiempo
             if hora_inicio <= ahora and ahora <= hora_fin:
                 clase_activa_id = clase_id
                 break
 
-        # Si no hay ninguna clase en este momento para su grupo
+        # Si el bucle termina y no encontró concordancia horaria
         if clase_activa_id is None:
             return jsonify({
                 "status": "error", 
-                "mensaje": "No tienes ninguna clase activa asignada en este momento."
+                "mensaje": f"No tienes clases activas en este momento. Hora del servidor: {ahora.strftime('%H:%M')}."
             }), 400
 
-        # Todo correcto, mandamos los datos idénticos a como los espera el frontend
+        # Éxito: Mandamos la estructura limpia al frontend
         return jsonify({
             "status": "success",
             "estudiante_id": estudiante_id,
@@ -197,6 +201,66 @@ def verificar_clase_activa(no_control):
         if cursor: cursor.close()
         if conexion: conexion.close()
 
+
+
+
+
+@api_bp.route('/api/verificar_codigo_2fa', methods=['POST'])
+def verificar_codigo_2fa():
+    conexion = obtener_conexion()
+    cursor = None
+    try:
+        datos = request.get_json()
+        clase_id = datos.get('clase_id')
+        estudiante_id = datos.get('estudiante_id')
+        codigo_ingresado = datos.get('codigo')
+
+        cursor = conexion.cursor(dictionary=True)
+
+        # 1. Obtener el código de la clase enviado por el dashboard
+        cursor.execute(
+            "SELECT codigo_2fa FROM clases WHERE clase_id = %s", 
+            (clase_id,)
+        )
+        clase = cursor.fetchone()
+
+        # 2. Comparación directa de los códigos
+        if str(clase['codigo_2fa']).strip() != str(codigo_ingresado).strip():
+            return jsonify({"status": "error", "mensaje": "El código de asistencia es incorrecto."}), 400
+
+        # 3. Registrar asistencia usando tu estructura real 'asistencia_clase'
+        ahora = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
+        
+        query_asistencia = """
+            INSERT INTO asistencia_clase (estudiante_id, clase_id, fechapresente) 
+            VALUES (%s, %s, %s)
+            ON DUPLICATE KEY UPDATE fechapresente = %s
+        """
+        cursor.execute(query_asistencia, (estudiante_id, clase_id, ahora, ahora))
+        
+        # 4. Actualizar el estado de presencialidad del alumno
+        cursor.execute(
+            "UPDATE estudiante SET enLaEscuela = 1 WHERE estudiante_id = %s", 
+            (estudiante_id,)
+        )
+        
+        conexion.commit()
+
+        return jsonify({
+            "status": "success",
+            "mensaje": "¡Asistencia registrada con éxito!"
+        }), 200
+
+    except Exception as e:
+        print("====== ERROR EN VERIFICAR_CODIGO_2FA ======")
+        traceback.print_exc()
+        print("===========================================")
+        return jsonify({"status": "error", "mensaje": f"Error interno: {str(e)}"}), 500
+    finally:
+        if cursor: cursor.close()
+        if conexion: conexion.close()
+
+        
 # ============================================================
 # HISTORIAL DE ENTRADAS (huella)
 # ============================================================

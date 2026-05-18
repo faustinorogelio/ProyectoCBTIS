@@ -658,9 +658,11 @@ def obtener_boleta(no_control):
                     c.primer_parcial,
                     c.segundo_parcial,
                     c.tercer_parcial
-                FROM calificaciones c
-                JOIN estudiante e ON c.estudiante_id = e.estudiante_id
-                JOIN clases cl ON cl.clase_id = c.clase_id
+                FROM estudiante e
+                JOIN clases cl ON cl.id_grupo = e.id_grupo
+                LEFT JOIN calificaciones c 
+                    ON c.clase_id = cl.clase_id 
+                    AND c.estudiante_id = e.estudiante_id
                 WHERE e.no_control = %s
                 ORDER BY cl.materia ASC
             """
@@ -668,10 +670,10 @@ def obtener_boleta(no_control):
             filas = cursor.fetchall()
             boleta = []
             for r in filas:
-                p1 = r[1] if r[1] is not None else "-"
-                p2 = r[2] if r[2] is not None else "-"
-                p3 = r[3] if r[3] is not None else "-"
-                valores_validos = [float(p) for p in [p1, p2, p3] if isinstance(p, (int, float)) or str(p).replace('.','',1).isdigit()]
+                p1 = float(r[1]) if r[1] is not None else "-"
+                p2 = float(r[2]) if r[2] is not None else "-"
+                p3 = float(r[3]) if r[3] is not None else "-"
+                valores_validos = [p for p in [p1, p2, p3] if isinstance(p, float)]
                 promedio = round(sum(valores_validos) / len(valores_validos), 1) if valores_validos else "-"
                 boleta.append({
                     "materia":  r[0] or "Sin materia",

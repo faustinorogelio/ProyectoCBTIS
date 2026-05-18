@@ -107,8 +107,6 @@ def login_alumno():
     finally:
         conexion.close()
 
-from flask import jsonify, request
-from datetime import datetime
 
 @api_bp.route('/api/alumno/verificar_clase_activa/<no_control>', methods=['GET'])
 def verificar_clase_activa(no_control):
@@ -132,7 +130,7 @@ def verificar_clase_activa(no_control):
 
             # 2. Buscar las clases de su grupo para validar cuál está activa AHORA
             cursor.execute(
-                "SELECT id, Horario FROM clases WHERE id_grupo = %s", 
+                "SELECT clase_id, Horario FROM clases WHERE id_grupo = %s", 
                 (id_grupo,)
             )
             clases_grupo = cursor.fetchall()

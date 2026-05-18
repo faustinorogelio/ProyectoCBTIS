@@ -176,62 +176,6 @@ def verificar_codigo_2fa():
 
 
 
-@api_bp.route('/api/verificar_codigo_2fa', methods=['POST'])
-def verificar_codigo_2fa():
-    conexion = obtener_conexion()
-    cursor = None
-    try:
-        datos = request.get_json()
-        clase_id = datos.get('clase_id')
-        estudiante_id = datos.get('estudiante_id')
-        codigo_ingresado = datos.get('codigo')
-
-        cursor = conexion.cursor(dictionary=True)
-
-        # 1. Obtener el código de la clase enviado por el dashboard
-        cursor.execute(
-            "SELECT codigo_2fa FROM clases WHERE clase_id = %s", 
-            (clase_id,)
-        )
-        clase = cursor.fetchone()
-
-        # 2. Comparación directa de los códigos
-        if str(clase['codigo_2fa']).strip() != str(codigo_ingresado).strip():
-            return jsonify({"status": "error", "mensaje": "El código de asistencia es incorrecto."}), 400
-
-        # 3. Registrar asistencia usando tu estructura real 'asistencia_clase'
-        ahora = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
-        
-        query_asistencia = """
-            INSERT INTO asistencia_clase (estudiante_id, clase_id, fechapresente) 
-            VALUES (%s, %s, %s)
-            ON DUPLICATE KEY UPDATE fechapresente = %s
-        """
-        cursor.execute(query_asistencia, (estudiante_id, clase_id, ahora, ahora))
-        
-        # 4. Actualizar el estado de presencialidad del alumno
-        cursor.execute(
-            "UPDATE estudiante SET enLaEscuela = 1 WHERE estudiante_id = %s", 
-            (estudiante_id,)
-        )
-        
-        conexion.commit()
-
-        return jsonify({
-            "status": "success",
-            "mensaje": "¡Asistencia registrada con éxito!"
-        }), 200
-
-    except Exception as e:
-        print("====== ERROR EN VERIFICAR_CODIGO_2FA ======")
-        traceback.print_exc()
-        print("===========================================")
-        return jsonify({"status": "error", "mensaje": f"Error interno: {str(e)}"}), 500
-    finally:
-        if cursor: cursor.close()
-        if conexion: conexion.close()
-
-
 # ============================================================
 # HISTORIAL DE ENTRADAS (huella)
 # ============================================================

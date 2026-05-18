@@ -1,3 +1,6 @@
+// ============================================================
+// app/opcionesAlumno/codigo_asistencia.tsx
+// ============================================================
 import React, { useState } from 'react';
 import {
   View, Text, TextInput, StyleSheet, TouchableOpacity,
@@ -30,8 +33,8 @@ export default function CodigoAsistencia() {
   const inputBorder = isDark ? '#2A1A1E' : '#E8E4E0';
 
   const manejarEnvioCodigo = async () => {
-    if (codigo.trim().length < 4) {
-      Alert.alert("Error", "Por favor ingresa el código completo proporcionado por el profesor.");
+    if (!codigo.trim() || codigo.trim().length < 4) {
+      Alert.alert("Código Incompleto", "Por favor ingresa el código de 4 dígitos proporcionado por el profesor.");
       return;
     }
 
@@ -43,28 +46,36 @@ export default function CodigoAsistencia() {
         body: JSON.stringify({
           estudiante_id: estudianteId,
           clase_id: claseId,
-          codigo_ingresado: codigo.trim().toUpperCase()
+          codigo: codigo.trim() // <-- Cambiado de 'codigo_ingresado' a 'codigo' para machacar con el backend
         })
       });
 
       const data = await respuesta.json();
 
-      if (respuesta.ok) {
-        Alert.alert("¡Éxito!", data.mensaje, [
+      if (respuesta.ok && data.status === "success") {
+        Alert.alert("¡Éxito!", data.mensaje || "Asistencia registrada correctamente.", [
           { 
-            text: "OK", 
+            text: "Volver al Inicio", 
             onPress: () => router.replace({
-              pathname: '/(tabs)/alumno_dashboard',
-              params: { numControl: numControl } // Regresa al dashboard limpio
+              pathname: '/(tabs)/alumno_dashboard' as any, // <-- Corregido al nombre real de tu pestaña
+              params: { numControl: numControl }    // Pasa el parámetro para recargar el dashboard limpio
             }) 
           }
         ]);
       } else {
-        Alert.alert("Validación Fallida", data.mensaje || "Código incorrecto.");
+        // Muestra el mensaje exacto de error enviado desde el backend (ej: "El código de asistencia es incorrecto.")
+        Alert.alert(
+          "Validación Fallida", 
+          data.mensaje || "El código ingresado no es válido para esta clase.",
+          [{ text: "Intentar de nuevo", style: "default" }]
+        );
       }
     } catch (error) {
-      console.error(error);
-      Alert.alert("Error de Red", "No se pudo conectar con el servidor central.");
+      console.error("Error en petición 2fa:", error);
+      Alert.alert(
+        "Error de Conexión", 
+        "No se pudo establecer comunicación con el servidor central. Verifica tu internet."
+      );
     } finally {
       setEnviando(false);
     }
@@ -84,11 +95,11 @@ export default function CodigoAsistencia() {
 
         <TextInput
           style={[styles.input, { color: text, borderColor: inputBorder, backgroundColor: bg }]}
-          placeholder="Ej. 8421"
+          placeholder="0000"
           placeholderTextColor={isDark ? '#4A3A3E' : '#B0A8A0'}
-          maxLength={8}
+          maxLength={6}
           autoCapitalize="characters"
-          keyboardType="default"
+          keyboardType="number-pad" // Cambiado a pad numérico para facilitar la escritura en celular
           value={codigo}
           onChangeText={setCodigo}
           editable={!enviando}
@@ -98,6 +109,7 @@ export default function CodigoAsistencia() {
           style={[styles.btnEnviar, { backgroundColor: accent }]}
           onPress={manejarEnvioCodigo}
           disabled={enviando}
+          activeOpacity={0.8}
         >
           {enviando ? (
             <ActivityIndicator color="#FFFFFF" />
@@ -124,7 +136,7 @@ const styles = StyleSheet.create({
   icon: { fontSize: 40, marginBottom: 8 },
   title: { fontSize: 20, fontWeight: '900', fontStyle: 'italic', textAlign: 'center' },
   subtitle: { fontSize: 13, textAlign: 'center', lineHeight: 20, paddingHorizontal: 10 },
-  input: { width: '100%', height: 55, borderWidth: 1.5, borderRadius: 12, fontSize: 22, fontWeight: '700', textAlign: 'center', letterSpacing: 4, marginTop: 10 },
+  input: { width: '100%', height: 55, borderWidth: 1.5, borderRadius: 12, fontSize: 22, fontWeight: '700', textAlign: 'center', letterSpacing: 6, marginTop: 10 },
   btnEnviar: { width: '100%', height: 50, borderRadius: 12, justifyContent: 'center', alignItems: 'center', marginTop: 10 },
   btnTexto: { color: '#FFFFFF', fontSize: 12, fontWeight: '800', letterSpacing: 1.5 },
   btnCancelar: { marginTop: 8, padding: 10 },

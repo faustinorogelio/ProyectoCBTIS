@@ -112,8 +112,101 @@ from flask import jsonify
 from datetime import datetime
 import traceback
 
+@api_bp.route('/api/alumno/verificar_clase_activa/<no_control>', methods=['GET'])
+def verificar_clase_activa(no_control):
+    conexion = obtener_conexion()
+    cursor = None
+    try:
+        cursor = conexion.cursor(dictionary=True)
+
+        # 1. Buscar al alumno y su grupo
+        cursor.execute(
+            "SELECT estudiante_id, nombre, ap_paterno, id_grupo FROM estudiante WHERE no_control = %s", 
+            (no_control,)
+        )
+        alumno = cursor.fetchone()
+
+        if alumno is None:
+            return jsonify({"status": "error", "mensaje": "Alumno no registrado en el sistema"}), 404
+
+        estudiante_id = alumno['estudiante_id']
+        nombre_completo = f"{alumno['nombre']} {alumno['ap_paterno']}".strip()
+        id_grupo = alumno['id_grupo']
+        ahora = datetime.now()
+
+        # 2. Traer todas las clases asignadas a su grupo (Sin importar el campo 'Dias')
+        cursor.execute(
+            "SELECT clase_id, Horario FROM clases WHERE id_grupo = %s", 
+            (id_grupo,)
+        )
+        clases_grupo = cursor.fetchall()
+
+        clase_activa_id = None
+
+        for clase in clases_grupo:
+            clase_id = clase['clase_id']
+            horario = clase['Horario']
+
+            if not horario:
+                continue
+
+            # Limpieza estándar del string por si viene con comillas ("07:00-09:00")
+            horario_str = str(horario).strip().strip('"')
+            
+            # Soportar guiones cortos (-) y largos (–) de procesadores de texto
+            partes = horario_str.replace('–', '-').split('-')
+            if len(partes) < 2:
+                continue
+
+            try:
+                # Construimos horas válidas usando el año, mes y día de HOY
+                # Ignorando por completo qué día de la semana sea en el calendario
+                hora_inicio = datetime.strptime(partes[0].strip(), '%H:%M').replace(
+                    year=ahora.year, month=ahora.month, day=ahora.day
+                )
+                hora_fin = datetime.strptime(partes[1].strip(), '%H:%M').replace(
+                    year=ahora.year, month=ahora.month, day=ahora.day
+                )
+            except ValueError:
+                # Si algún horario está mal formateado en la BD, se lo salta y no tona un 500
+                continue
+
+            # Comprobar exclusivamente el rango de tiempo
+            if hora_inicio <= ahora and ahora <= hora_fin:
+                clase_activa_id = clase_id
+                break
+
+        # Si el bucle termina y no encontró concordancia horaria
+        if clase_activa_id is None:
+            return jsonify({
+                "status": "error", 
+                "mensaje": f"No tienes clases activas en este momento. Hora del servidor: {ahora.strftime('%H:%M')}."
+            }), 400
+
+        # Éxito: Mandamos la estructura limpia al frontend
+        return jsonify({
+            "status": "success",
+            "estudiante_id": estudiante_id,
+            "clase_id": clase_activa_id,
+            "nombre_alumno": nombre_completo,
+            "numControl": no_control
+        }), 200
+
+    except Exception as e:
+        print("====== ERROR EN VERIFICAR_CLASE_ACTIVA ======")
+        traceback.print_exc()
+        print("==============================================")
+        return jsonify({"status": "error", "mensaje": f"Error interno: {str(e)}"}), 500
+    finally:
+        if cursor: cursor.close()
+        if conexion: conexion.close()
+
+
+
+
+
 @api_bp.route('/api/verificar_codigo_2fa', methods=['POST'])
-def verificar_codigo_2fa():
+def verificar_codigo_2fa():  # <-- Asegúrate de que no haya otro 'def verificar_codigo_2fa():' en el archivo
     conexion = obtener_conexion()
     cursor = None
     try:
@@ -124,26 +217,17 @@ def verificar_codigo_2fa():
 
         cursor = conexion.cursor(dictionary=True)
 
-        # 1. Obtener el código de la clase enviado por el dashboard
         cursor.execute(
             "SELECT codigo_2fa FROM clases WHERE clase_id = %s", 
             (clase_id,)
         )
         clase = cursor.fetchone()
 
-        # 🔍 IMPRESIÓN DE CONTROL PARA LOGS DE RAILWAY
-        print("====== DEBUG DE CODIGOS ======")
-        print(f"Clase ID buscada: {clase_id}")
-        print(f"Código en Base de Datos: '{clase['codigo_2fa'] if clase else 'NO ENCONTRADA'}'")
-        print(f"Código escrito por alumno: '{codigo_ingresado}'")
-        print("==============================")
-
-        # 2. Comparación directa de los códigos
         if str(clase['codigo_2fa']).strip() != str(codigo_ingresado).strip():
             return jsonify({"status": "error", "mensaje": "El código de asistencia es incorrecto."}), 400
 
-        # 3. Registrar asistencia
         ahora = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
+        
         query_asistencia = """
             INSERT INTO asistencia_clase (estudiante_id, clase_id, fechapresente) 
             VALUES (%s, %s, %s)
@@ -151,31 +235,23 @@ def verificar_codigo_2fa():
         """
         cursor.execute(query_asistencia, (estudiante_id, clase_id, ahora, ahora))
         
-        # 4. Actualizar el estado de presencialidad del alumno
         cursor.execute(
             "UPDATE estudiante SET enLaEscuela = 1 WHERE estudiante_id = %s", 
             (estudiante_id,)
         )
         
         conexion.commit()
-
-        return jsonify({
-            "status": "success",
-            "mensaje": "¡Asistencia registrada con éxito!"
-        }), 200
+        return jsonify({"status": "success", "mensaje": "¡Asistencia registrada con éxito!"}), 200
 
     except Exception as e:
         print("====== ERROR EN VERIFICAR_CODIGO_2FA ======")
         traceback.print_exc()
-        print("===========================================")
         return jsonify({"status": "error", "mensaje": f"Error interno: {str(e)}"}), 500
     finally:
         if cursor: cursor.close()
         if conexion: conexion.close()
 
-
-
-
+        
 # ============================================================
 # HISTORIAL DE ENTRADAS (huella)
 # ============================================================

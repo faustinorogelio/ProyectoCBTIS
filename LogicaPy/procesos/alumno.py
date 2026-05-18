@@ -41,7 +41,6 @@ def manejar_qr(no_control):
 
 @api_bp.route('/api/login_alumno', methods=['POST'])
 def login_alumno():
-    # 1. Validación de entrada segura
     datos = request.get_json(silent=True)
     if not datos:
         return jsonify({"status": "error", "mensaje": "JSON inválido o vacío"}), 400
@@ -70,10 +69,7 @@ def login_alumno():
             alumno = cursor.fetchone()
  
             if alumno:
-                # alumno[8] es la contraseña en tu SELECT
                 if str(alumno[8]) == str(password_ingresada):
-                    
-                    # Intentar enviar notificación sin bloquear el login
                     try:
                         cursor.execute("SELECT push_token FROM estudiante WHERE no_control = %s", (no_control,))
                         token_res = cursor.fetchone()
@@ -102,7 +98,7 @@ def login_alumno():
             else:
                 return jsonify({"status": "error", "mensaje": "Número de control no registrado"}), 404
     except Exception as e:
-        print(f"Error real en Python: {e}") # Esto saldrá en los logs de Railway
+        print(f"Error real en Python: {e}")
         return jsonify({"status": "error", "mensaje": str(e)}), 500
     finally:
         conexion.close()
@@ -129,12 +125,12 @@ def verificar_clase_activa(no_control):
         if alumno is None:
             return jsonify({"status": "error", "mensaje": "Alumno no registrado en el sistema"}), 404
 
-        estudiante_id = alumno['estudiante_id']
+        estudiante_id   = alumno['estudiante_id']
         nombre_completo = f"{alumno['nombre']} {alumno['ap_paterno']}".strip()
-        id_grupo = alumno['id_grupo']
-        ahora = datetime.now()
+        id_grupo        = alumno['id_grupo']
+        ahora           = datetime.now()
 
-        # 2. Traer todas las clases asignadas a su grupo (Sin importar el campo 'Dias')
+        # 2. Traer todas las clases asignadas a su grupo
         cursor.execute(
             "SELECT clase_id, Horario FROM clases WHERE id_grupo = %s", 
             (id_grupo,)
@@ -145,22 +141,17 @@ def verificar_clase_activa(no_control):
 
         for clase in clases_grupo:
             clase_id = clase['clase_id']
-            horario = clase['Horario']
+            horario  = clase['Horario']
 
             if not horario:
                 continue
 
-            # Limpieza estándar del string por si viene con comillas ("07:00-09:00")
             horario_str = str(horario).strip().strip('"')
-            
-            # Soportar guiones cortos (-) y largos (–) de procesadores de texto
             partes = horario_str.replace('–', '-').split('-')
             if len(partes) < 2:
                 continue
 
             try:
-                # Construimos horas válidas usando el año, mes y día de HOY
-                # Ignorando por completo qué día de la semana sea en el calendario
                 hora_inicio = datetime.strptime(partes[0].strip(), '%H:%M').replace(
                     year=ahora.year, month=ahora.month, day=ahora.day
                 )
@@ -168,28 +159,73 @@ def verificar_clase_activa(no_control):
                     year=ahora.year, month=ahora.month, day=ahora.day
                 )
             except ValueError:
-                # Si algún horario está mal formateado en la BD, se lo salta y no tona un 500
                 continue
 
-            # Comprobar exclusivamente el rango de tiempo
-            if hora_inicio <= ahora and ahora <= hora_fin:
+            if hora_inicio <= ahora <= hora_fin:
                 clase_activa_id = clase_id
                 break
 
-        # Si el bucle termina y no encontró concordancia horaria
+        # ── SIN CLASE ACTIVA: buscar la próxima en clase_sesion ──
         if clase_activa_id is None:
+            ORDEN_DIAS = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie']
+            dia_hoy    = ORDEN_DIAS[ahora.weekday()] if ahora.weekday() < 5 else None
+            hora_hoy   = ahora.strftime('%H:%M')
+
+            cursor.execute("""
+                SELECT cs.dia, cs.hora_inicio, cl.materia
+                FROM clase_sesion cs
+                JOIN clases cl ON cs.clase_id = cl.clase_id
+                WHERE cl.id_grupo = %s
+                ORDER BY FIELD(cs.dia,'Lun','Mar','Mié','Jue','Vie'), cs.hora_inicio ASC
+            """, (id_grupo,))
+            sesiones = cursor.fetchall()
+
+            proxima = None
+
+            # Buscar más tarde hoy
+            if dia_hoy:
+                for s in sesiones:
+                    if s['dia'] == dia_hoy and s['hora_inicio'] > hora_hoy:
+                        proxima = s
+                        break
+
+            # Si no hay más hoy, buscar el próximo día de la semana
+            if not proxima:
+                idx_hoy = ORDEN_DIAS.index(dia_hoy) if dia_hoy else -1
+                for s in sesiones:
+                    try:
+                        if ORDEN_DIAS.index(s['dia']) > idx_hoy:
+                            proxima = s
+                            break
+                    except ValueError:
+                        continue
+
+            # Si tampoco, tomar la primera de la semana (vuelta al lunes)
+            if not proxima and sesiones:
+                proxima = sesiones[0]
+
+            if proxima:
+                msg = (
+                    f"No hay clase activa ahora. "
+                    f"Tu próxima clase es {proxima['materia']} "
+                    f"el {proxima['dia']} a las {proxima['hora_inicio']}."
+                )
+            else:
+                msg = f"No tienes clases activas en este momento. Hora del servidor: {ahora.strftime('%H:%M')}."
+
             return jsonify({
-                "status": "error", 
-                "mensaje": f"No tienes clases activas en este momento. Hora del servidor: {ahora.strftime('%H:%M')}."
+                "status":  "sin_clase",
+                "mensaje": msg,
+                "proxima": proxima
             }), 400
 
-        # Éxito: Mandamos la estructura limpia al frontend
+        # Éxito: clase activa encontrada
         return jsonify({
-            "status": "success",
+            "status":        "success",
             "estudiante_id": estudiante_id,
-            "clase_id": clase_activa_id,
+            "clase_id":      clase_activa_id,
             "nombre_alumno": nombre_completo,
-            "numControl": no_control
+            "numControl":    no_control
         }), 200
 
     except Exception as e:
@@ -202,48 +238,36 @@ def verificar_clase_activa(no_control):
         if conexion: conexion.close()
 
 
-
-
-
 @api_bp.route('/api/verificar_codigo_2fa', methods=['POST'])
 def verificar_codigo_2fa():
     conexion = obtener_conexion()
     cursor = None
     try:
         datos = request.get_json()
-        clase_id = datos.get('clase_id')
-        estudiante_id = datos.get('estudiante_id')
+        clase_id         = datos.get('clase_id')
+        estudiante_id    = datos.get('estudiante_id')
         codigo_ingresado = datos.get('codigo')
 
         cursor = conexion.cursor(dictionary=True)
 
-        # 1. Obtener el código de la clase enviado por el dashboard
         cursor.execute(
             "SELECT codigo_2fa FROM clases WHERE clase_id = %s", 
             (clase_id,)
         )
         clase = cursor.fetchone()
 
-        # 2. Comparación directa de los códigos
         if str(clase['codigo_2fa']).strip() != str(codigo_ingresado).strip():
             return jsonify({"status": "error", "mensaje": "El código de asistencia es incorrecto."}), 400
 
-        # 3. Registrar la asistencia con las columnas reales: fecha y presente
         ahora = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
-        
-        # Mapeo exacto: fecha recibe el timestamp y presente recibe 1 (asistencia)
-        query_asistencia = """
+        cursor.execute("""
             INSERT INTO asistencia_clase (estudiante_id, clase_id, fecha, presente) 
             VALUES (%s, %s, %s, %s)
-        """
-        # Enviamos 1 en el último parámetro para marcar asistencia activa
-        cursor.execute(query_asistencia, (estudiante_id, clase_id, ahora, 1))
-        
-        # Confirmar cambios en MySQL
+        """, (estudiante_id, clase_id, ahora, 1))
         conexion.commit()
 
         return jsonify({
-            "status": "success",
+            "status":  "success",
             "mensaje": "¡Asistencia registrada con éxito!"
         }), 200
 
@@ -296,7 +320,6 @@ def obtener_historial(no_control):
         return jsonify({"status": "error", "mensaje": str(e)}), 500
     finally:
         conexion.close()
- 
 
 
 # ============================================================
@@ -327,36 +350,14 @@ def get_foto(no_control):
         conexion.close()
 
 
-
 # ============================================================
 # HORARIO ALUMNO
-# ============================================================
-# Devuelve las clases del grupo al que pertenece el alumno.
-# Se obtiene el id_grupo desde la tabla estudiante usando
-# no_control, y luego se consultan todas las clases de ese
-# grupo junto con el nombre del maestro desde maestros.
-#
-# Respuesta JSON:
-# [
-#   {
-#     "clase_id":    1,
-#     "dia":         "Lunes",
-#     "hora_inicio": "07:00",
-#     "hora_fin":    "08:00",
-#     "materia":     "Matemáticas",
-#     "maestro":     "García López Juan",
-#     "aula":        "A-101"
-#   },
-#   ...
-# ]
 # ============================================================
 @api_bp.route('/api/horario/<no_control>', methods=['GET'])
 def obtener_horario(no_control):
     conexion = obtener_conexion()
     try:
         with conexion.cursor() as cursor:
-
-            # 1. Obtener el id_grupo del alumno
             cursor.execute(
                 "SELECT id_grupo FROM estudiante WHERE no_control = %s",
                 (no_control,)
@@ -368,7 +369,6 @@ def obtener_horario(no_control):
 
             id_grupo = fila[0]
 
-            # 2. Consultar todas las clases de ese grupo
             sql = """
             SELECT
                 cl.clase_id,
@@ -403,11 +403,9 @@ def obtener_horario(no_control):
         conexion.close()
 
 
-#Registra la asistencia cuando el alumno ingresa su huella
-#==================================================================================
-#=== Registro huella
-#==================================================================================
-
+# ============================================================
+# REGISTRO HUELLA
+# ============================================================
 @api_bp.route('/api/asistencia/huella_directa', methods=['GET','POST'])
 def registrar_asistencia_huella():
     datos = request.get_json(silent=True)
@@ -419,9 +417,6 @@ def registrar_asistencia_huella():
     conexion = obtener_conexion()
     try:
         with conexion.cursor() as cursor:
-            # 1. Identificar al alumno
-            # VERIFICACIÓN: Asegúrate que la columna se llame 'estudiante_id' y no 'id' o 'no_control'
-            # Agregamos push_token para la notificación
             cursor.execute("SELECT estudiante_id, nombre, push_token FROM estudiante WHERE estudiante_id = %s", (id_alumno_sensor,))
             alumno = cursor.fetchone()
 
@@ -429,12 +424,9 @@ def registrar_asistencia_huella():
                 return jsonify({"status": "error", "mensaje": "Alumno no encontrado"}), 404
 
             est_id, nombre, token_alumno = alumno
-            ahora = datetime.now()
-            # Formato de hora para el mensaje
+            ahora    = datetime.now()
             hora_msg = ahora.strftime('%I:%M %p')
 
-            # 2. Buscar si este alumno tiene una entrada abierta en 'entrada_huella'
-            # VERIFICACIÓN: Que la tabla sea 'entrada_huella' y la columna 'hora_salida'
             sql_buscar_abierta = """
                 SELECT entrada_id FROM entrada_huella 
                 WHERE estudiante_id = %s AND hora_salida IS NULL 
@@ -444,33 +436,18 @@ def registrar_asistencia_huella():
             registro_abierto = cursor.fetchone()
 
             if registro_abierto:
-                # --- LÓGICA DE SALIDA ---
                 id_registro = registro_abierto[0]
-                
-                sql_update_asistencia = "UPDATE entrada_huella SET hora_salida = %s WHERE entrada_id = %s"
-                cursor.execute(sql_update_asistencia, (ahora, id_registro))
-                
-                # VERIFICACIÓN: El campo 'enLaEscuela' debe existir en tu tabla 'estudiante'
-                sql_update_estado = "UPDATE estudiante SET enLaEscuela = 0 WHERE estudiante_id = %s"
-                cursor.execute(sql_update_estado, (est_id,))
-                
-                texto_tipo = "Salida"
+                cursor.execute("UPDATE entrada_huella SET hora_salida = %s WHERE entrada_id = %s", (ahora, id_registro))
+                cursor.execute("UPDATE estudiante SET enLaEscuela = 0 WHERE estudiante_id = %s", (est_id,))
+                texto_tipo   = "Salida"
                 cuerpo_notif = f"{nombre} ha registrado su SALIDA a las {hora_msg}."
             else:
-                # --- LÓGICA DE ENTRADA ---
-                # VERIFICACIÓN: Que las columnas sean 'estudiante_id' y 'hora_entrada'
-                sql_insert_asistencia = "INSERT INTO entrada_huella (estudiante_id, hora_entrada) VALUES (%s, %s)"
-                cursor.execute(sql_insert_asistencia, (est_id, ahora))
-                
-                sql_update_estado = "UPDATE estudiante SET enLaEscuela = 1 WHERE estudiante_id = %s"
-                cursor.execute(sql_update_estado, (est_id,))
-                
-                texto_tipo = "Entrada"
+                cursor.execute("INSERT INTO entrada_huella (estudiante_id, hora_entrada) VALUES (%s, %s)", (est_id, ahora))
+                cursor.execute("UPDATE estudiante SET enLaEscuela = 1 WHERE estudiante_id = %s", (est_id,))
+                texto_tipo   = "Entrada"
                 cuerpo_notif = f"{nombre} ha registrado su ENTRADA a las {hora_msg}."
 
-            # --- ENVÍO DE NOTIFICACIÓN ---
             if token_alumno:
-                # Usamos la función enviar_push que definimos antes
                 enviar_push(token_alumno, f"Aviso de {texto_tipo}", cuerpo_notif)
                 cursor.execute(
                     "INSERT INTO notificaciones (estudiante_id, titulo, cuerpo, fecha) VALUES (%s, %s, %s, %s)",
@@ -479,32 +456,30 @@ def registrar_asistencia_huella():
 
             conexion.commit()
             return jsonify({
-                "status": "ok",
-                "mensaje": f"{texto_tipo} para {nombre}",
+                "status":       "ok",
+                "mensaje":      f"{texto_tipo} para {nombre}",
                 "estudiante_id": est_id,
-                "hora": ahora.strftime('%H:%M:%S'),
-                "enLaEscuela": 1 if not registro_abierto else 0
+                "hora":         ahora.strftime('%H:%M:%S'),
+                "enLaEscuela":  1 if not registro_abierto else 0
             }), 200
 
     except Exception as e:
         if conexion: conexion.rollback()
-        print(f"Error en huella_directa: {e}") # Log para debug en Railway
+        print(f"Error en huella_directa: {e}")
         return jsonify({"status": "error", "mensaje": str(e)}), 500
     finally:
         if conexion: conexion.close()
 
 
-#Para cambiar la contraseña, en configuracion
-#==================================================================================
-#=== CAMBIO DE CONTRASEÑA 
-#==================================================================================
-
+# ============================================================
+# CAMBIO DE CONTRASEÑA
+# ============================================================
 @api_bp.route('/api/alumno/cambiar_contrasena', methods=['PUT'])
 def cambiar_contrasena_alumno():
-    datos = request.json
-    no_control        = datos.get('no_control')
-    nueva_contrasena  = datos.get('nueva_contrasena')
-    confirmar         = datos.get('confirmar_contrasena')
+    datos            = request.json
+    no_control       = datos.get('no_control')
+    nueva_contrasena = datos.get('nueva_contrasena')
+    confirmar        = datos.get('confirmar_contrasena')
 
     if not no_control or not nueva_contrasena or not confirmar:
         return jsonify({"status": "error", "mensaje": "Faltan campos"}), 400
@@ -531,21 +506,18 @@ def cambiar_contrasena_alumno():
     finally:
         conexion.close()
 
-#Registra si el alumno esta en la escuela, eso activa un circulo de actividad en dashboard_alumno.tsx
-#==================================================================================
-#=== enLaEscuela
-#==================================================================================
+
+# ============================================================
+# enLaEscuela
+# ============================================================
 @api_bp.route('/api/alumno/estado/<no_control>', methods=['GET'])
 def obtener_estado_escuela(no_control):
     conexion = obtener_conexion()
     try:
         with conexion.cursor() as cursor:
-            # Solo pedimos el campo necesario
             cursor.execute("SELECT enLaEscuela FROM estudiante WHERE no_control = %s", (no_control,))
             resultado = cursor.fetchone()
-            
             if resultado is not None:
-                # Retornamos un JSON súper simple
                 return jsonify({"enLaEscuela": resultado[0]}), 200
             else:
                 return jsonify({"enLaEscuela": 0, "error": "No encontrado"}), 404
@@ -554,19 +526,18 @@ def obtener_estado_escuela(no_control):
     finally:
         conexion.close()
 
-#Registra alumnos ausentes en registrosAsistencia.tsx
+
 # ============================================================
 # JOB — REGISTRAR AUSENTES AUTOMÁTICAMENTE
 # ============================================================
 def registrar_ausentes_automatico():
-    ahora = datetime.now()
-    hoy   = ahora.date()
+    ahora       = datetime.now()
+    hoy         = ahora.date()
     hora_actual = ahora.strftime('%H:%M')
 
     conexion = obtener_conexion()
     try:
         with conexion.cursor() as cursor:
-            # Buscar clases cuyo horario ya terminó hoy
             cursor.execute("SELECT clase_id, id_grupo, Horario FROM clases WHERE Horario IS NOT NULL")
             clases = cursor.fetchall()
 
@@ -579,13 +550,11 @@ def registrar_ausentes_automatico():
                     if len(partes) < 2:
                         continue
                     hora_fin = partes[1].strip()
-                    # Solo procesar si la clase ya terminó
                     if hora_actual < hora_fin:
                         continue
                 except Exception:
                     continue
 
-                # Obtener alumnos del grupo
                 cursor.execute(
                     "SELECT estudiante_id FROM estudiante WHERE id_grupo = %s",
                     (id_grupo,)
@@ -593,7 +562,6 @@ def registrar_ausentes_automatico():
                 alumnos = cursor.fetchall()
 
                 for (estudiante_id,) in alumnos:
-                    # Verificar si ya tiene registro hoy para esta clase
                     cursor.execute(
                         """
                         SELECT asistencia_id FROM asistencia_clase
@@ -603,7 +571,6 @@ def registrar_ausentes_automatico():
                     )
                     existe = cursor.fetchone()
                     if not existe:
-                        # Insertar ausente automático
                         cursor.execute(
                             """
                             INSERT INTO asistencia_clase (estudiante_id, clase_id, fecha, presente)
@@ -619,19 +586,14 @@ def registrar_ausentes_automatico():
         conexion.close()
 
 
-#Para que aparezca tabla de asistencia para el alumno en registroAsistencia.tsx
 # ============================================================
 # REGISTROS DE ASISTENCIA — OBTENER (alumno)
-# Devuelve el historial de asistencia del alumno con estado:
-# 0=Ausente | 1=Presente | 2=Tardanza
 # ============================================================
 @api_bp.route('/api/registros/<no_control>', methods=['GET'])
 def obtener_registros_asistencia(no_control):
     conexion = obtener_conexion()
     try:
         with conexion.cursor() as cursor:
-
-            # Verificar que el alumno existe
             cursor.execute(
                 "SELECT estudiante_id FROM estudiante WHERE no_control = %s",
                 (no_control,)
@@ -642,7 +604,6 @@ def obtener_registros_asistencia(no_control):
 
             estudiante_id = fila[0]
 
-            # Traer todos sus registros con el nombre de la materia y total_horas
             sql = """
                 SELECT 
                     ac.fecha,
@@ -681,6 +642,8 @@ def obtener_registros_asistencia(no_control):
         return jsonify({"status": "error", "mensaje": str(e)}), 500
     finally:
         conexion.close()
+
+
 # ============================================================
 # BOLETA DE CALIFICACIONES — OBTENER (alumno)
 # ============================================================
@@ -689,7 +652,6 @@ def obtener_boleta(no_control):
     conexion = obtener_conexion()
     try:
         with conexion.cursor() as cursor:
-            # Traemos la materia y los 3 parciales enlazando las tablas correspondientes
             sql = """
                 SELECT 
                     cl.materia,
@@ -706,17 +668,11 @@ def obtener_boleta(no_control):
             filas = cursor.fetchall()
             boleta = []
             for r in filas:
-                # Validamos si la calificación existe, si no, dejamos un guion '-' 
-                # para que no aparezca un 0.0 injustificado en la app.
                 p1 = r[1] if r[1] is not None else "-"
                 p2 = r[2] if r[2] is not None else "-"
                 p3 = r[3] if r[3] is not None else "-"
                 valores_validos = [float(p) for p in [p1, p2, p3] if isinstance(p, (int, float)) or str(p).replace('.','',1).isdigit()]
-                
-                if valores_validos:
-                    promedio = round(sum(valores_validos) / len(valores_validos), 1)
-                else:
-                    promedio = "-"
+                promedio = round(sum(valores_validos) / len(valores_validos), 1) if valores_validos else "-"
                 boleta.append({
                     "materia":  r[0] or "Sin materia",
                     "p1":       p1,
@@ -732,6 +688,9 @@ def obtener_boleta(no_control):
         conexion.close()
 
 
+# ============================================================
+# NOTIFICACIONES
+# ============================================================
 @api_bp.route('/api/notificaciones/<no_control>', methods=['GET', 'POST'])
 def gestionar_notificaciones_alumno(no_control):
     conexion = obtener_conexion()
@@ -740,7 +699,6 @@ def gestionar_notificaciones_alumno(no_control):
 
     try:
         with conexion.cursor() as cursor:
-            # 1. Buscar al alumno por su número de control para obtener el estudiante_id real
             cursor.execute(
                 "SELECT estudiante_id FROM estudiante WHERE no_control = %s", 
                 (no_control,)
@@ -751,9 +709,8 @@ def gestionar_notificaciones_alumno(no_control):
             if not alumno:
                 return jsonify({"status": "error", "mensaje": "Alumno no encontrado con ese número de control"}), 404
 
-            estudiante_id = alumno[0] # Esta es la llave foránea que usaremos abajo
+            estudiante_id = alumno[0]
 
-            # 2. Si el método es POST, marcamos las notificaciones de este ID como leídas
             if request.method == 'POST':
                 cursor.execute(
                     "UPDATE notificaciones SET leido = 1 WHERE estudiante_id = %s AND leido = 0",
@@ -762,14 +719,9 @@ def gestionar_notificaciones_alumno(no_control):
                 conexion.commit()
                 return jsonify({"status": "ok", "mensaje": "Notificaciones marcadas como leídas"}), 200
 
-            # 3. Si el método es GET, recuperamos el historial usando el estudiante_id hallado
             sql = """
                 SELECT 
-                    notificacion_id,
-                    titulo,
-                    cuerpo,
-                    fecha,
-                    leido
+                    notificacion_id, titulo, cuerpo, fecha, leido
                 FROM notificaciones
                 WHERE estudiante_id = %s
                 ORDER BY fecha DESC
@@ -782,10 +734,10 @@ def gestionar_notificaciones_alumno(no_control):
             for r in filas:
                 historial.append({
                     "notificacion_id": r[0],
-                    "titulo": r[1],
-                    "cuerpo": r[2],
-                    "fecha": r[3].strftime('%d/%m/%Y %H:%M:%S') if r[3] else None,
-                    "leido": bool(r[4])
+                    "titulo":          r[1],
+                    "cuerpo":          r[2],
+                    "fecha":           r[3].strftime('%d/%m/%Y %H:%M:%S') if r[3] else None,
+                    "leido":           bool(r[4])
                 })
 
             return jsonify(historial), 200
@@ -799,7 +751,7 @@ def gestionar_notificaciones_alumno(no_control):
 
 
 # ============================================================
-# SCHEDULER — inicia con gunicorn y con python directo
+# SCHEDULER
 # ============================================================
 _scheduler = BackgroundScheduler()
 _scheduler.add_job(registrar_ausentes_automatico, 'interval', minutes=1)

@@ -62,6 +62,109 @@ _scheduler.add_job(registrar_ausentes_automatico, 'interval', minutes=1)
 _scheduler.start()
 
 
+
+
+# ============================================================
+# GRUPOS + CALIFICACIONES — MAESTRO (para pantalla Calificaciones)
+# ============================================================
+@api_bp.route('/api/maestro/grupos/<int:maestro_id>', methods=['GET'])
+def obtener_grupos_maestro(maestro_id):
+    conexion = obtener_conexion()
+    if not conexion:
+        return jsonify({"status": "error", "mensaje": "Error de conexión a BD"}), 500
+
+    try:
+        with conexion.cursor() as cursor:
+            # Quitamos los campos JSON de la tabla clases (Horario y Dias)
+            # Agregamos la subconsulta formateada para traer todas las sesiones asociadas
+            sql = """
+                SELECT
+                    c.clase_id,
+                    c.materia,
+                    COALESCE((
+                        SELECT GROUP_CONCAT(
+                            CONCAT(cs.dia, ' ', DATE_FORMAT(cs.hora_inicio, '%H:%M'), '-', DATE_FORMAT(cs.hora_fin, '%H:%M')) 
+                            SEPARATOR ' | '
+                        )
+                        FROM clase_sesion cs WHERE cs.clase_id = c.clase_id
+                    ), '--') AS horario_completo,
+                    g.id_grupo,
+                    g.grupo AS grupo_nombre,
+                    g.aula,
+                    e.no_control,
+                    e.nombre AS alumno_nombre,
+                    e.ap_paterno,
+                    e.ap_materno,
+                    g.especialidad,
+                    COALESCE(cal.primer_parcial,  0.0) AS p1,
+                    COALESCE(cal.segundo_parcial, 0.0) AS p2,
+                    COALESCE(cal.tercer_parcial,  0.0) AS p3,
+                    cal.calificaciones_id,
+                    e.estudiante_id
+                FROM clases c
+                INNER JOIN grupo g ON c.id_grupo = g.id_grupo
+                INNER JOIN estudiante e ON e.id_grupo = g.id_grupo
+                LEFT JOIN calificaciones cal
+                    ON cal.estudiante_id = e.estudiante_id
+                    AND cal.clase_id = c.clase_id
+                WHERE c.maestro_id = %s
+                ORDER BY c.clase_id ASC, e.ap_paterno ASC, e.ap_materno ASC
+            """
+            cursor.execute(sql, (maestro_id,))
+            filas = cursor.fetchall()
+
+            clases_dict = {}
+            for r in filas:
+                # Re-mapeo exacto de los índices según el orden del nuevo SELECT
+                clase_id      = r[0]
+                materia       = r[1] or "Sin materia"
+                horario       = r[2]  # Contiene el string formateado "Lun 14:00-16:00 | Mié 14:00-16:00"
+                id_grupo      = r[3]
+                grupo_nombre  = r[4]
+                aula          = r[5]
+                no_control    = r[6]
+                al_nombre     = r[7]
+                ap_paterno    = r[8]
+                ap_materno    = r[9]
+                especialidad  = r[10]
+                p1            = float(r[11])
+                p2            = float(r[12])
+                p3            = float(r[13])
+                calif_id      = r[14]
+                estudiante_id = r[15]
+
+                if clase_id not in clases_dict:
+                    clases_dict[clase_id] = {
+                        "clase_id":     clase_id,
+                        "materia":      materia,
+                        "horario":      horario,  # Mandamos el formato limpio unificado
+                        "grupo_id":     id_grupo,
+                        "grupo_nombre": grupo_nombre,
+                        "aula":         aula,
+                        "alumnos":      []
+                    }
+                
+                if not any(al["no_control"] == no_control for al in clases_dict[clase_id]["alumnos"]):
+                    clases_dict[clase_id]["alumnos"].append({
+                        "estudiante_id":   estudiante_id,
+                        "no_control":      no_control,
+                        "nombre":          f"{ap_paterno} {ap_materno}, {al_nombre}",
+                        "especialidad":    especialidad,
+                        "p1":              str(p1),
+                        "p2":              str(p2),
+                        "p3":              str(p3),
+                        "calificaciones_id": calif_id
+                    }
+                )
+
+            return jsonify(list(clases_dict.values())), 200
+
+    except Exception as e:
+        print(f"Error en /api/maestro/grupos: {e}")
+        return jsonify({"status": "error", "mensaje": str(e)}), 500
+    finally:
+        conexion.close()
+
 # ============================================================
 # LOGIN MAESTRO
 # ============================================================
@@ -267,13 +370,10 @@ def actualizar_horario_maestro(no_maestro, clase_id):
                     VALUES (%s, %s, %s, %s)
                 """, (clase_id, s["dia"], s["inicio"], s["fin"]))
 
-            # Mantener Dias/Horario en clases para compatibilidad con QR
-            dias_str    = "-".join([s["dia"] for s in sesiones])
-            horario_str = f'{sesiones[0]["inicio"]}-{sesiones[0]["fin"]}' if sesiones else "--"
+            
             cursor.execute("""
-                UPDATE clases SET total_horas = %s, Dias = %s, Horario = %s
-                WHERE clase_id = %s
-            """, (total_horas, f'"{dias_str}"', f'"{horario_str}"', clase_id))
+                UPDATE clases SET total_horas = %s WHERE clase_id = %s
+                """, (total_horas, clase_id))
 
             conexion.commit()
             return jsonify({"status": "ok", "mensaje": "Horario actualizado"}), 200
@@ -407,98 +507,6 @@ def cambiar_contrasena_maestro():
         conexion.close()
 
 
-# ============================================================
-# GRUPOS + CALIFICACIONES — MAESTRO (para pantalla Calificaciones)
-# ============================================================
-@api_bp.route('/api/maestro/grupos/<int:maestro_id>', methods=['GET'])
-def obtener_grupos_maestro(maestro_id):
-    conexion = obtener_conexion()
-    if not conexion:
-        return jsonify({"status": "error", "mensaje": "Error de conexión a BD"}), 500
-
-    try:
-        with conexion.cursor() as cursor:
-            sql = """
-                SELECT
-                    c.clase_id,
-                    c.materia,
-                    JSON_UNQUOTE(COALESCE(c.Horario, '"--"')) AS horario,
-                    JSON_UNQUOTE(COALESCE(c.Dias,    '"--"')) AS dias,
-                    g.id_grupo,
-                    g.grupo AS grupo_nombre,
-                    g.aula,
-                    e.no_control,
-                    e.nombre AS alumno_nombre,
-                    e.ap_paterno,
-                    e.ap_materno,
-                    g.especialidad,
-                    COALESCE(cal.primer_parcial,  0.0) AS p1,
-                    COALESCE(cal.segundo_parcial, 0.0) AS p2,
-                    COALESCE(cal.tercer_parcial,  0.0) AS p3,
-                    cal.calificaciones_id,
-                    e.estudiante_id
-                FROM clases c
-                INNER JOIN grupo g ON c.id_grupo = g.id_grupo
-                INNER JOIN estudiante e ON e.id_grupo = g.id_grupo
-                LEFT JOIN calificaciones cal
-                    ON cal.estudiante_id = e.estudiante_id
-                    AND cal.clase_id = c.clase_id
-                WHERE c.maestro_id = %s
-                ORDER BY c.clase_id ASC, e.ap_paterno ASC, e.ap_materno ASC
-            """
-            cursor.execute(sql, (maestro_id,))
-            filas = cursor.fetchall()
-
-            clases_dict = {}
-            for r in filas:
-                clase_id      = r[0]
-                materia       = r[1] or "Sin materia"
-                horario       = str(r[2])
-                dias          = str(r[3])
-                id_grupo      = r[4]
-                grupo_nombre  = r[5]
-                aula          = r[6]
-                no_control    = r[7]
-                al_nombre     = r[8]
-                ap_paterno    = r[9]
-                ap_materno    = r[10]
-                especialidad  = r[11]
-                p1            = float(r[12])
-                p2            = float(r[13])
-                p3            = float(r[14])
-                calif_id      = r[15]
-                estudiante_id = r[16]
-
-                if clase_id not in clases_dict:
-                    clases_dict[clase_id] = {
-                        "clase_id":    clase_id,
-                        "materia":     materia,
-                        "horario":     horario,
-                        "dias":        dias,
-                        "grupo_id":    id_grupo,
-                        "grupo_nombre": grupo_nombre,
-                        "aula":        aula,
-                        "alumnos":     []
-                    }
-                if not any(al["no_control"] == no_control for al in clases_dict[clase_id]["alumnos"]):
-                    clases_dict[clase_id]["alumnos"].append({
-                        "estudiante_id":   estudiante_id,
-                        "no_control":      no_control,
-                        "nombre":          f"{ap_paterno} {ap_materno}, {al_nombre}",
-                        "especialidad":    especialidad,
-                        "p1":              str(p1),
-                        "p2":              str(p2),
-                        "p3":              str(p3),
-                        "calificaciones_id": calif_id
-                    })
-
-            return jsonify(list(clases_dict.values())), 200
-
-    except Exception as e:
-        print(f"Error en /api/maestro/grupos: {e}")
-        return jsonify({"status": "error", "mensaje": str(e)}), 500
-    finally:
-        conexion.close()
 
 
 
@@ -624,54 +632,38 @@ def generar_codigo_aleatorio(longitud=4):
 # ============================================================
 from datetime import datetime
 
-def obtener_clase_activa_por_horario(clases_lista, ahora=None):
+def obtener_clase_activa_por_horario_bd(maestro_id, ahora=None):
     """
-    Filtra las clases de la base de datos mapeando los campos 'Dias' y 'Horario'
-    para encontrar cuál coincide exactamente con el momento actual.
+    Busca directamente en la base de datos si el maestro tiene una clase
+    activa en este preciso momento usando la tabla clase_sesion.
     """
     if not ahora:
         ahora = datetime.now()
         
-    # 1. Obtener el día actual en el formato de tu base de datos (Lun, Mar, Mié, Jue, Vie)
-    ORDEN_DIAS = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom']
-    dia_actual_str = ORDEN_DIAS[ahora.weekday()]
-    
-    for clase in clases_lista:
-        # Extraemos los valores dinámicamente si es un diccionario
-        dias_clase = clase.get('Dias')
-        horario = clase.get('Horario')
-        clase_id = clase.get('clase_id')
-        
-        if not dias_clase or not horario:
-            continue
-            
-        # 2. FILTRO 1: ¿La clase se imparte el día de hoy?
-        # Convierte "Lun,Mié" en lista ['Lun', 'Mié'] y busca si hoy ('Lun') está dentro
-        dias_lista = [d.strip() for d in str(dias_clase).replace('-', ',').split(',')]
-        if dia_actual_str not in dias_lista:
-            continue  # Si hoy no toca esta materia, se la salta de inmediato
-            
-        # 3. FILTRO 2: ¿Estamos en el rango de horas correcto?
-        horario_str = str(horario).strip().strip('"')
-        partes = horario_str.replace('–', '-').split('-') # Soporta guiones normales y largos
-        if len(partes) < 2:
-            continue
+    DIAS_MAP = {0: 'Lun', 1: 'Mar', 2: 'Mié', 3: 'Jue', 4: 'Vie', 5: 'Sáb', 6: 'Dom'}
+    dia_actual = DIAS_MAP.get(ahora.weekday(), '')
+    hora_actual = ahora.strftime('%H:%M:%S')
 
-        try:
-            hora_inicio = datetime.strptime(partes[0].strip(), '%H:%M').replace(
-                year=ahora.year, month=ahora.month, day=ahora.day
-            )
-            hora_fin = datetime.strptime(partes[1].strip(), '%H:%M').replace(
-                year=ahora.year, month=ahora.month, day=ahora.day
-            )
-        except ValueError:
-            continue # Si el formato de hora está mal puesto en la BD, evita que truene
-
-        # Si el reloj del servidor está entre la hora de inicio y fin, encontramos la clase activa
-        if hora_inicio <= ahora <= hora_fin:
-            return clase_id 
+    conexion = obtener_conexion()
+    try:
+        with conexion.cursor() as cursor:
+            cursor.execute("""
+                SELECT cs.clase_id 
+                FROM clase_sesion cs
+                JOIN clases cl ON cs.clase_id = cl.clase_id
+                WHERE cl.maestro_id = %s 
+                  AND cs.dia = %s 
+                  AND %s BETWEEN cs.hora_inicio AND cs.hora_fin
+                LIMIT 1
+            """, (maestro_id, dia_actual, hora_actual))
             
-    return None
+            resultado = cursor.fetchone()
+            return resultado[0] if resultado else None
+    except Exception as e:
+        print(f"Error al buscar clase activa: {e}")
+        return None
+    finally:
+        conexion.close()
 
 # ============================================================
 # 2. ACTUALIZAR MANUALMENTE EL CÓDIGO (BOTÓN REFRESCAR)

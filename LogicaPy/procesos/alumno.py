@@ -130,9 +130,13 @@ def verificar_clase_activa(no_control):
 
         # 2. Traer todas las clases asignadas a su grupo con los campos correctos
         cursor.execute("""
-            SELECT clase_id, Dias, Horario 
-            FROM clases WHERE id_grupo = %s
-        """, (id_grupo,))
+                    SELECT cl.clase_id, cs.dia AS Dias, 
+                    CONCAT(DATE_FORMAT(cs.hora_inicio, '%H:%M'), '-', DATE_FORMAT(cs.hora_fin, '%H:%M')) AS Horario
+                    FROM clases cl
+                    INNER JOIN clase_sesion cs ON cl.clase_id = cs.clase_id
+                    WHERE cl.id_grupo = %s
+                """
+            , (id_grupo,))
         clases_grupo = cursor.fetchall()
 
         # Buscamos qué clase le corresponde en este microsegundo usando la misma regla del maestro
@@ -334,17 +338,22 @@ def obtener_horario(no_control):
             id_grupo = fila[0]
 
             sql = """
-            SELECT
+                SELECT
                 cl.clase_id,
                 cl.materia,
-                JSON_UNQUOTE(cl.Horario),
-                JSON_UNQUOTE(cl.Dias),
+                COALESCE((
+                SELECT GROUP_CONCAT(
+                CONCAT(cs.dia, ' ', DATE_FORMAT(cs.hora_inicio, '%H:%M'), '-', DATE_FORMAT(cs.hora_fin, '%H:%M')) 
+                SEPARATOR ' | '
+                )
+                FROM clase_sesion cs WHERE cs.clase_id = cl.clase_id
+                ), '--') AS horario_completo,
                 COALESCE(g.grupo, 'Sin grupo') AS grupo
-            FROM clases cl
-            LEFT JOIN grupo g ON cl.id_grupo = g.id_grupo
-            WHERE cl.id_grupo = %s
-            ORDER BY cl.clase_id ASC
-            """
+                FROM clases cl
+                LEFT JOIN grupo g ON cl.id_grupo = g.id_grupo
+                WHERE cl.id_grupo = %s
+                ORDER BY cl.clase_id ASC
+                """
             cursor.execute(sql, (id_grupo,))
             filas = cursor.fetchall()
 
@@ -353,9 +362,9 @@ def obtener_horario(no_control):
                 horario.append({
                     "clase_id": r[0],
                     "materia":  r[1] or "Sin materia",
-                    "horario":  str(r[2]) if r[2] else "--",
-                    "dias":     str(r[3]) if r[3] else "--",
-                    "grupo":    r[4]
+                    "horario":  str(r[2]),  # Aquí va la cadena unificada por pipes " | "
+                    "dias":     "--",       # Lo dejas fijo en lo que adaptas el tipado en tu app de React Native
+                    "grupo":    r[3]
                 })
 
             return jsonify(horario), 200
@@ -497,26 +506,30 @@ def obtener_estado_escuela(no_control):
 def registrar_ausentes_automatico():
     ahora       = datetime.now()
     hoy         = ahora.date()
-    hora_actual = ahora.strftime('%H:%M')
+    ORDEN_DIAS  = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie']
+    if ahora.weekday() >= 5: # Si es sábado o domingo, no procesa
+        return
+    dia_hoy = ORDEN_DIAS[ahora.weekday()]
 
+    hora_actual = ahora.strftime('%H:%M')
     conexion = obtener_conexion()
     try:
         with conexion.cursor() as cursor:
-            cursor.execute("SELECT clase_id, id_grupo, Horario FROM clases WHERE Horario IS NOT NULL")
-            clases = cursor.fetchall()
+            # Traer solo las sesiones de las clases programadas para el día de hoy
+            sql_sesiones = """
+                SELECT cl.clase_id, cl.id_grupo, DATE_FORMAT(cs.hora_fin, '%H:%M') AS hora_fin
+                FROM clases cl
+                INNER JOIN clase_sesion cs ON cl.clase_id = cs.clase_id
+                WHERE cs.dia = %s
+            """
+            cursor.execute(sql_sesiones, (dia_hoy,))
+            clases_del_dia = cursor.fetchall()
 
-            for clase in clases:
-                clase_id, id_grupo, horario = clase
-                if not horario:
-                    continue
-                try:
-                    partes = horario.replace('"', '').replace('–', '-').split('-')
-                    if len(partes) < 2:
-                        continue
-                    hora_fin = partes[1].strip()
-                    if hora_actual < hora_fin:
-                        continue
-                except Exception:
+            for clase in clases_del_dia:
+                clase_id, id_grupo, hora_fin = clase
+    
+    # Si la hora actual del servidor aún no supera el fin de la clase, nos la saltamos
+                if hora_actual < hora_fin:
                     continue
 
                 cursor.execute(

@@ -360,12 +360,12 @@ def obtener_horario(no_control):
             horario = []
             for r in filas:
                 horario.append({
-                    "clase_id": r[0],
-                    "materia":  r[1] or "Sin materia",
-                    "horario":  str(r[2]),  # Aquí va la cadena unificada por pipes " | "
-                    "dias":     "--",       # Lo dejas fijo en lo que adaptas el tipado en tu app de React Native
-                    "grupo":    r[3]
-                })
+                "clase_id": r[0],
+                "materia":  r[1] or "Sin materia",
+                "horario":  "Ver sesiones abajo",  # Evitamos amontonar texto en la columna chiquita de la izquierda
+                "dias":     str(r[2]),             # ¡Aquí inyectamos la cadena con pipes "Lun 07:00-09:00 | Mié..."!
+                "grupo":    r[3]
+            })
 
             return jsonify(horario), 200
 

@@ -131,20 +131,28 @@ export default function Horario() {
         <Text style={[styles.subtitle, { color: C.subtitle }]}>Grupo: {grupo}</Text>
 
         {clases.map((clase, i) => (
-          <View key={i} style={[styles.scheduleItem, { backgroundColor: C.cardBg, borderLeftColor: C.cardBorder }]}>
-            <Text style={[styles.scheduleDay, { color: C.cardTitle }]}>{clase.materia}</Text>
-            <View style={styles.claseRow}>
-              <View style={styles.horaCol}>
-                <Text style={[styles.horaInicio, { color: C.hora }]}>{clase.horario}</Text>
-              </View>
-              <View style={[styles.divisor, { backgroundColor: C.divisor }]} />
-              <View style={styles.infoCol}>
-                <Text style={[styles.maestroTexto, { color: C.maestro }]}>📅 {clase.dias}</Text>
-                <Text style={[styles.aulaTexto, { color: C.aula }]}>Grupo: {clase.grupo}</Text>
-              </View>
-            </View>
+      <View key={i} style={[styles.scheduleItem, { backgroundColor: C.cardBg, borderLeftColor: C.cardBorder }]}>
+        <Text style={[styles.scheduleDay, { color: C.cardTitle }]}>{clase.materia}</Text>
+        
+        <View style={styles.claseRow}>
+          {/* Removemos la columna angosta de la izquierda para que no estorbe */}
+          <View style={styles.infoCol}>
+            <Text style={[styles.maestroTexto, { color: C.maestro, fontSize: 13, fontWeight: '600' }]}>
+              📅 Sesiones:
+            </Text>
+            
+            {/* Separamos los pipes por saltos de línea para que se vea como una lista limpia en el celular */}
+            {clase.dias.split(' | ').map((sesion, index) => (
+              <Text key={index} style={[styles.aulaTexto, { color: C.hora, marginLeft: 15, marginTop: 4, fontSize: 13 }]}>
+                • {sesion}
+              </Text>
+            ))}
+            
+            <Text style={[styles.aulaTexto, { color: C.aula, marginTop: 8 }]}>Grupo: {clase.grupo}</Text>
           </View>
-        ))}
+        </View>
+      </View>
+    ))}
       </ScrollView>
     </HamburgerAlumno>
   );

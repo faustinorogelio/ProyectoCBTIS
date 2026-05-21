@@ -33,8 +33,9 @@ export default function CodigoAsistencia() {
   const inputBorder = isDark ? '#2A1A1E' : '#E8E4E0';
 
   const manejarEnvioCodigo = async () => {
-    if (!codigo.trim() || codigo.trim().length < 4) {
-      Alert.alert("Código Incompleto", "Por favor ingresa el código de 4 dígitos proporcionado por el profesor.");
+    // CORRECCIÓN: Validación exacta de 4 dígitos para hacer match con el token del maestro
+    if (!codigo.trim() || codigo.trim().length !== 4) {
+      Alert.alert("Código Inválido", "Por favor ingresa el código exacto de 4 dígitos proporcionado por el profesor.");
       return;
     }
 
@@ -44,20 +45,18 @@ export default function CodigoAsistencia() {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          estudiante_id: estudianteId,
-          clase_id: claseId,
+          estudiante_id: parseInt(String(estudianteId)), // Aseguramos tipo entero para la BD
+          clase_id: parseInt(String(claseId)),           // Aseguramos tipo entero para la BD
           codigo: codigo.trim()
         })
       });
 
-      // Capturamos la respuesta cruda como texto
       const textoRespuesta = await respuesta.text();
       
       let data;
       try {
         data = JSON.parse(textoRespuesta);
       } catch (e) {
-        // Si no es un JSON, mostramos el código HTTP y el HTML/Texto crudo que mandó el servidor
         Alert.alert(
           "Error de Formato Servidor",
           `Código HTTP: ${respuesta.status}\n\nRespuesta cruda del servidor:\n${textoRespuesta.substring(0, 200)}`
@@ -66,23 +65,24 @@ export default function CodigoAsistencia() {
         return;
       }
 
-      // Validamos tanto el éxito HTTP (200-299) como tu bandera status
       if (respuesta.ok || data.status === "success") {
         Alert.alert("¡Éxito!", data.mensaje || "Asistencia registrada correctamente.", [
           { 
             text: "Volver al Inicio", 
             onPress: () => {
-              // Limpiamos pantallas secundarias y regresamos usando la ruta de tab explícita
-              router.dismissAll();
-              router.replace({
-                pathname: '/(tabs)/alumno_dashboard',
-                params: { numControl: numControl }
-              });
+              // CORRECCIÓN: Cerramos esta vista modal y regresamos de forma nativa al árbol de navegación
+              if (router.canGoBack()) {
+                router.back();
+              } else {
+                router.replace({
+                  pathname: '/(tabs)/alumno_dashboard',
+                  params: { numControl: numControl }
+                });
+              }
             } 
           }
         ]);
       } else {
-        // Forzamos que se muestre el error devuelto por la API
         Alert.alert(
           "Validación Fallida", 
           data.mensaje || `El servidor rechazó la solicitud con código ${respuesta.status}`,
@@ -93,7 +93,7 @@ export default function CodigoAsistencia() {
       console.error("Error en petición 2fa:", error);
       Alert.alert(
         "Error de Red / Conexión", 
-        error.message || "No se pudo establecer conexión con el servidor central."
+        error.message || "No se pudo establecer conexión con el servidor central de Railway."
       );
     } finally {
       setEnviando(false);
@@ -116,7 +116,7 @@ export default function CodigoAsistencia() {
           style={[styles.input, { color: text, borderColor: inputBorder, backgroundColor: bg }]}
           placeholder="0000"
           placeholderTextColor={isDark ? '#4A3A3E' : '#B0A8A0'}
-          maxLength={6}
+          maxLength={4} // CORRECCIÓN: Limitado a 4 caracteres estrictos para evitar errores de tipeo fuera de rango
           autoCapitalize="characters"
           keyboardType="number-pad"
           value={codigo}

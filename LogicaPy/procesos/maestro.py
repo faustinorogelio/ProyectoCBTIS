@@ -621,70 +621,56 @@ def generar_codigo_aleatorio(longitud=4):
 # ============================================================
 # 1. OBTENER / GENERAR CÓDIGO 2FA DE LA CLASE
 # ============================================================
-@api_bp.route('/api/maestro/codigo_clase/<int:clase_id>', methods=['GET'])
-def obtener_codigo_clase(clase_id):
-    conexion = obtener_conexion()
-    cursor = None
-    try:
-        # Usamos cursor estándar (tupla) para asegurar la compatibilidad con clase[0] y clase[1]
-        cursor = conexion.cursor()
-        
-        # 1. Obtener el código y marca de tiempo específicos de ESTA clase_id
-        cursor.execute(
-            "SELECT codigo_2fa, actualizado_en FROM clases WHERE clase_id = %s",
-            (clase_id,)
-        )
-        clase = cursor.fetchone()
+from datetime import datetime
 
-        if not clase:
-            return jsonify({"status": "error", "mensaje": "La clase especificada no existe."}), 404
-
-        codigo_actual = clase[0]
-        actualizado_en = clase[1]
+def obtener_clase_activa_por_horario(clases_lista, ahora=None):
+    """
+    Filtra las clases de la base de datos mapeando los campos 'Dias' y 'Horario'
+    para encontrar cuál coincide exactamente con el momento actual.
+    """
+    if not ahora:
         ahora = datetime.now()
         
-        generar_nuevo = False
-        segundos_restantes = 0
+    # 1. Obtener el día actual en el formato de tu base de datos (Lun, Mar, Mié, Jue, Vie)
+    ORDEN_DIAS = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom']
+    dia_actual_str = ORDEN_DIAS[ahora.weekday()]
+    
+    for clase in clases_lista:
+        # Extraemos los valores dinámicamente si es un diccionario
+        dias_clase = clase.get('Dias')
+        horario = clase.get('Horario')
+        clase_id = clase.get('clase_id')
+        
+        if not dias_clase or not horario:
+            continue
+            
+        # 2. FILTRO 1: ¿La clase se imparte el día de hoy?
+        # Convierte "Lun,Mié" en lista ['Lun', 'Mié'] y busca si hoy ('Lun') está dentro
+        dias_lista = [d.strip() for d in str(dias_clase).replace('-', ',').split(',')]
+        if dia_actual_str not in dias_lista:
+            continue  # Si hoy no toca esta materia, se la salta de inmediato
+            
+        # 3. FILTRO 2: ¿Estamos en el rango de horas correcto?
+        horario_str = str(horario).strip().strip('"')
+        partes = horario_str.replace('–', '-').split('-') # Soporta guiones normales y largos
+        if len(partes) < 2:
+            continue
 
-        # 2. Lógica de expiración temporal (1 minuto)
-        if codigo_actual is None or actualizado_en is None:
-            generar_nuevo = True
-        else:
-            # Calcular cuántos segundos han pasado desde la última actualización
-            tiempo_transcurrido = (ahora - actualizado_en).total_seconds()
-            if tiempo_transcurrido >= 60:  # Límite de 60 segundos
-                generar_nuevo = True
-            else:
-                segundos_restantes = int(60 - tiempo_transcurrido)
-
-        # 3. Si expiró o está vacío, generar un nuevo código exclusivo para esta clase
-        if generar_nuevo:
-            codigo_actual = generar_codigo_aleatorio()
-            cursor.execute(
-                "UPDATE clases SET codigo_2fa = %s, actualizado_en = %s WHERE clase_id = %s",
-                (codigo_actual, ahora, clase_id)
+        try:
+            hora_inicio = datetime.strptime(partes[0].strip(), '%H:%M').replace(
+                year=ahora.year, month=ahora.month, day=ahora.day
             )
-            conexion.commit()
-            segundos_restantes = 60
+            hora_fin = datetime.strptime(partes[1].strip(), '%H:%M').replace(
+                year=ahora.year, month=ahora.month, day=ahora.day
+            )
+        except ValueError:
+            continue # Si el formato de hora está mal puesto en la BD, evita que truene
 
-        # 4. Enviar la información limpia al frontend del maestro
-        return jsonify({
-            "status": "success",
-            "clase_id": clase_id,
-            "codigo_2fa": codigo_actual,
-            "segundos_restantes": segundos_restantes
-        }), 200
-
-    except Exception as e:
-        print(f"====== ERROR EN /api/maestro/codigo_clase/{clase_id} ======")
-        import traceback
-        traceback.print_exc()
-        print("==========================================================")
-        return jsonify({"status": "error", "mensaje": f"Error en el servidor: {str(e)}"}), 500
-    finally:
-        if cursor: cursor.close()
-        if conexion: conexion.close()
-
+        # Si el reloj del servidor está entre la hora de inicio y fin, encontramos la clase activa
+        if hora_inicio <= ahora <= hora_fin:
+            return clase_id 
+            
+    return None
 
 # ============================================================
 # 2. ACTUALIZAR MANUALMENTE EL CÓDIGO (BOTÓN REFRESCAR)

@@ -26,8 +26,14 @@ export default function MaestroCodigo() {
   const [segundos, setSegundos] = useState(60);
   const [cargando, setCargando] = useState(false);
 
-  const cargarCodigo = async () => {
-    setCargando(true);
+  // CARGAR / REFRESCAR CÓDIGO
+  // Centralizamos la lógica en una sola función para GET y POST, ya que el nuevo 
+  // endpoint GET maneja de forma automática la expiración y generación en Railway.
+  const cargarCodigo = async (esManual = false) => {
+    // Si la recarga es automática en segundo plano, evitamos poner el layout en "cargando"
+    // para que la pantalla no parpadee bruscamente cada minuto.
+    if (esManual) setCargando(true); 
+    
     try {
       const res = await fetch(`https://proyectocbtis-production.up.railway.app/api/maestro/codigo_clase/${claseId}`);
       const data = await res.json();
@@ -36,49 +42,29 @@ export default function MaestroCodigo() {
         setCodigo(data.codigo_2fa);
         setSegundos(data.segundos_restantes);
       } else {
-        Alert.alert("Error", data.mensaje || "No se pudo recuperar el código.");
+        Alert.alert("Aviso del Sistema", data.mensaje || "No se pudo recuperar el código.");
+        // Si el backend responde con un error 400 (ej: fuera de horario), detenemos el token
+        setCodigo('----');
+        setSegundos(0);
       }
     } catch (e) {
       console.error(e);
-      Alert.alert("Error de Red", "No se logró conectar con el servidor.");
-    } finally {
-      setCargando(false);
-    }
-  };
-
-  const refrescarCodigoManual = async () => {
-    setCargando(true);
-    try {
-      const res = await fetch('https://proyectocbtis-production.up.railway.app/api/maestro/actualizar_codigo', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ clase_id: parseInt(String(claseId)) })
-      });
-      const data = await res.json();
-
-      if (res.ok && data.status === "success") {
-        setCodigo(data.codigo_2fa);
-        setSegundos(data.segundos_restantes);
-      } else {
-        Alert.alert("Error", data.mensaje || "Error al generar nuevo token.");
-      }
-    } catch (e) {
-      console.error(e);
-      Alert.alert("Error", "Problema al sincronizar token.");
+      Alert.alert("Error de Red", "No se logró conectar con el servidor de Railway.");
     } finally {
       setCargando(false);
     }
   };
 
   useEffect(() => {
-    cargarCodigo();
+    cargarCodigo(true);
   }, [claseId]);
 
+  // CONTADOR TEMPORAL
   useEffect(() => {
     const contador = setInterval(() => {
       setSegundos((prev) => {
         if (prev <= 1) {
-          cargarCodigo();
+          cargarCodigo(false); // Llama al backend de forma silenciosa para traer el nuevo token
           return 60;
         }
         return prev - 1;
@@ -86,26 +72,28 @@ export default function MaestroCodigo() {
     }, 1000);
 
     return () => clearInterval(contador);
-  }, []);
+  }, [claseId]); // Agregamos claseId al array de dependencias para reiniciar el intervalo limpiamente si cambia de pantalla
 
-  const porcentajeBarra = (segundos / 60) * 100;
+  const porcentajeBarra = Math.max(0, Math.min(100, (segundos / 60) * 100));
 
   return (
     <View style={[styles.container, { backgroundColor: C.bg }]}>
+      
+      {/* CORRECCIÓN: Botón Volver limpio sin transformaciones cruzadas que giren el texto al revés */}
       <TouchableOpacity 
-  style={[styles.btnVolver, { transform: [{ rotate: '180deg' }] }]} 
-  onPress={() => router.back()}
->
-  <Text style={[styles.btnVolverTexto, { color: C.textMuted }]}>
-    ➔ VOLVER AL PANEL
-  </Text>
-</TouchableOpacity>
+        style={styles.btnVolver} 
+        onPress={() => router.back()}
+      >
+        <Text style={[styles.btnVolverTexto, { color: C.textMuted }]}>
+          ➔ VOLVER AL PANEL
+        </Text>
+      </TouchableOpacity>
 
       <View style={[styles.card, { backgroundColor: C.card, borderColor: C.border }]}>
         <Text style={[styles.materiaTag, { color: C.accent }]}>{String(materia).toUpperCase()}</Text>
         <Text style={[styles.title, { color: C.text }]}>Código de Asistencia Autoadministrado</Text>
         <Text style={[styles.subtitle, { color: C.textMuted }]}>
-          Los alumnos deben introducir este token temporal en sus aplicaciones móviles, asegurese de actualizarlo una vez que todos tomen lista.
+          Los alumnos deben introducir este token temporal en sus aplicaciones móviles. Asegúrese de mantener la pantalla activa durante el pase de lista.
         </Text>
 
         <View style={[styles.tokenContainer, { backgroundColor: C.bg, borderColor: C.border }]}>
@@ -118,7 +106,12 @@ export default function MaestroCodigo() {
 
         <View style={styles.timerSection}>
           <Text style={[styles.timerLabel, { color: segundos <= 10 ? C.alertRed : C.textMuted }]}>
-            {segundos <= 10 ? `⚠️ EXPIRANDO EN: ${segundos}s` : `El token cambiará automáticamente en: ${segundos}s`}
+            {segundos <= 0 
+              ? "❌ TOKEN EXPIRADO / FUERA DE HORARIO"
+              : segundos <= 10 
+                ? `⚠️ EXPIRANDO EN: ${segundos}s` 
+                : `El token cambiará automáticamente en: ${segundos}s`
+            }
           </Text>
           <View style={[styles.barraFondo, { backgroundColor: C.border }]}>
             <View 
@@ -133,10 +126,11 @@ export default function MaestroCodigo() {
           </View>
         </View>
 
+        {/* El botón manual ahora consulta directamente el endpoint optimizado */}
         <TouchableOpacity 
           style={[styles.btnRefrescar, { backgroundColor: C.accent }]}
-          onPress={refrescarCodigoManual}
-          disabled={cargando}
+          onPress={() => cargarCodigo(true)}
+          disabled={cargando || segundos === 0}
         >
           <Text style={styles.btnRefrescarTexto}>FORZAR NUEVO CÓDIGO</Text>
         </TouchableOpacity>
@@ -147,8 +141,9 @@ export default function MaestroCodigo() {
 
 const styles = StyleSheet.create({
   container: { flex: 1, justifyContent: 'center', padding: 20 },
-  btnVolver: { position: 'absolute', top: 50, left: 20, padding: 10 },
-  btnVolverTexto: { fontSize: 11, fontWeight: '800', letterSpacing: 1, transform: [{ rotate: '180deg' }] },
+  // CORRECCIÓN: Estilos simplificados para el header de navegación
+  btnVolver: { position: 'absolute', top: 60, left: 20, padding: 10 },
+  btnVolverTexto: { fontSize: 11, fontWeight: '800', letterSpacing: 1 },
   card: { padding: 24, borderRadius: 20, borderWidth: 1, alignItems: 'center', gap: 18 },
   materiaTag: { fontSize: 10, fontWeight: '900', letterSpacing: 2 },
   title: { fontSize: 19, fontWeight: '900', fontStyle: 'italic', textAlign: 'center', lineHeight: 22 },

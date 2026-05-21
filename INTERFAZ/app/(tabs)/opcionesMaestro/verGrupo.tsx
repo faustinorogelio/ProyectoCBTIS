@@ -213,7 +213,7 @@ export default function VerGrupo() {
           /* VISTA 2: PANEL PRINCIPAL (SELECCIÓN DE CLASES INDEPENDIENTES) */
           <View>
             <View style={styles.headerRow}>
-              <Text style={[styles.title, { color: C.text }]}>🏫 Mis Clases y Horarios</Text>
+              <Text style={[styles.title, { color: C.text }]}>Grupos</Text>
               <Text style={[styles.subtitle, { color: C.textMuted }]}>
                 Selecciona una clase para ver sus estudiantes o bajar el reporte detallado.
               </Text>

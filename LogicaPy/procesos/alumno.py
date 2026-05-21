@@ -114,62 +114,35 @@ def verificar_clase_activa(no_control):
     cursor = None
     try:
         cursor = conexion.cursor(dictionary=True)
+        ahora = datetime.now()
 
         # 1. Buscar al alumno y su grupo
-        cursor.execute(
-            "SELECT estudiante_id, nombre, ap_paterno, id_grupo FROM estudiante WHERE no_control = %s", 
-            (no_control,)
-        )
+        cursor.execute("""
+            SELECT estudiante_id, nombre, ap_paterno, id_grupo 
+            FROM estudiante WHERE no_control = %s
+        """, (no_control,))
         alumno = cursor.fetchone()
 
         if alumno is None:
             return jsonify({"status": "error", "mensaje": "Alumno no registrado en el sistema"}), 404
 
-        estudiante_id   = alumno['estudiante_id']
-        nombre_completo = f"{alumno['nombre']} {alumno['ap_paterno']}".strip()
-        id_grupo        = alumno['id_grupo']
-        ahora           = datetime.now()
+        id_grupo = alumno['id_grupo']
 
-        # 2. Traer todas las clases asignadas a su grupo
-        cursor.execute(
-            "SELECT clase_id, Horario FROM clases WHERE id_grupo = %s", 
-            (id_grupo,)
-        )
+        # 2. Traer todas las clases asignadas a su grupo con los campos correctos
+        cursor.execute("""
+            SELECT clase_id, Dias, Horario 
+            FROM clases WHERE id_grupo = %s
+        """, (id_grupo,))
         clases_grupo = cursor.fetchall()
 
-        clase_activa_id = None
+        # Buscamos qué clase le corresponde en este microsegundo usando la misma regla del maestro
+        clase_activa_id = obtener_clase_activa_por_horario(clases_grupo, ahora)
 
-        for clase in clases_grupo:
-            clase_id = clase['clase_id']
-            horario  = clase['Horario']
-
-            if not horario:
-                continue
-
-            horario_str = str(horario).strip().strip('"')
-            partes = horario_str.replace('–', '-').split('-')
-            if len(partes) < 2:
-                continue
-
-            try:
-                hora_inicio = datetime.strptime(partes[0].strip(), '%H:%M').replace(
-                    year=ahora.year, month=ahora.month, day=ahora.day
-                )
-                hora_fin = datetime.strptime(partes[1].strip(), '%H:%M').replace(
-                    year=ahora.year, month=ahora.month, day=ahora.day
-                )
-            except ValueError:
-                continue
-
-            if hora_inicio <= ahora <= hora_fin:
-                clase_activa_id = clase_id
-                break
-
-        # ── SIN CLASE ACTIVA: buscar la próxima en clase_sesion ──
+        # 3. Si no hay clase activa en este momento, ejecuta tu lógica de búsqueda de la próxima sesión
         if clase_activa_id is None:
             ORDEN_DIAS = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie']
-            dia_hoy    = ORDEN_DIAS[ahora.weekday()] if ahora.weekday() < 5 else None
-            hora_hoy   = ahora.strftime('%H:%M')
+            dia_hoy = ORDEN_DIAS[ahora.weekday()] if ahora.weekday() < 5 else None
+            hora_hoy = ahora.strftime('%H:%M')
 
             cursor.execute("""
                 SELECT cs.dia, cs.hora_inicio, cl.materia
@@ -181,15 +154,11 @@ def verificar_clase_activa(no_control):
             sesiones = cursor.fetchall()
 
             proxima = None
-
-            # Buscar más tarde hoy
             if dia_hoy:
                 for s in sesiones:
                     if s['dia'] == dia_hoy and s['hora_inicio'] > hora_hoy:
                         proxima = s
                         break
-
-            # Si no hay más hoy, buscar el próximo día de la semana
             if not proxima:
                 idx_hoy = ORDEN_DIAS.index(dia_hoy) if dia_hoy else -1
                 for s in sesiones:
@@ -199,39 +168,34 @@ def verificar_clase_activa(no_control):
                             break
                     except ValueError:
                         continue
-
-            # Si tampoco, tomar la primera de la semana (vuelta al lunes)
             if not proxima and sesiones:
                 proxima = sesiones[0]
 
             if proxima:
-                msg = (
-                    f"No hay clase activa ahora. "
-                    f"Tu próxima clase es {proxima['materia']} "
-                    f"el {proxima['dia']} a las {proxima['hora_inicio']}."
-                )
+                msg = f"No hay clase activa ahora. Tu próxima clase es {proxima['materia']} el {proxima['dia']} a las {proxima['hora_inicio']}."
             else:
-                msg = f"No tienes clases activas en este momento. Hora del servidor: {ahora.strftime('%H:%M')}."
+                msg = f"No tienes clases asignadas activas en este momento. Hora del servidor: {ahora.strftime('%H:%M')}."
 
             return jsonify({
-                "status":  "sin_clase",
-                "mensaje": msg,
+                "status": "sin_clase", 
+                "mensaje": msg, 
                 "proxima": proxima
             }), 400
 
-        # Éxito: clase activa encontrada
+        # Éxito: El alumno está en el día y horario correcto de la clase
+        nombre_completo = f"{alumno['nombre']} {alumno['ap_paterno']}".strip()
         return jsonify({
-            "status":        "success",
-            "estudiante_id": estudiante_id,
-            "clase_id":      clase_activa_id,
+            "status": "success",
+            "estudiante_id": alumno['estudiante_id'],
+            "clase_id": clase_activa_id,
             "nombre_alumno": nombre_completo,
-            "numControl":    no_control
+            "numControl": no_control
         }), 200
 
     except Exception as e:
-        print("====== ERROR EN VERIFICAR_CLASE_ACTIVA ======")
+        print("====== ERROR EN VERIFICAR_CLASE_ACTIVA SIMPLIFICADA ======")
+        import traceback
         traceback.print_exc()
-        print("==============================================")
         return jsonify({"status": "error", "mensaje": f"Error interno: {str(e)}"}), 500
     finally:
         if cursor: cursor.close()

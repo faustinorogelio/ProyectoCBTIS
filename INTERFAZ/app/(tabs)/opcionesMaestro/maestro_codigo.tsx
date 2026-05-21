@@ -30,30 +30,45 @@ export default function MaestroCodigo() {
   // Centralizamos la lógica en una sola función para GET y POST, ya que el nuevo 
   // endpoint GET maneja de forma automática la expiración y generación en Railway.
   const cargarCodigo = async (esManual = false) => {
-    // Si la recarga es automática en segundo plano, evitamos poner el layout en "cargando"
-    // para que la pantalla no parpadee bruscamente cada minuto.
     if (esManual) setCargando(true); 
+  
+  try {
+    const res = await fetch(`https://proyectocbtis-production.up.railway.app/api/maestro/codigo_clase/${claseId}`);
     
+    // 1. Capturamos la respuesta primero como texto crudo para evitar que truene JSON.parse
+    const textoRespuesta = await res.text();
+    
+    let data;
     try {
-      const res = await fetch(`https://proyectocbtis-production.up.railway.app/api/maestro/codigo_clase/${claseId}`);
-      const data = await res.json();
-      
-      if (res.ok && data.status === "success") {
-        setCodigo(data.codigo_2fa);
-        setSegundos(data.segundos_restantes);
-      } else {
-        Alert.alert("Aviso del Sistema", data.mensaje || "No se pudo recuperar el código.");
-        // Si el backend responde con un error 400 (ej: fuera de horario), detenemos el token
-        setCodigo('----');
-        setSegundos(0);
-      }
+      data = JSON.parse(textoRespuesta);
     } catch (e) {
-      console.error(e);
-      Alert.alert("Error de Red", "No se logró conectar con el servidor de Railway.");
-    } finally {
-      setCargando(false);
+      // Si entra aquí, es porque Railway mandó un error HTML o texto plano
+      setCodigo("ERR");
+      setSegundos(0);
+      Alert.alert(
+        "Error en Servidor (No es JSON)",
+        `Código HTTP: ${res.status}\n\nRespuesta cruda:\n${textoRespuesta.substring(0, 250)}`
+      );
+      return;
     }
-  };
+    
+    // 2. Si es un JSON válido, procesamos los datos
+    if (res.ok && data.status === "success") {
+      setCodigo(data.codigo_2fa);
+      setSegundos(data.segundos_restantes);
+    } else {
+      setCodigo("ERR");
+      setSegundos(0);
+      Alert.alert("Control de Horario", data.mensaje || "Esta clase no está activa.");
+    }
+  } catch (e: any) {
+    console.error(e);
+    setCodigo("RE-CON");
+    Alert.alert("Error de Red", e.message || "No se logró conectar con Railway.");
+  } finally {
+    setCargando(false);
+  }
+};
 
   useEffect(() => {
     cargarCodigo(true);

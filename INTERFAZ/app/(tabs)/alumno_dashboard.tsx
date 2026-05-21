@@ -337,7 +337,7 @@ export default function DashboardAlumno() {
             </View>
 
             <View style={styles.heroText}>
-              <Text style={[styles.heroTag, { color: C.textMuted }]}>👩‍🎓 Estudiante · CBTis 149</Text>
+              <Text style={[styles.heroTag, { color: C.textMuted }]}>Estudiante · CBTis 149</Text>
               <Text style={[styles.heroName, { color: C.text }]}>{nombreCompleto}</Text>
               <View style={styles.pillsRow}>
                 <View style={[styles.pillGrupo, { backgroundColor: C.pillGrupoBg, borderColor: C.pillGrupoBorder }]}>
@@ -365,7 +365,7 @@ export default function DashboardAlumno() {
             <View style={[styles.hStatSep, { backgroundColor: C.divider }]} />
             <View style={styles.hStat}>
               <Text style={[styles.hStatNum, { color: C.text }]}>{aula ?? sampleTurno ?? 'N/A'}</Text>
-              <Text style={[styles.hStatLabel, { color: C.textMuted }]}>Aula / Turno</Text>
+              <Text style={[styles.hStatLabel, { color: C.textMuted }]}>Aula</Text>
             </View>
           </View>
         </View>

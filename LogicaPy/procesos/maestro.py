@@ -626,9 +626,7 @@ def generar_codigo_aleatorio(longitud=4):
 
 
 
-# ============================================================
-# 1. OBTENER / GENERAR CÓDIGO 2FA DE LA CLASE
-# ============================================================
+
 
 from zoneinfo import ZoneInfo  # Asegúrate de tener este import arriba
 
@@ -671,6 +669,72 @@ def obtener_clase_activa_por_horario_bd(maestro_id, ahora=None):
     finally:
         conexion.close()
 
+
+# ============================================================
+# 1. OBTENER / GENERAR CÓDIGO 2FA DE LA CLASE
+# ============================================================
+
+
+# ============================================================
+# 1. OBTENER CÓDIGO (EL ENDPOINT GET QUE USA TU INTERFAZ)
+# ============================================================
+@api_bp.route('/api/maestro/codigo_clase/<int:clase_id>', methods=['GET'])
+def obtener_codigo_clase(clase_id):
+    """
+    Devuelve el código actual de la clase si está dentro del horario escolar.
+    Calcula dinámicamente si el código ya expiró o necesita refrescarse.
+    """
+    zona_mx = ZoneInfo("America/Mexico_City")
+    ahora = datetime.now(zona_mx)
+
+    conexion = obtener_conexion()
+    try:
+        with conexion.cursor() as cursor:
+            # Traemos el código actual y cuándo se actualizó
+            cursor.execute(
+                "SELECT codigo_2fa, actualizado_en FROM clases WHERE clase_id = %s",
+                (clase_id,)
+            )
+            fila = cursor.fetchone()
+
+            if not fila:
+                return jsonify({"status": "error", "mensaje": "Clase no encontrada"}), 404
+
+            codigo_actual, actualizado_en = fila[0], fila[1]
+
+            # Calcular segundos restantes
+            segundos_pasados = 0
+            if actualizado_en:
+                # Nos aseguramos de que la comparación de fechas sea 'naive' o compartan zona horaria
+                if actualizado_en.tzinfo is None:
+                    actualizado_en = actualizado_en.replace(tzinfo=ZoneInfo("America/Mexico_City"))
+                segundos_pasados = int((ahora - actualizado_en).total_seconds())
+
+            segundos_restantes = 60 - segundos_pasados
+
+            # Si el código no existe o pasaron más de 60 segundos, generamos uno nuevo automáticamente
+            if not codigo_actual or segundos_restantes <= 0:
+                nuevo_codigo = generar_codigo_aleatorio()
+                cursor.execute(
+                    "UPDATE clases SET codigo_2fa = %s, actualizado_en = %s WHERE clase_id = %s",
+                    (nuevo_codigo, ahora, clase_id)
+                )
+                conexion.commit()
+                codigo_actual = nuevo_codigo
+                segundos_restantes = 60
+
+            return jsonify({
+                "status": "success",
+                "codigo_2fa": codigo_actual,
+                "segundos_restantes": segundos_restantes
+            }), 200
+
+    except Exception as e:
+        print(f"Error en GET /api/maestro/codigo_clase: {e}")
+        return jsonify({"status": "error", "mensaje": str(e)}), 500
+    finally:
+        conexion.close()
+
 # ============================================================
 # 2. ACTUALIZAR MANUALMENTE EL CÓDIGO (BOTÓN REFRESCAR)
 # ============================================================
@@ -678,10 +742,7 @@ def obtener_clase_activa_por_horario_bd(maestro_id, ahora=None):
 def actualizar_codigo_clase():
     datos = request.json
     clase_id = datos.get('clase_id')
-    
-    # Sincronizamos la hora del update con México
-    zona_mx = ZoneInfo("America/Mexico_City")
-    ahora = datetime.now(zona_mx)
+    ahora = datetime.now()
 
     if not clase_id:
         return jsonify({"status": "error", "mensaje": "Falta el clase_id"}), 400

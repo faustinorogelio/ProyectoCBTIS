@@ -8,7 +8,6 @@ from procesos.alumno import api_bp
 from procesos.maestro import api_bp
 from procesos.admin import api_bp
 
-
 # Localizar la carpeta dist
 base_dir = os.path.dirname(os.path.abspath(__file__))
 dist_folder = os.path.abspath(os.path.join(base_dir, "..", "INTERFAZ", "dist"))

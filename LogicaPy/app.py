@@ -15,7 +15,7 @@ dist_folder = os.path.abspath(os.path.join(base_dir, "..", "INTERFAZ", "dist"))
 app = Flask(__name__, static_folder=dist_folder, static_url_path='')
 CORS(app)
  
-"""# Reemplaza tu función get_user_identifier por esta:
+#Reemplaza tu función get_user_identifier por esta:
 def get_user_identifier():
     # Para el login, usamos solo la IP para no interferir con la lectura del JSON
     if request.path in ['/api/login_alumno/', '/api/login_maestro/']:
@@ -41,8 +41,10 @@ def ratelimit_handler(e):
         "status": "error",
         "code": 429,
         "mensaje": "Demasiadas solicitudes. Por favor espera un momento e intenta de nuevo."
-    }), 429"""
- 
+    }), 429 
+
+
+
 # ============================================================
 # DECORADOR DE ROL
 # ============================================================
@@ -80,12 +82,17 @@ def serve_index():
 @app.route('/login')
 def login_page():
     return send_from_directory(app.static_folder, 'login.html')
- 
+
+# SOLUCIÓN: Captura CUALQUIER ruta profunda y la redirige al index.html
 @app.route('/<path:path>')
-def send_static(path):
-    full_path = os.path.join(app.static_folder, path)
-    if os.path.exists(full_path):
+def catch_all(path):
+    # 1. Primero revisamos si lo que piden es un archivo real (un .js, .css, una imagen)
+    file_path = os.path.join(app.static_folder, path)
+    if os.path.exists(file_path) and os.path.isfile(file_path):
         return send_from_directory(app.static_folder, path)
+    
+    # 2. Si no es un archivo físico (es decir, es una ruta de React Router como /opcionesMaestro/AdminProtocoloACME)
+    # Mandamos el index.html para que el frontend tome el control.
     return send_from_directory(app.static_folder, 'index.html')
  
  

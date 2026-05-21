@@ -8,7 +8,6 @@ import openpyxl
 from openpyxl.styles import Font, PatternFill, Alignment
 import random 
 import string
-from procesos.horario import obtener_clase_activa_por_horario
 
 
 DIAS_MAP = {

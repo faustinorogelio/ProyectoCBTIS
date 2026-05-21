@@ -76,18 +76,27 @@ export default function MaestroCodigo() {
 
   // CONTADOR TEMPORAL
   useEffect(() => {
-    const contador = setInterval(() => {
-      setSegundos((prev) => {
-        if (prev <= 1) {
-          cargarCodigo(false); // Llama al backend de forma silenciosa para traer el nuevo token
-          return 60;
-        }
-        return prev - 1;
-      });
-    }, 1000);
+  const contador = setInterval(() => {
+    setSegundos((prev) => {
+      // 🌟 SOLUCIÓN: Si ya está en 0 (por un error previo), no restamos ni disparamos peticiones en bucle
+      if (prev <= 0) {
+        return 0; 
+      }
+      
+      if (prev === 1) {
+        // Solo cuando venía una cuenta regresiva limpia y llega a 1, intentamos recargar en segundo plano
+        cargarCodigo(false);
+        return 60;
+      }
+      
+      return prev - 1;
+    });
+  }, 1000);
 
-    return () => clearInterval(contador);
-  }, [claseId]); // Agregamos claseId al array de dependencias para reiniciar el intervalo limpiamente si cambia de pantalla
+  return () => clearInterval(contador);
+}, [claseId]);
+
+
 
   const porcentajeBarra = Math.max(0, Math.min(100, (segundos / 60) * 100));
 

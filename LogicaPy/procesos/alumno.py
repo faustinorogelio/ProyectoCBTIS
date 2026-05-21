@@ -104,106 +104,53 @@ def login_alumno():
         conexion.close()
 
 
-from flask import jsonify
-from datetime import datetime
-import traceback
-
 @api_bp.route('/api/alumno/verificar_clase_activa/<no_control>', methods=['GET'])
 def verificar_clase_activa(no_control):
     conexion = obtener_conexion()
-    cursor = None
     try:
-        cursor = conexion.cursor(dictionary=True)
-        ahora = datetime.now()
+        with conexion.cursor() as cursor:
+            # 1. Obtener el grupo del alumno
+            cursor.execute("SELECT id_grupo FROM estudiante WHERE no_control = %s", (no_control,))
+            fila_estudiante = cursor.fetchone()
+            
+            if not fila_estudiante:
+                return jsonify({"status": "error", "mensaje": "Alumno no encontrado"}), 404
+                
+            id_grupo = fila_estudiante[0]
 
-        # 1. Buscar al alumno y su grupo
-        cursor.execute("""
-            SELECT estudiante_id, nombre, ap_paterno, id_grupo 
-            FROM estudiante WHERE no_control = %s
-        """, (no_control,))
-        alumno = cursor.fetchone()
-
-        if alumno is None:
-            return jsonify({"status": "error", "mensaje": "Alumno no registrado en el sistema"}), 404
-
-        id_grupo = alumno['id_grupo']
-
-        # 2. Traer todas las clases asignadas a su grupo con los campos correctos
-        cursor.execute("""
-                    SELECT cl.clase_id, cs.dia AS Dias, 
-                    CONCAT(DATE_FORMAT(cs.hora_inicio, '%H:%M'), '-', DATE_FORMAT(cs.hora_fin, '%H:%M')) AS Horario
-                    FROM clases cl
-                    INNER JOIN clase_sesion cs ON cl.clase_id = cs.clase_id
-                    WHERE cl.id_grupo = %s
-                """
-            , (id_grupo,))
-        clases_grupo = cursor.fetchall()
-
-        # Buscamos qué clase le corresponde en este microsegundo usando la misma regla del maestro
-        clase_activa_id = obtener_clase_activa_por_horario(clases_grupo, ahora)
-
-        # 3. Si no hay clase activa en este momento, ejecuta tu lógica de búsqueda de la próxima sesión
-        if clase_activa_id is None:
-            ORDEN_DIAS = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie']
-            dia_hoy = ORDEN_DIAS[ahora.weekday()] if ahora.weekday() < 5 else None
-            hora_hoy = ahora.strftime('%H:%M')
-
+            # 2. Traer las sesiones con el nuevo formato relacional (Clase_ID, Dia, Horario)
             cursor.execute("""
-                SELECT cs.dia, cs.hora_inicio, cl.materia
-                FROM clase_sesion cs
-                JOIN clases cl ON cs.clase_id = cl.clase_id
+                SELECT cl.clase_id, cs.dia AS Dias, 
+                       CONCAT(SUBSTRING(cs.hora_inicio, 1, 5), '-', SUBSTRING(cs.hora_fin, 1, 5)) AS Horario
+                FROM clases cl
+                INNER JOIN clase_sesion cs ON cl.clase_id = cs.clase_id
                 WHERE cl.id_grupo = %s
-                ORDER BY FIELD(cs.dia,'Lun','Mar','Mié','Jue','Vie'), cs.hora_inicio ASC
             """, (id_grupo,))
-            sesiones = cursor.fetchall()
+            clases_grupo = cursor.fetchall()
 
-            proxima = None
-            if dia_hoy:
-                for s in sesiones:
-                    if s['dia'] == dia_hoy and s['hora_inicio'] > hora_hoy:
-                        proxima = s
-                        break
-            if not proxima:
-                idx_hoy = ORDEN_DIAS.index(dia_hoy) if dia_hoy else -1
-                for s in sesiones:
-                    try:
-                        if ORDEN_DIAS.index(s['dia']) > idx_hoy:
-                            proxima = s
-                            break
-                    except ValueError:
-                        continue
-            if not proxima and sesiones:
-                proxima = sesiones[0]
+            # Si el grupo no tiene materias asignadas en la BD
+            if not clases_grupo:
+                return jsonify({"status": "error", "mensaje": "El grupo no tiene clases programadas"}), 400
 
-            if proxima:
-                msg = f"No hay clase activa ahora. Tu próxima clase es {proxima['materia']} el {proxima['dia']} a las {proxima['hora_inicio']}."
-            else:
-                msg = f"No tienes clases asignadas activas en este momento. Hora del servidor: {ahora.strftime('%H:%M')}."
+            # 3. Llamar al validador de horario que ajustamos con la hora de México
+            clase_id_activa = obtener_clase_activa_por_horario(clases_grupo)
 
-            return jsonify({
-                "status": "sin_clase", 
-                "mensaje": msg, 
-                "proxima": proxima
-            }), 400
+            # ¡Aquí está el detalle! Si no hay clase activa, devolvemos un mensaje claro
+            if not clase_id_activa:
+                return jsonify({
+                    "status": "error", 
+                    "mensaje": "No tienes ninguna clase activa en este momento administrativo."
+                }), 400
 
-        # Éxito: El alumno está en el día y horario correcto de la clase
-        nombre_completo = f"{alumno['nombre']} {alumno['ap_paterno']}".strip()
-        return jsonify({
-            "status": "success",
-            "estudiante_id": alumno['estudiante_id'],
-            "clase_id": clase_activa_id,
-            "nombre_alumno": nombre_completo,
-            "numControl": no_control
-        }), 200
+            # 4. Si pasa, buscas si el maestro ya inició la sesión (tu lógica normal)
+            # ... (De aquí para abajo dejas tu código tal como lo tenías)
+            return jsonify({"status": "success", "clase_id": clase_id_activa}), 200
 
     except Exception as e:
-        print("====== ERROR EN VERIFICAR_CLASE_ACTIVA SIMPLIFICADA ======")
-        import traceback
-        traceback.print_exc()
-        return jsonify({"status": "error", "mensaje": f"Error interno: {str(e)}"}), 500
+        print(f"Error en verificar_clase_activa: {e}")
+        return jsonify({"status": "error", "mensaje": str(e)}), 500
     finally:
-        if cursor: cursor.close()
-        if conexion: conexion.close()
+        conexion.close()
 
 
 @api_bp.route('/api/verificar_codigo_2fa', methods=['POST'])

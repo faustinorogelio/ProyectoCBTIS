@@ -1,6 +1,5 @@
 from datetime import datetime
-
-from datetime import datetime
+from zoneinfo import ZoneInfo
 
 def obtener_clase_activa_por_horario(clases_lista, ahora=None):
     """

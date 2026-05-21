@@ -10,7 +10,7 @@ import io
 from apscheduler.schedulers.background import BackgroundScheduler
 from procesos.blueprint import *
 from procesos.horario import obtener_clase_activa_por_horario
-
+from traceback import traceback
 
 # ============================================================
 # CÓDIGO QR

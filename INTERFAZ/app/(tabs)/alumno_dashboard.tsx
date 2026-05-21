@@ -72,7 +72,6 @@ const dark = {
   noticeBlueText:  '#3498db',
 };
 
-// ─── TIPOS DE POPUP ────────────────────────────────────────────────
 type PopupTipo = 'exito' | 'aviso' | 'error' | null;
 
 interface PopupConfig {
@@ -98,7 +97,6 @@ export default function DashboardAlumno() {
   const [loadingNotif, setLoadingNotif]   = useState(false);
   const [cargandoAsistencia, setCargandoAsistencia] = useState(false);
 
-  // ── POPUP STATE ──
   const [popup, setPopup]         = useState<PopupConfig | null>(null);
   const [cuenta, setCuenta]       = useState(10);
   const barraAnim                 = useRef(new Animated.Value(1)).current;
@@ -107,6 +105,7 @@ export default function DashboardAlumno() {
   const params  = useLocalSearchParams();
   const router  = useRouter();
 
+  // Mapeo seguro de parámetros de navegación
   const numControl   = Array.isArray(params.numControl)   ? params.numControl[0]   : params.numControl;
   const estudianteId = Array.isArray(params.estudiante_id) ? params.estudiante_id[0] : params.estudiante_id;
   const nombre           = (Array.isArray(params.nombre)           ? params.nombre[0]           : params.nombre)           || '';
@@ -124,7 +123,6 @@ export default function DashboardAlumno() {
   const [notificaciones, setNotificaciones] = useState<any[]>([]);
   const [noLeidasCount, setNoLeidasCount]   = useState(0);
 
-  // ── MOSTRAR POPUP CON CUENTA REGRESIVA ──
   const mostrarPopup = (tipo: PopupTipo, titulo: string, mensaje: string) => {
     setPopup({ tipo, titulo, mensaje, segundos: 10 });
     setCuenta(10);
@@ -159,7 +157,6 @@ export default function DashboardAlumno() {
     return () => { if (cuentaRef.current) clearInterval(cuentaRef.current); };
   }, []);
 
-  // ── NOTIFICACIONES ──
   const obtenerHistorialNotificaciones = async () => {
     if (!numControl) return;
     try {
@@ -190,7 +187,7 @@ export default function DashboardAlumno() {
     }
   };
 
-  // ── REGISTRAR ASISTENCIA ──
+  // ── CORRECCIÓN CRÍTICA DE REGISTRO Y MAPEO DE VARIABLES ──
   const manejarRegistroAsistenciaManual = async () => {
     if (!numControl) {
       mostrarPopup('error', 'Sin identificación', 'No se detectó el número de control del alumno.');
@@ -204,24 +201,27 @@ export default function DashboardAlumno() {
       const data = await respuesta.json();
 
       if (respuesta.ok && data.status === "success") {
-        // Navega a la pantalla de código y muestra popup de éxito
-        mostrarPopup('exito', '¡Lista pasada!', `Tu asistencia a ${data.nombre_clase || 'clase'} fue registrada correctamente.`);
+        // 1. Mostramos popup informativo de que hay una sesión disponible
+        mostrarPopup('exito', 'Clase Detectada', `Se encontró sesión activa para ${data.nombre_clase || 'tu materia'}. Redirigiendo...`);
+        
+        // 2. Redirección limpia pasando las variables locales seguras del Dashboard
         setTimeout(() => {
           router.push({
             pathname: '/opcionesAlumno/codigo_asistencia' as any,
             params: {
-              estudiante_id: data.estudiante_id,
-              clase_id:      data.clase_id,
-              nombre_alumno: data.nombre_alumno,
-              numControl:    data.numControl,
+              estudiante_id: estudianteId || data.estudiante_id, // Si el login no lo mandó, lo tomamos del fallback del backend
+              clase_id:      data.clase_id,                      // El ID que retornó el validador de clase activa
+              nombre_alumno: nombreCompleto,                     // Evita el espacio en blanco "Hola, ." usando el string real
+              numControl:    numControl,                         // Pasamos el número de control limpio
             }
           });
-        }, 500);
+        }, 1200);
+
       } else if (respuesta.status === 404 || data.status === "sin_clase") {
         mostrarPopup(
           'aviso',
           'No hay clase activa',
-          'Debes estar en clase para que se registre tu asistencia. Si el profesor ya inició la clase, espera un momento e intenta de nuevo.'
+          'Debes estar en horario escolar de clase para registrar asistencia. Si tu profesor ya inició pase de lista, reintenta.'
         );
       } else {
         mostrarPopup('aviso', 'Aviso', data.mensaje || 'No se pudo verificar ninguna clase activa en este momento.');
@@ -282,7 +282,6 @@ export default function DashboardAlumno() {
               backgroundColor: POPUP_COLORES[popup.tipo].bg,
               borderColor:     POPUP_COLORES[popup.tipo].border,
             }]}>
-              {/* Barra de progreso */}
               <Animated.View style={[styles.popupBarra, {
                 backgroundColor: POPUP_COLORES[popup.tipo].barra,
                 width: barraAnim.interpolate({ inputRange: [0, 1], outputRange: ['0%', '100%'] }),

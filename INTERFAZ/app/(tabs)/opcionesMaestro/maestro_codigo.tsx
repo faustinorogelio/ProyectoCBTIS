@@ -117,7 +117,13 @@ export default function MaestroCodigo() {
       {/* CORRECCIÓN: Botón Volver limpio sin transformaciones cruzadas que giren el texto al revés */}
       <TouchableOpacity 
         style={styles.btnVolver} 
-        onPress={() => router.back()}
+        onPress={() => {
+    if (router.canGoBack()) {
+      router.back(); // Si hay historial, regresa normalmente
+    } else {
+      router.push('/(tabs)/maestro_dashboard'); // 🌟 Ajusta esto a la ruta real de tu panel de maestro
+    }
+  }}
       >
         <Text style={[styles.btnVolverTexto, { color: C.textMuted }]}>
           ➔ VOLVER AL PANEL

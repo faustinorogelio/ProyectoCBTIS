@@ -162,29 +162,32 @@ def verificar_codigo_2fa():
         clase_id = datos.get('clase_id')
         codigo_ingresado = datos.get('codigo')
         
-        # 1. Intentamos capturar el identificador del alumno bajo cualquier variante que mande el Front
         identificador_alumno = datos.get('estudiante_id') or datos.get('no_control') or datos.get('numControl')
+
+        # Log para monitorear qué está llegando exactamente desde el teléfono
+        print(f"[DEBUG ASISTENCIA] Datos recibidos -> Alumno: {identificador_alumno}, Clase: {clase_id}, Código: {codigo_ingresado}")
 
         if not clase_id or not identificador_alumno or not codigo_ingresado:
             return jsonify({"status": "error", "mensaje": "Faltan parámetros requeridos en la petición."}), 400
 
-        cursor = conexion.cursor(dictionary=True)
+        # Usamos un cursor normal (por índices numéricos) para evitar conflictos entre SELECT e INSERT
+        cursor = conexion.cursor()
 
-        # 2. VALIDACIÓN DEL ALUMNO: Asegurarnos de obtener su ID numérico real (llave primaria)
+        # 1. VALIDACIÓN DEL ALUMNO
         cursor.execute("""
-            SELECT id_estudiante, no_control 
+            SELECT id_estudiante 
             FROM estudiante 
             WHERE id_estudiante = %s OR no_control = %s
         """, (identificador_alumno, identificador_alumno))
         alumno = cursor.fetchone()
 
         if not alumno:
+            print(f"[DEBUG ASISTENCIA] Alumno no encontrado para el identificador: {identificador_alumno}")
             return jsonify({"status": "error", "mensaje": "El alumno especificado no está registrado."}), 404
         
-        # Este es el ID real verificado que se debe insertar en la tabla de asistencias
-        estudiante_id_real = alumno['id_estudiante']
+        estudiante_id_real = alumno[0] # Extraemos el primer valor de la tupla
 
-        # 3. VALIDACIÓN DEL CÓDIGO DE ASISTENCIA
+        # 2. VALIDACIÓN DEL CÓDIGO DE ASISTENCIA
         cursor.execute(
             "SELECT codigo_2fa FROM clases WHERE clase_id = %s", 
             (clase_id,)
@@ -192,20 +195,31 @@ def verificar_codigo_2fa():
         clase = cursor.fetchone()
 
         if not clase:
+            print(f"[DEBUG ASISTENCIA] No se encontró la clase con ID: {clase_id}")
             return jsonify({"status": "error", "mensaje": "La clase especificada no existe."}), 404
 
-        if str(clase['codigo_2fa']).strip() != str(codigo_ingresado).strip():
+        codigo_bd = str(clase[0]).strip()
+        codigo_usuario = str(codigo_ingresado).strip()
+
+        print(f"[DEBUG ASISTENCIA] Comparando Tokens -> BD: '{codigo_bd}' VS Usuario: '{codigo_usuario}'")
+
+        if codigo_bd != codigo_usuario:
             return jsonify({"status": "error", "mensaje": "El código de asistencia es incorrecto."}), 400
 
-        # 4. REGISTRO DE ASISTENCIA (Sincronizado con el huso horario de México/Morelia)
+        # 3. REGISTRO DE ASISTENCIA
         zona_mx = ZoneInfo("America/Mexico_City")
         ahora = datetime.now(zona_mx).strftime('%Y-%m-%d %H:%M:%S')
         
+        print(f"[DEBUG ASISTENCIA] Insertando asistencia para Estudiante ID: {estudiante_id_real} en Clase: {clase_id} a las {ahora}")
+
         cursor.execute("""
             INSERT INTO asistencia_clase (estudiante_id, clase_id, fecha, presente) 
             VALUES (%s, %s, %s, %s)
         """, (estudiante_id_real, clase_id, ahora, 1))
+        
+        # Confirmamos la transacción en la base de datos
         conexion.commit()
+        print("[DEBUG ASISTENCIA] ¡Commit realizado con éxito en la Base de Datos!")
 
         return jsonify({
             "status":  "success",
@@ -221,7 +235,7 @@ def verificar_codigo_2fa():
     finally:
         if cursor: cursor.close()
         if conexion: conexion.close()
-
+        
 # ============================================================
 # HISTORIAL DE ENTRADAS (huella)
 # ============================================================

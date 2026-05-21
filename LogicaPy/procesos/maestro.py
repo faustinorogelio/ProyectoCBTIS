@@ -629,7 +629,8 @@ def generar_codigo_aleatorio(longitud=4):
 # ============================================================
 # 1. OBTENER / GENERAR CÓDIGO 2FA DE LA CLASE
 # ============================================================
-from datetime import datetime
+
+from zoneinfo import ZoneInfo  # Asegúrate de tener este import arriba
 
 def obtener_clase_activa_por_horario_bd(maestro_id, ahora=None):
     """
@@ -637,22 +638,28 @@ def obtener_clase_activa_por_horario_bd(maestro_id, ahora=None):
     activa en este preciso momento usando la tabla clase_sesion.
     """
     if not ahora:
-        ahora = datetime.now()
+        # Sincronizamos con el horario de Morelia/CDMX
+        zona_mx = ZoneInfo("America/Mexico_City")
+        ahora = datetime.now(zona_mx)
         
     DIAS_MAP = {0: 'Lun', 1: 'Mar', 2: 'Mié', 3: 'Jue', 4: 'Vie', 5: 'Sáb', 6: 'Dom'}
     dia_actual = DIAS_MAP.get(ahora.weekday(), '')
     hora_actual = ahora.strftime('%H:%M:%S')
 
+    # Log temporal para que veas en la consola de Railway qué está buscando el maestro
+    print(f"[DEBUG MAESTRO] Buscando clase para ID {maestro_id} el {dia_actual} a las {hora_actual}")
+
     conexion = obtener_conexion()
     try:
         with conexion.cursor() as cursor:
+            # Usamos CAST(%s AS TIME) para asegurar que la BD compare manzanas con manzanas
             cursor.execute("""
                 SELECT cs.clase_id 
                 FROM clase_sesion cs
                 JOIN clases cl ON cs.clase_id = cl.clase_id
                 WHERE cl.maestro_id = %s 
                   AND cs.dia = %s 
-                  AND %s BETWEEN cs.hora_inicio AND cs.hora_fin
+                  AND CAST(%s AS TIME) BETWEEN cs.hora_inicio AND cs.hora_fin
                 LIMIT 1
             """, (maestro_id, dia_actual, hora_actual))
             
@@ -671,7 +678,10 @@ def obtener_clase_activa_por_horario_bd(maestro_id, ahora=None):
 def actualizar_codigo_clase():
     datos = request.json
     clase_id = datos.get('clase_id')
-    ahora = datetime.now()
+    
+    # Sincronizamos la hora del update con México
+    zona_mx = ZoneInfo("America/Mexico_City")
+    ahora = datetime.now(zona_mx)
 
     if not clase_id:
         return jsonify({"status": "error", "mensaje": "Falta el clase_id"}), 400

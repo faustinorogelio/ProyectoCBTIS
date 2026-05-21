@@ -37,7 +37,7 @@ export default function Boleta() {
   const apellido_materno = (Array.isArray(params.apellido_materno) ? params.apellido_materno[0] : params.apellido_materno) || '';
   const numControl = (Array.isArray(params.numControl) ? params.numControl[0] : params.numControl) || '';
   const grupo = (Array.isArray(params.grupo) ? params.grupo[0] : params.grupo) || '';
-  const nombreCompleto = `${nombre} ${apellido_paterno} ${apellido_materno}`.trim();
+  const nombreCompleto = `${nombre || ''} ${apellido_paterno || ''} ${apellido_materno || ''}`.replace(/\s+/g, ' ').trim();
   const flatParams = Object.fromEntries(
     Object.entries(params).map(([k, v]) => [k, Array.isArray(v) ? v[0] : v])
   ) as Record<string, string>;

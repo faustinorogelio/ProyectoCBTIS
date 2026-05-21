@@ -11,7 +11,7 @@ from apscheduler.schedulers.background import BackgroundScheduler
 from procesos.blueprint import *
 from procesos.horario import obtener_clase_activa_por_horario
 import traceback
-
+from zoneinfo import ZoneInfo
 # ============================================================
 # CÓDIGO QR
 # ============================================================
@@ -158,27 +158,53 @@ def verificar_codigo_2fa():
     conexion = obtener_conexion()
     cursor = None
     try:
-        datos = request.get_json()
-        clase_id         = datos.get('clase_id')
-        estudiante_id    = datos.get('estudiante_id')
+        datos = request.get_json() or {}
+        clase_id = datos.get('clase_id')
         codigo_ingresado = datos.get('codigo')
+        
+        # 1. Intentamos capturar el identificador del alumno bajo cualquier variante que mande el Front
+        identificador_alumno = datos.get('estudiante_id') or datos.get('no_control') or datos.get('numControl')
+
+        if not clase_id or not identificador_alumno or not codigo_ingresado:
+            return jsonify({"status": "error", "mensaje": "Faltan parámetros requeridos en la petición."}), 400
 
         cursor = conexion.cursor(dictionary=True)
 
+        # 2. VALIDACIÓN DEL ALUMNO: Asegurarnos de obtener su ID numérico real (llave primaria)
+        cursor.execute("""
+            SELECT id_estudiante, no_control 
+            FROM estudiante 
+            WHERE id_estudiante = %s OR no_control = %s
+        """, (identificador_alumno, identificador_alumno))
+        alumno = cursor.fetchone()
+
+        if not alumno:
+            return jsonify({"status": "error", "mensaje": "El alumno especificado no está registrado."}), 404
+        
+        # Este es el ID real verificado que se debe insertar en la tabla de asistencias
+        estudiante_id_real = alumno['id_estudiante']
+
+        # 3. VALIDACIÓN DEL CÓDIGO DE ASISTENCIA
         cursor.execute(
             "SELECT codigo_2fa FROM clases WHERE clase_id = %s", 
             (clase_id,)
         )
         clase = cursor.fetchone()
 
+        if not clase:
+            return jsonify({"status": "error", "mensaje": "La clase especificada no existe."}), 404
+
         if str(clase['codigo_2fa']).strip() != str(codigo_ingresado).strip():
             return jsonify({"status": "error", "mensaje": "El código de asistencia es incorrecto."}), 400
 
-        ahora = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
+        # 4. REGISTRO DE ASISTENCIA (Sincronizado con el huso horario de México/Morelia)
+        zona_mx = ZoneInfo("America/Mexico_City")
+        ahora = datetime.now(zona_mx).strftime('%Y-%m-%d %H:%M:%S')
+        
         cursor.execute("""
             INSERT INTO asistencia_clase (estudiante_id, clase_id, fecha, presente) 
             VALUES (%s, %s, %s, %s)
-        """, (estudiante_id, clase_id, ahora, 1))
+        """, (estudiante_id_real, clase_id, ahora, 1))
         conexion.commit()
 
         return jsonify({
@@ -188,6 +214,7 @@ def verificar_codigo_2fa():
 
     except Exception as e:
         print("====== ERROR EN VERIFICAR_CODIGO_2FA ======")
+        import traceback
         traceback.print_exc()
         print("===========================================")
         return jsonify({"status": "error", "mensaje": f"Error interno en base de datos: {str(e)}"}), 500

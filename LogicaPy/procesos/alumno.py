@@ -326,6 +326,7 @@ def obtener_horario(no_control):
     conexion = obtener_conexion()
     try:
         with conexion.cursor() as cursor:
+            # 1. Obtener el grupo del estudiante
             cursor.execute(
                 "SELECT id_grupo FROM estudiante WHERE no_control = %s",
                 (no_control,)
@@ -337,35 +338,39 @@ def obtener_horario(no_control):
 
             id_grupo = fila[0]
 
+            # 2. Nueva consulta SQL simplificada con LEFT JOIN y ordenamiento por día real
             sql = """
-                SELECT
-                cl.clase_id,
-                cl.materia,
-                COALESCE((
-                SELECT GROUP_CONCAT(
-                CONCAT(cs.dia, ' ', DATE_FORMAT(cs.hora_inicio, '%H:%M'), '-', DATE_FORMAT(cs.hora_fin, '%H:%M')) 
-                SEPARATOR ' | '
-                )
-                FROM clase_sesion cs WHERE cs.clase_id = cl.clase_id
-                ), '--') AS horario_completo,
-                COALESCE(g.grupo, 'Sin grupo') AS grupo
+                SELECT 
+                    cl.clase_id,
+                    cl.materia,
+                    COALESCE(g.grupo, 'Sin grupo') AS grupo,
+                    GROUP_CONCAT(
+                        CONCAT(cs.dia, ' ', SUBSTRING(cs.hora_inicio, 1, 5), '-', SUBSTRING(cs.hora_fin, 1, 5))
+                        ORDER BY FIELD(cs.dia, 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom')
+                        SEPARATOR ' | '
+                    ) AS sesiones_unificadas
                 FROM clases cl
                 LEFT JOIN grupo g ON cl.id_grupo = g.id_grupo
+                LEFT JOIN clase_sesion cs ON cl.clase_id = cs.clase_id
                 WHERE cl.id_grupo = %s
+                GROUP BY cl.clase_id, cl.materia, g.grupo
                 ORDER BY cl.clase_id ASC
-                """
+            """
             cursor.execute(sql, (id_grupo,))
             filas = cursor.fetchall()
 
             horario = []
             for r in filas:
+                # Si la materia no tiene ninguna sesión en clase_sesion, evitamos el None
+                sesiones = str(r[3]) if r[3] is not None else "Sin sesiones programadas"
+                
                 horario.append({
-                "clase_id": r[0],
-                "materia":  r[1] or "Sin materia",
-                "horario":  "Ver sesiones abajo",  # Evitamos amontonar texto en la columna chiquita de la izquierda
-                "dias":     str(r[2]),             # ¡Aquí inyectamos la cadena con pipes "Lun 07:00-09:00 | Mié..."!
-                "grupo":    r[3]
-            })
+                    "clase_id": r[0],
+                    "materia":  r[1] or "Sin materia",
+                    "horario":  "Ver sesiones", 
+                    "dias":     sesiones,  # Mandamos la cadena limpia "Lun 09:00-10:00 | Mar..."
+                    "grupo":    r[2]
+                })
 
             return jsonify(horario), 200
 
@@ -374,7 +379,6 @@ def obtener_horario(no_control):
         return jsonify({"status": "error", "mensaje": str(e)}), 500
     finally:
         conexion.close()
-
 
 # ============================================================
 # REGISTRO HUELLA

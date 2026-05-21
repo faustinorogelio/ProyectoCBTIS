@@ -19,7 +19,9 @@ export default function MaestroCodigo() {
   const params = useLocalSearchParams();
   const router = useRouter();
 
-  const claseId = params.clase_id ?? '1';
+  const claseId = Array.isArray(params.clase_id) 
+  ? params.clase_id[0] 
+  : (params.clase_id ?? '1');
   const materia = params.materia ?? 'Materia';
 
   const [codigo, setCodigo] = useState('----');
@@ -30,32 +32,41 @@ export default function MaestroCodigo() {
   // Centralizamos la lógica en una sola función para GET y POST, ya que el nuevo 
   // endpoint GET maneja de forma automática la expiración y generación en Railway.
   const cargarCodigo = async (esManual = false) => {
-    if (esManual) setCargando(true); 
-  
+  if (esManual) setCargando(true); 
+
   try {
-    const res = await fetch(`https://proyectocbtis-production.up.railway.app/api/maestro/codigo_clase/${claseId}`);
-    
-    // 1. Capturamos la respuesta primero como texto crudo para evitar que truene JSON.parse
+    // 🌟 Elegimos dinámicamente la URL y la configuración según la acción
+    const url = esManual 
+      ? `https://proyectocbtis-production.up.railway.app/api/maestro/actualizar_codigo`
+      : `https://proyectocbtis-production.up.railway.app/api/maestro/codigo_clase/${claseId}`;
+
+    const configuracion = esManual ? {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ clase_id: parseInt(claseId) }) // Enviamos el JSON esperado
+    } : { 
+      method: 'GET' 
+    };
+
+    const res = await fetch(url, configuracion);
     const textoRespuesta = await res.text();
     
     let data;
     try {
       data = JSON.parse(textoRespuesta);
     } catch (e) {
-      // Si entra aquí, es porque Railway mandó un error HTML o texto plano
       setCodigo("ERR");
       setSegundos(0);
       Alert.alert(
-        "Error en Servidor (No es JSON)",
-        `Código HTTP: ${res.status}\n\nRespuesta cruda:\n${textoRespuesta.substring(0, 250)}`
+        "Error en Servidor",
+        `Código HTTP: ${res.status}\n\nRespuesta:\n${textoRespuesta.substring(0, 150)}`
       );
       return;
     }
     
-    // 2. Si es un JSON válido, procesamos los datos
     if (res.ok && data.status === "success") {
       setCodigo(data.codigo_2fa);
-      setSegundos(data.segundos_restantes);
+      setSegundos(data.segundos_restantes ?? 60);
     } else {
       setCodigo("ERR");
       setSegundos(0);
@@ -64,7 +75,7 @@ export default function MaestroCodigo() {
   } catch (e: any) {
     console.error(e);
     setCodigo("RE-CON");
-    Alert.alert("Error de Red", e.message || "No se logró conectar con Railway.");
+    Alert.alert("Error de Red", "No se logró conectar con Railway.");
   } finally {
     setCargando(false);
   }
@@ -166,7 +177,7 @@ export default function MaestroCodigo() {
 const styles = StyleSheet.create({
   container: { flex: 1, justifyContent: 'center', padding: 20 },
   // CORRECCIÓN: Estilos simplificados para el header de navegación
-  btnVolver: { position: 'absolute', top: 60, left: 20, padding: 10 },
+  btnVolver: { position: 'absolute', top: 60, left: 20, padding: 10 , zIndex: 99,},
   btnVolverTexto: { fontSize: 11, fontWeight: '800', letterSpacing: 1 },
   card: { padding: 24, borderRadius: 20, borderWidth: 1, alignItems: 'center', gap: 18 },
   materiaTag: { fontSize: 10, fontWeight: '900', letterSpacing: 2 },

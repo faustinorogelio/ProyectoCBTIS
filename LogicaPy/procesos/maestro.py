@@ -740,7 +740,7 @@ def obtener_codigo_clase(clase_id):
 # ============================================================
 @api_bp.route('/api/maestro/actualizar_codigo', methods=['POST'])
 def actualizar_codigo_clase():
-    datos = request.json
+    datos = request.json or {}
     clase_id = datos.get('clase_id')
     ahora = datetime.now()
 

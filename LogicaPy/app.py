@@ -80,17 +80,38 @@ def serve_index():
 @app.route('/login')
 def login_page():
     return send_from_directory(app.static_folder, 'login.html')
+
+
  
-@app.route('/<path:path>')
-def send_static(path):
-    full_path = os.path.join(app.static_folder, path)
-    if os.path.exists(full_path):
-        return send_from_directory(app.static_folder, path)
+
+
+@app.errorhandler(404)
+def handle_404(e):
+    # Capturamos el path que causó el error 404
+    # (Quitamos la diagonal inicial para que os.path.join no se rompa)
+    path = request.path.lstrip('/') 
+    file_path = os.path.join(app.static_folder, path)
+    
+    # Si de verdad era un archivo estático que no existe (.js viejo, imagen borrada), dejamos el 404
+    if os.path.exists(file_path) and os.path.isfile(file_path):
+        return e, 404
+        
+    # Si es una ruta virtual de React, le entregamos el index.html
     return send_from_directory(app.static_folder, 'index.html')
- 
+
  
 app.register_blueprint(api_bp)
 
+@app.route('/<path:path>')
+def catch_all(path):
+    # 1. Primero revisamos si lo que piden es un archivo real (un .js, .css, una imagen)
+    file_path = os.path.join(app.static_folder, path)
+    if os.path.exists(file_path) and os.path.isfile(file_path):
+        return send_from_directory(app.static_folder, path)
+    
+    # 2. Si no es un archivo físico (es decir, es una ruta de React Router como /opcionesMaestro/AdminProtocoloACME)
+    # Mandamos el index.html para que el frontend tome el control.
+    return send_from_directory(app.static_folder, 'index.html')
 
 # ============================================================
 # ARRANQUE

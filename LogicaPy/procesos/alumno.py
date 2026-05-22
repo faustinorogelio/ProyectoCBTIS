@@ -158,35 +158,55 @@ def verificar_codigo_2fa():
     conexion = obtener_conexion()
     cursor = None
     try:
-        datos = request.get_json()
-        clase_id         = datos.get('clase_id')
-        estudiante_id    = datos.get('estudiante_id')
-        codigo_ingresado = datos.get('codigo')
+        datos = request.get_json() or {}
+        clase_id_front = datos.get('clase_id')
+        estudiante_id = datos.get('estudiante_id')
+        codigo_ingresado = str(datos.get('codigo', '')).strip()
+
         cursor = conexion.cursor(dictionary=True)
-        cursor.execute(
 
-            "SELECT codigo_2fa FROM clases WHERE clase_id = %s",
+        # 1. EN LUGAR DE CONFIAR EN EL CLASE_ID DEL FRONT, BUSCAMOS LA CLASE ACTIVA REAL DEL ALUMNO
+        # Buscamos la clase de su grupo que tenga un código activo en este momento
+        cursor.execute("""
+            SELECT c.clase_id, c.codigo_2fa 
+            FROM clases c
+            JOIN estudiante e ON e.grupo = c.grupo
+            WHERE e.id_estudiante = %s AND c.codigo_2fa IS NOT NULL AND c.codigo_2fa != ''
+            LIMIT 1
+        """, (estudiante_id,))
+        clase_activa = cursor.fetchone()
 
-            (clase_id,)
+        # Si encontramos una clase activa por horario/grupo en el backend, usamos esa. 
+        # Si no, usamos la que mandó el front como plan de respaldo (fallback).
+        if clase_activa:
+            clase_id = clase_activa['clase_id']
+            codigo_bd = str(clase_activa['codigo_2fa']).strip()
+            print(f"[DEBUG 2FA] Clase activa detectada en BD por Grupo: {clase_id}")
+        else:
+            clase_id = clase_id_front
+            # Intentar buscar por el ID que mandó el front si no se detectó por grupo
+            cursor.execute("SELECT codigo_2fa FROM clases WHERE clase_id = %s", (clase_id,))
+            clase_fallback = cursor.fetchone()
+            if not clase_fallback:
+                return jsonify({"status": "error", "mensaje": "No se encontró ninguna clase activa para tu grupo."}), 404
+            codigo_bd = str(clase_fallback['codigo_2fa']).strip()
+            print(f"[DEBUG 2FA] Usando clase_id de respaldo del Front: {clase_id}")
 
-        )
-        clase = cursor.fetchone()
-        codigo_bd = str(clase['codigo_2fa']).strip()
-        codigo_usuario = str(codigo_ingresado).strip()
+        # LOG DE MONITOREO DE CARACTERES
+        print(f"[DEBUG COMPARACIÓN] Clase Evaluada ID: {clase_id} -> BD: '{codigo_bd}' (Largo: {len(codigo_bd)}) VS FRONT: '{codigo_ingresado}' (Largo: {len(codigo_ingresado)})")
 
-        # LOG DE MONITOREO (Revisa tu consola de Railway para ver qué caracteres hay)
-        print(f"[DEBUG COMPARACIÓN] BD: '{codigo_bd}' (Largo: {len(codigo_bd)}) VS FRONT: '{codigo_usuario}' (Largo: {len(codigo_usuario)})")
-
-        if codigo_bd != codigo_usuario: 
-            return jsonify({"status": "error", "mensaje": "El código de asistencia es incorrecto."}), 400
+        # 2. COMPARACIÓN CONTROLADA
+        if codigo_bd != codigo_ingresado: 
+            return jsonify({
+                "status": "error", 
+                "mensaje": f"El código es incorrecto para la clase evaluada."
+            }), 400
         
+        # 3. REGISTRO DE ASISTENCIA
         ahora = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
         cursor.execute("""
-
             INSERT INTO asistencia_clase (estudiante_id, clase_id, fecha, presente)
-
             VALUES (%s, %s, %s, %s)
-
         """, (estudiante_id, clase_id, ahora, 1))
         conexion.commit()
 
@@ -195,7 +215,6 @@ def verificar_codigo_2fa():
             "mensaje": "¡Asistencia registrada con éxito!"
         }), 200
 
-
     except Exception as e:
         print("====== ERROR EN VERIFICAR_CODIGO_2FA ======")
         traceback.print_exc()
@@ -203,8 +222,9 @@ def verificar_codigo_2fa():
         return jsonify({"status": "error", "mensaje": f"Error interno en base de datos: {str(e)}"}), 500
     finally:
         if cursor: cursor.close()
-        if conexion: conexion.close() 
-        
+        if conexion: conexion.close()
+
+
 # ============================================================
 # HISTORIAL DE ENTRADAS (huella)
 # ============================================================

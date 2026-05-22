@@ -153,75 +153,50 @@ def verificar_clase_activa(no_control):
         conexion.close()
 
 
-@api_bp.route('/api/verificar_codigo_2fa', methods=['POST']) 
-def verificar_codigo_2fa(): 
-    conexion = obtener_conexion() 
-    cursor = None 
-    try: 
-        datos = request.get_json() or {}
-        
-        # Función interna para limpiar y validar que los IDs sean enteros reales
-        def limpiar_id(val):
-            if val is None or str(val).lower() in ['nan', 'undefined', 'null', '']:
-                return None
-            try:
-                return int(float(val))
-            except:
-                return None
+@api_bp.route('/api/verificar_codigo_2fa', methods=['POST'])
+def verificar_codigo_2fa():
+    conexion = obtener_conexion()
+    cursor = None
+    try:
+        datos = request.get_json()
+        clase_id         = datos.get('clase_id')
+        estudiante_id    = datos.get('estudiante_id')
+        codigo_ingresado = datos.get('codigo')
+        cursor = conexion.cursor(dictionary=True)
+        cursor.execute(
 
-        clase_id = limpiar_id(datos.get('clase_id')) 
-        estudiante_id = limpiar_id(datos.get('estudiante_id')) 
-        codigo_ingresado = datos.get('codigo') 
+            "SELECT codigo_2fa FROM clases WHERE clase_id = %s",
 
-        # 🌟 VALIDACIÓN CONTROLADA: Si algo viene corrupto o vacío, frena antes de tocar la BD
-        if not clase_id or not estudiante_id or not codigo_ingresado:
-            print(f"[ALERTA 2FA] Petición rechazada por datos inválidos -> Alumno: {estudiante_id}, Clase: {clase_id}")
-            return jsonify({
-                "status": "error", 
-                "mensaje": "No se recibieron las credenciales de identificación de forma válida (IDs vacíos o NaN)."
-            }), 400
+            (clase_id,)
 
-        cursor = conexion.cursor(dictionary=True) 
+        )
+        clase = cursor.fetchone()
+        if str(clase['codigo_2fa']).strip() != str(codigo_ingresado).strip():
+            return jsonify({"status": "error", "mensaje": "El código de asistencia es incorrecto."}), 400
+        ahora = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
+        cursor.execute("""
 
-        # 1. Verificar existencia de la clase y obtener su token dinámico
-        cursor.execute( 
-            "SELECT codigo_2fa FROM clases WHERE clase_id = %s",  
-            (clase_id,) 
-        ) 
-        clase = cursor.fetchone() 
+            INSERT INTO asistencia_clase (estudiante_id, clase_id, fecha, presente)
 
-        if not clase:
-            return jsonify({"status": "error", "mensaje": "La clase especificada no existe o ya expiró."}), 404
+            VALUES (%s, %s, %s, %s)
 
-        # 2. Comparar códigos de asistencia de forma segura
-        codigo_bd = str(clase['codigo_2fa']).strip()
-        codigo_usuario = str(codigo_ingresado).strip()
+        """, (estudiante_id, clase_id, ahora, 1))
+        conexion.commit()
 
-        if codigo_bd != codigo_usuario: 
-            return jsonify({"status": "error", "mensaje": "El código de asistencia es incorrecto."}), 400 
+        return jsonify({
+            "status":  "success",
+            "mensaje": "¡Asistencia registrada con éxito!"
+        }), 200
 
-        # 3. Registrar la presencia con la estampa de tiempo actual
-        ahora = datetime.now().strftime('%Y-%m-%d %H:%M:%S') 
-        cursor.execute(""" 
-            INSERT INTO asistencia_clase (estudiante_id, clase_id, fecha, presente)  
-            VALUES (%s, %s, %s, %s) 
-        """, (estudiante_id, clase_id, ahora, 1)) 
-        
-        conexion.commit() 
 
-        return jsonify({ 
-            "status":  "success", 
-            "mensaje": "¡Asistencia registrada con éxito!" 
-        }), 200 
-
-    except Exception as e: 
-        print("====== ERROR EN VERIFICAR_CODIGO_2FA ======") 
-        traceback.print_exc() 
-        print("===========================================") 
-        return jsonify({"status": "error", "mensaje": f"Error interno en base de datos: {str(e)}"}), 500 
-    finally: 
-        if cursor: cursor.close() 
-        if conexion: conexion.close()
+    except Exception as e:
+        print("====== ERROR EN VERIFICAR_CODIGO_2FA ======")
+        traceback.print_exc()
+        print("===========================================")
+        return jsonify({"status": "error", "mensaje": f"Error interno en base de datos: {str(e)}"}), 500
+    finally:
+        if cursor: cursor.close()
+        if conexion: conexion.close() 
         
 # ============================================================
 # HISTORIAL DE ENTRADAS (huella)

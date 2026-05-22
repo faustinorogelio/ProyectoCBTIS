@@ -107,7 +107,7 @@ export default function DashboardAlumno() {
 
   // Mapeo seguro de parámetros de navegación
   const numControl   = Array.isArray(params.numControl)   ? params.numControl[0]   : params.numControl;
-  const estudianteId = Array.isArray(params.estudiante_id) ? params.estudiante_id[0] : params.estudiante_id;
+  const estudianteId = Array.isArray(params.id) ? params.id[0] : params.id;
   const nombre           = (Array.isArray(params.nombre)           ? params.nombre[0]           : params.nombre)           || '';
   const apellido_paterno = (Array.isArray(params.apellido_paterno) ? params.apellido_paterno[0] : params.apellido_paterno) || (Array.isArray(params.ap_pat) ? params.ap_pat[0] : params.ap_pat) || '';
   const apellido_materno = (Array.isArray(params.apellido_materno) ? params.apellido_materno[0] : params.apellido_materno) || (Array.isArray(params.ap_mat) ? params.ap_mat[0] : params.ap_mat) || '';

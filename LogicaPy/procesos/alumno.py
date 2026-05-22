@@ -162,22 +162,25 @@ def verificar_codigo_2fa():
         
         clase_id_raw = datos.get('clase_id')
         alumno_raw = datos.get('estudiante_id') or datos.get('no_control') or datos.get('numControl')
+        
+        # .strip() elimina espacios accidentales; aseguramos pasar a string limpio
         codigo_ingresado = str(datos.get('codigo', '')).strip()
 
         def limpiar_numero(valor):
             if valor is None or str(valor).lower() in ['nan', 'undefined', 'null', '']:
                 return None
             try:
-                return int(float(valor))
+                # Si viene como flotante o string "12.0", lo vuelve entero de forma segura
+                return int(float(str(valor).strip()))
             except:
                 return str(valor).strip()
 
         clase_id = limpiar_numero(clase_id_raw)
         identificador_alumno = limpiar_numero(alumno_raw)
 
-        print(f"[DEBUG ASISTENCIA] Entrada -> Alumno: {identificador_alumno}, Clase: {clase_id}, Código: '{codigo_ingresado}'")
+        print(f"[DEBUG ASISTENCIA] Entrada -> Alumno: {identificador_alumno} (Tipo: {type(identificador_alumno)}), Clase: {clase_id}, Código: '{codigo_ingresado}'")
 
-        if not clase_id or not identificador_alumno or not codigo_ingresado:
+        if clase_id is None or identificador_alumno is None or not codigo_ingresado:
             return jsonify({
                 "status": "error", 
                 "mensaje": "Parámetros requeridos inválidos o incompletos."
@@ -185,7 +188,8 @@ def verificar_codigo_2fa():
 
         cursor = conexion.cursor(dictionary=True)
 
-        # 1. TRADUCIR EL IDENTIFICADOR USANDO LAS COLUMNAS REALES: estudiante_id o no_control
+        # 1. TRADUCIR EL IDENTIFICADOR USANDO LAS COLUMNAS REALES
+        # Convertimos a string el parámetro para mitigar fallas si la columna no_control es VARCHAR
         cursor.execute("""
             SELECT estudiante_id FROM estudiante 
             WHERE estudiante_id = %s OR no_control = %s
@@ -205,7 +209,10 @@ def verificar_codigo_2fa():
         if not clase:
             return jsonify({"status": "error", "mensaje": "La clase especificada no existe."}), 404
 
+        # Forzamos conversión a string del código guardado en la BD y quitamos espacios
         codigo_bd = str(clase['codigo_2fa']).strip()
+
+        print(f"[DEBUG ASISTENCIA] Comparando Código BD: '{codigo_bd}' con Código Ingresado: '{codigo_ingresado}'")
 
         if codigo_bd != codigo_ingresado:
             return jsonify({"status": "error", "mensaje": "El código de asistencia es incorrecto."}), 400
@@ -234,7 +241,6 @@ def verificar_codigo_2fa():
         if cursor: cursor.close()
         if conexion: conexion.close()
 
-        
 # ============================================================
 # HISTORIAL DE ENTRADAS (huella)
 # ============================================================
@@ -497,61 +503,63 @@ def obtener_estado_escuela(no_control):
 def registrar_ausentes_automatico():
     ahora       = datetime.now()
     hoy         = ahora.date()
-    ORDEN_DIAS  = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie']
-    if ahora.weekday() >= 5: # Si es sábado o domingo, no procesa
-        return
-    dia_hoy = ORDEN_DIAS[ahora.weekday()]
-
     hora_actual = ahora.strftime('%H:%M')
+    dia_hoy     = DIAS_MAP.get(ahora.weekday(), '')
+
     conexion = obtener_conexion()
+    cursor = None
     try:
-        with conexion.cursor() as cursor:
-            # Traer solo las sesiones de las clases programadas para el día de hoy
-            sql_sesiones = """
-                SELECT cl.clase_id, cl.id_grupo, DATE_FORMAT(cs.hora_fin, '%H:%M') AS hora_fin
-                FROM clases cl
-                INNER JOIN clase_sesion cs ON cl.clase_id = cs.clase_id
-                WHERE cs.dia = %s
-            """
-            cursor.execute(sql_sesiones, (dia_hoy,))
-            clases_del_dia = cursor.fetchall()
+        cursor = conexion.cursor(dictionary=True)
+        
+        # 🌟 CORREGIDO: Cambiado cl.grupo por cl.id_grupo
+        cursor.execute("""
+            SELECT cs.clase_id, cl.id_grupo, CAST(cs.hora_fin AS CHAR) as hora_fin_str
+            FROM clase_sesion cs
+            JOIN clases cl ON cs.clase_id = cl.clase_id
+            WHERE cs.dia = %s AND cs.hora_fin <= %s
+        """, (dia_hoy, hora_actual))
+        sesiones = cursor.fetchall()
 
-            for clase in clases_del_dia:
-                clase_id, id_grupo, hora_fin = clase
-    
-    # Si la hora actual del servidor aún no supera el fin de la clase, nos la saltamos
-                if hora_actual < hora_fin:
-                    continue
+        for sesion in sesiones:
+            clase_id = sesion['clase_id']
+            grupo_id = sesion['id_grupo']
+            
+            if not grupo_id:
+                continue 
 
-                cursor.execute(
-                    "SELECT estudiante_id FROM estudiante WHERE id_grupo = %s",
-                    (id_grupo,)
-                )
-                alumnos = cursor.fetchall()
+            # Usamos id_grupo que es tu columna real en la tabla estudiante
+            cursor.execute(
+                "SELECT estudiante_id FROM estudiante WHERE id_grupo = %s", (grupo_id,)
+            )
+            alumnos = cursor.fetchall()
+            
+            for alumno in alumnos:
+                estudiante_id = alumno['estudiante_id']
+                
+                cursor.execute("""
+                    SELECT 1 FROM asistencia_clase
+                    WHERE estudiante_id = %s AND clase_id = %s AND DATE(fecha) = %s
+                    LIMIT 1
+                """, (estudiante_id, clase_id, hoy))
+                
+                if not cursor.fetchone():
+                    cursor.execute("""
+                        INSERT INTO asistencia_clase (estudiante_id, clase_id, fecha, presente)
+                        VALUES (%s, %s, %s, 0)
+                    """, (estudiante_id, clase_id, ahora.strftime('%Y-%m-%d %H:%M:%S')))
+        
+        conexion.commit()
+        print("[JOB AUSENTES] Ejecutado con éxito absoluto y columnas correctas.")
 
-                for (estudiante_id,) in alumnos:
-                    cursor.execute(
-                        """
-                        SELECT asistencia_id FROM asistencia_clase
-                        WHERE estudiante_id = %s AND clase_id = %s AND DATE(fecha) = %s
-                        """,
-                        (estudiante_id, clase_id, hoy)
-                    )
-                    existe = cursor.fetchone()
-                    if not existe:
-                        cursor.execute(
-                            """
-                            INSERT INTO asistencia_clase (estudiante_id, clase_id, fecha, presente)
-                            VALUES (%s, %s, %s, 0)
-                            """,
-                            (estudiante_id, clase_id, ahora)
-                        )
-
-            conexion.commit()
     except Exception as e:
-        print(f"Error en job ausentes: {e}")
+        print("====== ERRORE EN JOB AUSENTES ======")
+        print(f"Mensaje: {str(e)}")
+        import traceback
+        traceback.print_exc()
+        print("=====================================")
     finally:
-        conexion.close()
+        if cursor: cursor.close()
+        if conexion: conexion.close()
 
 
 # ============================================================

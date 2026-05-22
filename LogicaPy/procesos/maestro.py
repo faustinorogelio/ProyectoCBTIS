@@ -24,60 +24,37 @@ def registrar_ausentes_automatico():
     dia_hoy     = DIAS_MAP.get(ahora.weekday(), '')
 
     conexion = obtener_conexion()
-    cursor = None
     try:
-        cursor = conexion.cursor(dictionary=True)
-        
-        # 1. Buscamos las sesiones usando cl.id_grupo
-        cursor.execute("""
-            SELECT cs.clase_id, cl.id_grupo, CAST(cs.hora_fin AS CHAR) as hora_fin_str
-            FROM clase_sesion cs
-            JOIN clases cl ON cs.clase_id = cl.clase_id
-            WHERE cs.dia = %s AND cs.hora_fin <= %s
-        """, (dia_hoy, hora_actual))
-        sesiones = cursor.fetchall()
+        with conexion.cursor() as cursor:
+            # Sesiones de hoy que ya terminaron
+            cursor.execute("""
+                SELECT cs.clase_id, cl.id_grupo, cs.hora_fin
+                FROM clase_sesion cs
+                JOIN clases cl ON cs.clase_id = cl.clase_id
+                WHERE cs.dia = %s AND cs.hora_fin <= %s
+            """, (dia_hoy, hora_actual))
+            sesiones = cursor.fetchall()
 
-        for sesion in sesiones:
-            clase_id = sesion['clase_id']
-            grupo_id = sesion['id_grupo']
-            
-            if not grupo_id:
-                continue 
-
-            # 2. SEGURO: Buscamos en estudiante usando id_grupo, que es tu columna real
-            cursor.execute(
-                "SELECT estudiante_id FROM estudiante WHERE id_grupo = %s", (grupo_id,)
-            )
-            alumnos = cursor.fetchall()
-            
-            for alumno in alumnos:
-                estudiante_id = alumno['estudiante_id']
-                
-                cursor.execute("""
-                    SELECT 1 FROM asistencia_clase
-                    WHERE estudiante_id = %s AND clase_id = %s AND DATE(fecha) = %s
-                    LIMIT 1
-                """, (estudiante_id, clase_id, hoy))
-                
-                if not cursor.fetchone():
+            for clase_id, id_grupo, hora_fin in sesiones:
+                cursor.execute(
+                    "SELECT estudiante_id FROM estudiante WHERE id_grupo = %s", (id_grupo,)
+                )
+                alumnos = cursor.fetchall()
+                for (estudiante_id,) in alumnos:
                     cursor.execute("""
-                        INSERT INTO asistencia_clase (estudiante_id, clase_id, fecha, presente)
-                        VALUES (%s, %s, %s, 0)
-                    """, (estudiante_id, clase_id, ahora.strftime('%Y-%m-%d %H:%M:%S')))
-        
-        conexion.commit()
-        print("[JOB AUSENTES] Ejecutado con éxito absoluto y columnas correctas.")
-
+                        SELECT asistencia_id FROM asistencia_clase
+                        WHERE estudiante_id = %s AND clase_id = %s AND DATE(fecha) = %s
+                    """, (estudiante_id, clase_id, hoy))
+                    if not cursor.fetchone():
+                        cursor.execute("""
+                            INSERT INTO asistencia_clase (estudiante_id, clase_id, fecha, presente)
+                            VALUES (%s, %s, %s, 0)
+                        """, (estudiante_id, clase_id, ahora))
+            conexion.commit()
     except Exception as e:
-        print("====== ERROR EN JOB AUSENTES ======")
-        print(f"Mensaje: {str(e)}")
-        import traceback
-        traceback.print_exc()
-        print("=====================================")
+        print(f"Error en job ausentes: {e}")
     finally:
-        if cursor: cursor.close()
-        if conexion: conexion.close()
-
+        conexion.close()
 
 _scheduler = BackgroundScheduler()
 _scheduler.add_job(registrar_ausentes_automatico, 'interval', minutes=1)

@@ -161,34 +161,31 @@ def verificar_codigo_2fa():
         datos = request.get_json() or {}
         
         clase_id_raw = datos.get('clase_id')
-        # Capturamos el identificador que mande el front (puede ser id entero o no_control)
         alumno_raw = datos.get('estudiante_id') or datos.get('no_control') or datos.get('numControl')
         codigo_ingresado = str(datos.get('codigo', '')).strip()
 
-        # Limpieza básica de IDs numéricos
         def limpiar_numero(valor):
             if valor is None or str(valor).lower() in ['nan', 'undefined', 'null', '']:
                 return None
             try:
                 return int(float(valor))
             except:
-                return str(valor).strip() # Si es un string como el no_control, lo dejamos limpio
+                return str(valor).strip()
 
         clase_id = limpiar_numero(clase_id_raw)
         identificador_alumno = limpiar_numero(alumno_raw)
 
-        print(f"[DEBUG ASISTENCIA] Entrada recibida -> Alumno: {identificador_alumno} (Tipo: {type(identificador_alumno).__name__}), Clase: {clase_id}, Código: '{codigo_ingresado}'")
+        print(f"[DEBUG ASISTENCIA] Entrada -> Alumno: {identificador_alumno}, Clase: {clase_id}, Código: '{codigo_ingresado}'")
 
         if not clase_id or not identificador_alumno or not codigo_ingresado:
             return jsonify({
                 "status": "error", 
-                "mensaje": f"Parámetros requeridos inválidos o incompletos. Recibido Alumno: {alumno_raw}, Clase: {clase_id_raw}"
+                "mensaje": "Parámetros requeridos inválidos o incompletos."
             }), 400
 
         cursor = conexion.cursor(dictionary=True)
 
-        # 1. TRADUCIR EL IDENTIFICADOR AL ID REAL DE LA BASE DE DATOS
-        # Buscamos si coincide con estudiante_id (numérico) O con no_control (string/num)
+        # 1. TRADUCIR EL IDENTIFICADOR USANDO LAS COLUMNAS REALES: estudiante_id o no_control
         cursor.execute("""
             SELECT estudiante_id FROM estudiante 
             WHERE estudiante_id = %s OR no_control = %s
@@ -197,7 +194,6 @@ def verificar_codigo_2fa():
         alumno_encontrado = cursor.fetchone()
 
         if not alumno_encontrado:
-            print(f"[DEBUG ASISTENCIA] Alumno no encontrado en BD para el identificador: {identificador_alumno}")
             return jsonify({"status": "error", "mensaje": "El alumno no está registrado en el sistema."}), 404
 
         estudiante_id_real = alumno_encontrado['estudiante_id']
@@ -211,8 +207,6 @@ def verificar_codigo_2fa():
 
         codigo_bd = str(clase['codigo_2fa']).strip()
 
-        print(f"[DEBUG ASISTENCIA] Comparando -> BD: '{codigo_bd}' VS Celular: '{codigo_ingresado}'")
-
         if codigo_bd != codigo_ingresado:
             return jsonify({"status": "error", "mensaje": "El código de asistencia es incorrecto."}), 400
 
@@ -220,8 +214,8 @@ def verificar_codigo_2fa():
         ahora = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
         cursor.execute("""
             INSERT INTO asistencia_clase (estudiante_id, clase_id, fecha, presente)
-            VALUES (%s, %s, %s, %s)
-        """, (estudiante_id_real, clase_id, ahora, 1))
+            VALUES (%s, %s, %s, 1)
+        """, (estudiante_id_real, clase_id, ahora))
         
         conexion.commit()
         print(f"[DEBUG ASISTENCIA] ¡Asistencia exitosa para Estudiante ID: {estudiante_id_real}!")
@@ -233,15 +227,14 @@ def verificar_codigo_2fa():
 
     except Exception as e:
         print("====== ERROR CRÍTICO EN VERIFICAR_CODIGO_2FA ======")
-        print(f"Tipo: {type(e).__name__} | Mensaje: {str(e)}")
         import traceback
         traceback.print_exc()
-        print("====================================================")
         return jsonify({"status": "error", "mensaje": f"Error interno: {str(e)}"}), 500
     finally:
         if cursor: cursor.close()
         if conexion: conexion.close()
 
+        
 # ============================================================
 # HISTORIAL DE ENTRADAS (huella)
 # ============================================================

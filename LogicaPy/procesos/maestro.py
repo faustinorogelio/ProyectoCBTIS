@@ -26,12 +26,11 @@ def registrar_ausentes_automatico():
     conexion = obtener_conexion()
     cursor = None
     try:
-        # Usamos dictionary=True para no confundirnos con los índices de las columnas
         cursor = conexion.cursor(dictionary=True)
         
-        # 1. Traemos las sesiones de hoy. Convertimos hora_fin a texto en SQL para evitar líos de tipos con Python
+        # 1. Buscamos las sesiones usando cl.id_grupo
         cursor.execute("""
-            SELECT cs.clase_id, cl.grupo, CAST(cs.hora_fin AS CHAR) as hora_fin_str
+            SELECT cs.clase_id, cl.id_grupo, CAST(cs.hora_fin AS CHAR) as hora_fin_str
             FROM clase_sesion cs
             JOIN clases cl ON cs.clase_id = cl.clase_id
             WHERE cs.dia = %s AND cs.hora_fin <= %s
@@ -40,21 +39,20 @@ def registrar_ausentes_automatico():
 
         for sesion in sesiones:
             clase_id = sesion['clase_id']
-            grupo_id = sesion['grupo']
+            grupo_id = sesion['id_grupo']
             
             if not grupo_id:
-                continue # Si la clase no tiene grupo asignado, nos saltamos la fila para evitar errores
+                continue 
 
-            # 2. Corregido: Buscamos en la tabla estudiante usando la columna 'grupo'
+            # 2. SEGURO: Buscamos en estudiante usando id_grupo, que es tu columna real
             cursor.execute(
-                "SELECT estudiante_id FROM estudiante WHERE grupo = %s", (grupo_id,)
+                "SELECT estudiante_id FROM estudiante WHERE id_grupo = %s", (grupo_id,)
             )
             alumnos = cursor.fetchall()
             
             for alumno in alumnos:
                 estudiante_id = alumno['estudiante_id']
                 
-                # 3. Verificamos si ya tiene asistencia marcada hoy (ya sea presente o ausente)
                 cursor.execute("""
                     SELECT 1 FROM asistencia_clase
                     WHERE estudiante_id = %s AND clase_id = %s AND DATE(fecha) = %s
@@ -62,28 +60,23 @@ def registrar_ausentes_automatico():
                 """, (estudiante_id, clase_id, hoy))
                 
                 if not cursor.fetchone():
-                    # 4. Si no tiene registro, le ponemos falta (presente = 0)
                     cursor.execute("""
                         INSERT INTO asistencia_clase (estudiante_id, clase_id, fecha, presente)
                         VALUES (%s, %s, %s, 0)
                     """, (estudiante_id, clase_id, ahora.strftime('%Y-%m-%d %H:%M:%S')))
         
         conexion.commit()
-        print("[JOB AUSENTES] Proceso ejecutado y guardado correctamente.")
+        print("[JOB AUSENTES] Ejecutado con éxito absoluto y columnas correctas.")
 
     except Exception as e:
-        # Atrapamos el error de manera segura para que el servidor NUNCA se caiga
-        print(f"====== ERRORE EN JOB AUSENTES ======")
+        print("====== ERROR EN JOB AUSENTES ======")
         print(f"Mensaje: {str(e)}")
         import traceback
         traceback.print_exc()
         print("=====================================")
     finally:
-        # Cierre estricto de recursos para liberar la memoria de Railway
-        if cursor: 
-            cursor.close()
-        if conexion: 
-            conexion.close()
+        if cursor: cursor.close()
+        if conexion: conexion.close()
 
 
 _scheduler = BackgroundScheduler()

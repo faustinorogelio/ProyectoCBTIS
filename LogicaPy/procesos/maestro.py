@@ -24,37 +24,67 @@ def registrar_ausentes_automatico():
     dia_hoy     = DIAS_MAP.get(ahora.weekday(), '')
 
     conexion = obtener_conexion()
+    cursor = None
     try:
-        with conexion.cursor() as cursor:
-            # Sesiones de hoy que ya terminaron
-            cursor.execute("""
-                SELECT cs.clase_id, cl.id_grupo, cs.hora_fin
-                FROM clase_sesion cs
-                JOIN clases cl ON cs.clase_id = cl.clase_id
-                WHERE cs.dia = %s AND cs.hora_fin <= %s
-            """, (dia_hoy, hora_actual))
-            sesiones = cursor.fetchall()
+        # Usamos dictionary=True para no confundirnos con los índices de las columnas
+        cursor = conexion.cursor(dictionary=True)
+        
+        # 1. Traemos las sesiones de hoy. Convertimos hora_fin a texto en SQL para evitar líos de tipos con Python
+        cursor.execute("""
+            SELECT cs.clase_id, cl.grupo, CAST(cs.hora_fin AS CHAR) as hora_fin_str
+            FROM clase_sesion cs
+            JOIN clases cl ON cs.clase_id = cl.clase_id
+            WHERE cs.dia = %s AND cs.hora_fin <= %s
+        """, (dia_hoy, hora_actual))
+        sesiones = cursor.fetchall()
 
-            for clase_id, id_grupo, hora_fin in sesiones:
-                cursor.execute(
-                    "SELECT estudiante_id FROM estudiante WHERE id_grupo = %s", (id_grupo,)
-                )
-                alumnos = cursor.fetchall()
-                for (estudiante_id,) in alumnos:
+        for sesion in sesiones:
+            clase_id = sesion['clase_id']
+            grupo_id = sesion['grupo']
+            
+            if not grupo_id:
+                continue # Si la clase no tiene grupo asignado, nos saltamos la fila para evitar errores
+
+            # 2. Corregido: Buscamos en la tabla estudiante usando la columna 'grupo'
+            cursor.execute(
+                "SELECT estudiante_id FROM estudiante WHERE grupo = %s", (grupo_id,)
+            )
+            alumnos = cursor.fetchall()
+            
+            for alumno in alumnos:
+                estudiante_id = alumno['estudiante_id']
+                
+                # 3. Verificamos si ya tiene asistencia marcada hoy (ya sea presente o ausente)
+                cursor.execute("""
+                    SELECT 1 FROM asistencia_clase
+                    WHERE estudiante_id = %s AND clase_id = %s AND DATE(fecha) = %s
+                    LIMIT 1
+                """, (estudiante_id, clase_id, hoy))
+                
+                if not cursor.fetchone():
+                    # 4. Si no tiene registro, le ponemos falta (presente = 0)
                     cursor.execute("""
-                        SELECT asistencia_id FROM asistencia_clase
-                        WHERE estudiante_id = %s AND clase_id = %s AND DATE(fecha) = %s
-                    """, (estudiante_id, clase_id, hoy))
-                    if not cursor.fetchone():
-                        cursor.execute("""
-                            INSERT INTO asistencia_clase (estudiante_id, clase_id, fecha, presente)
-                            VALUES (%s, %s, %s, 0)
-                        """, (estudiante_id, clase_id, ahora))
-            conexion.commit()
+                        INSERT INTO asistencia_clase (estudiante_id, clase_id, fecha, presente)
+                        VALUES (%s, %s, %s, 0)
+                    """, (estudiante_id, clase_id, ahora.strftime('%Y-%m-%d %H:%M:%S')))
+        
+        conexion.commit()
+        print("[JOB AUSENTES] Proceso ejecutado y guardado correctamente.")
+
     except Exception as e:
-        print(f"Error en job ausentes: {e}")
+        # Atrapamos el error de manera segura para que el servidor NUNCA se caiga
+        print(f"====== ERRORE EN JOB AUSENTES ======")
+        print(f"Mensaje: {str(e)}")
+        import traceback
+        traceback.print_exc()
+        print("=====================================")
     finally:
-        conexion.close()
+        # Cierre estricto de recursos para liberar la memoria de Railway
+        if cursor: 
+            cursor.close()
+        if conexion: 
+            conexion.close()
+
 
 _scheduler = BackgroundScheduler()
 _scheduler.add_job(registrar_ausentes_automatico, 'interval', minutes=1)

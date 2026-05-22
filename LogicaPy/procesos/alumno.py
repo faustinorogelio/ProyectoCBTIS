@@ -177,7 +177,7 @@ def verificar_codigo_2fa():
         cursor.execute("""
             SELECT id_estudiante 
             FROM estudiante 
-            WHERE id_estudiante = %s OR no_control = %s
+            WHERE estudiante_id = %s OR no_control = %s
         """, (identificador_alumno, identificador_alumno))
         alumno = cursor.fetchone()
 

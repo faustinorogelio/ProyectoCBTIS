@@ -153,72 +153,86 @@ def verificar_clase_activa(no_control):
         conexion.close()
 
 
-@api_bp.route('/api/verificar_codigo_2fa', methods=['POST'])
-def verificar_codigo_2fa():
-    conexion = obtener_conexion()
-    cursor = None
-    try:
-        datos = request.get_json() or {}
-        clase_id_front = datos.get('clase_id')
-        estudiante_id = datos.get('estudiante_id')
-        codigo_ingresado = str(datos.get('codigo', '')).strip()
-
-        # Validación de pre-vuelo: Si el front mandó basura o vacíos, frena aquí
-        if not estudiante_id or str(estudiante_id).lower() in ['nan', 'undefined', 'null']:
-            return jsonify({"status": "error", "mensaje": "ID de estudiante no válido o ausente."}), 400
-
-        cursor = conexion.cursor(dictionary=True)
-
-        # 1. BUSCAMOS LA CLASE ACTIVA REAL DEL ALUMNO USANDO 'estudiante_id' CORRECTAMENTE
-        cursor.execute("""
-            SELECT c.clase_id, c.codigo_2fa 
-            FROM clases c
-            JOIN estudiante e ON e.grupo = c.grupo
-            WHERE e.estudiante_id = %s AND c.codigo_2fa IS NOT NULL AND c.codigo_2fa != ''
-            LIMIT 1
-        """, (estudiante_id,))
-        clase_activa = cursor.fetchone()
-
-        # Mapeo de la clase a evaluar
-        if clase_activa:
-            clase_id = clase_activa['clase_id']
-            codigo_bd = str(clase_activa['codigo_2fa']).strip()
-        else:
-            # Fallback: Si no se encuentra por grupo, intenta con el ID directo que mandó el front
-            clase_id = clase_id_front
-            cursor.execute("SELECT codigo_2fa FROM clases WHERE clase_id = %s", (clase_id,))
-            clase_fallback = cursor.fetchone()
-            if not clase_fallback:
-                return jsonify({"status": "error", "mensaje": "No hay clases activas en este momento."}), 404
-            codigo_bd = str(clase_fallback['codigo_2fa']).strip()
-
-        # LOG DE MONITORIZACIÓN SEGURO
-        print(f"[DEBUG 2FA] Evaluando Clase ID: {clase_id} | BD: '{codigo_bd}' VS FRONT: '{codigo_ingresado}'")
-
-        # 2. COMPARACIÓN DE CÓDIGOS
-        if codigo_bd != codigo_ingresado: 
-            return jsonify({"status": "error", "mensaje": "El código de asistencia es incorrecto."}), 400
+@api_bp.route('/api/verificar_codigo_2fa', methods=['POST']) 
+def verificar_codigo_2fa(): 
+    conexion = obtener_conexion() 
+    cursor = None 
+    try: 
+        datos = request.get_json() or {} 
         
-        # 3. REGISTRO DE ASISTENCIA
-        ahora = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
-        cursor.execute("""
-            INSERT INTO asistencia_clase (estudiante_id, clase_id, fecha, presente)
-            VALUES (%s, %s, %s, %s)
-        """, (estudiante_id, clase_id, ahora, 1))
-        conexion.commit()
+        # 1. Recuperamos los datos crudos del JSON
+        clase_id_raw = datos.get('clase_id') 
+        estudiante_id_raw = datos.get('estudiante_id') 
+        codigo_ingresado_raw = datos.get('codigo') 
 
-        return jsonify({
-            "status":  "success",
-            "mensaje": "¡Asistencia registrada con éxito!"
-        }), 200
+        # 2. Forzamos la limpieza de valores basura que mande el frontend (NaN, null, undefined)
+        def forzar_entero(valor):
+            if valor is None or str(valor).lower() in ['nan', 'undefined', 'null', '']:
+                return None
+            try:
+                return int(float(valor))
+            except:
+                return None
 
-    except Exception as e:
-        print("====== ERROR EN VERIFICAR_CODIGO_2FA ======")
-        traceback.print_exc()
-        print("===========================================")
-        return jsonify({"status": "error", "mensaje": f"Error interno en base de datos: {str(e)}"}), 500
-    finally:
-        if cursor: cursor.close()
+        clase_id = forzar_entero(clase_id_raw)
+        estudiante_id = forzar_entero(estudiante_id_raw)
+        codigo_usuario = str(codigo_ingresado_raw or '').strip()
+
+        print(f"[DEBUG ASISTENCIA] Datos limpios procesados -> Estudiante: {estudiante_id}, Clase: {clase_id}, Codigo: '{codigo_usuario}'")
+
+        # Si los IDs esenciales faltan, detenemos el proceso con un mensaje claro
+        if not clase_id or not estudiante_id or not codigo_usuario:
+            return jsonify({
+                "status": "error", 
+                "mensaje": f"Parámetros inválidos recibidos. Estudiante: {estudiante_id_raw}, Clase: {clase_id_raw}"
+            }), 400
+
+        cursor = conexion.cursor(dictionary=True) 
+
+        # 3. Buscamos el token de la clase directamente con el clase_id
+        cursor.execute( 
+            "SELECT codigo_2fa FROM clases WHERE clase_id = %s",  
+            (clase_id,) 
+        ) 
+        clase = cursor.fetchone() 
+
+        if not clase:
+            print(f"[DEBUG ASISTENCIA] No existe la clase con ID: {clase_id}")
+            return jsonify({"status": "error", "mensaje": "La clase especificada no existe."}), 404
+
+        codigo_bd = str(clase['codigo_2fa']).strip() 
+
+        print(f"[DEBUG ASISTENCIA] Comparando -> BD: '{codigo_bd}' VS Celular: '{codigo_usuario}'")
+
+        if codigo_bd != codigo_usuario: 
+            return jsonify({"status": "error", "mensaje": "El código de asistencia es incorrecto."}), 400 
+
+        # 4. Hacemos el insert seguro con la estampa de tiempo
+        ahora = datetime.now().strftime('%Y-%m-%d %H:%M:%S') 
+        
+        cursor.execute(""" 
+            INSERT INTO asistencia_clase (estudiante_id, clase_id, fecha, presente)  
+            VALUES (%s, %s, %s, %s) 
+        """, (estudiante_id, clase_id, ahora, 1)) 
+        
+        conexion.commit() 
+        print("[DEBUG ASISTENCIA] ¡Asistencia guardada exitosamente en la BD!")
+
+        return jsonify({ 
+            "status":  "success", 
+            "mensaje": "¡Asistencia registrada con éxito!" 
+        }), 200 
+
+    except Exception as e: 
+        print("====== ERROR CRÍTICO EN VERIFICAR_CODIGO_2FA ======") 
+        # Forzamos a que imprima el error textualmente por si el traceback falla
+        print(f"Tipo de error: {type(e).__name__} | Mensaje: {str(e)}")
+        import traceback
+        traceback.print_exc() 
+        print("====================================================") 
+        return jsonify({"status": "error", "mensaje": f"Error interno en base de datos: {str(e)}"}), 500 
+    finally: 
+        if cursor: cursor.close() 
         if conexion: conexion.close()
 
 # ============================================================

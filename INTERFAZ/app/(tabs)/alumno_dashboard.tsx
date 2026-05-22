@@ -107,7 +107,10 @@ export default function DashboardAlumno() {
 
   // Mapeo seguro de parámetros de navegación
   const numControl   = Array.isArray(params.numControl)   ? params.numControl[0]   : params.numControl;
-  const estudianteId = Array.isArray(params.id) ? params.id[0] : (params.id || params.estudiante_id);
+  const rawId = Array.isArray(params.id) ? params.id[0] : params.id;
+  const estudianteId = (rawId && rawId !== 'undefined' && rawId !== 'null') 
+  ? rawId 
+  : undefined;
   const nombre           = (Array.isArray(params.nombre)           ? params.nombre[0]           : params.nombre)           || '';
   const apellido_paterno = (Array.isArray(params.apellido_paterno) ? params.apellido_paterno[0] : params.apellido_paterno) || (Array.isArray(params.ap_pat) ? params.ap_pat[0] : params.ap_pat) || '';
   const apellido_materno = (Array.isArray(params.apellido_materno) ? params.apellido_materno[0] : params.apellido_materno) || (Array.isArray(params.ap_mat) ? params.ap_mat[0] : params.ap_mat) || '';
@@ -206,15 +209,15 @@ export default function DashboardAlumno() {
         
         // 2. Redirección limpia pasando las variables locales seguras del Dashboard
         setTimeout(() => {
-          router.push({
-            pathname: '/opcionesAlumno/codigo_asistencia' as any,
-            params: {
-              estudiante_id: estudianteId || data.estudiante_id, // Si el login no lo mandó, lo tomamos del fallback del backend
-              clase_id:      data.clase_id,                      // El ID que retornó el validador de clase activa
-              nombre_alumno: nombreCompleto,                     // Evita el espacio en blanco "Hola, ." usando el string real
-              numControl:    numControl,                         // Pasamos el número de control limpio
-            }
-          });
+         router.push({
+  pathname: '/opcionesAlumno/codigo_asistencia' as any,
+  params: {
+    estudiante_id: data.estudiante_id,  // ← SIEMPRE del backend, no del param local
+    clase_id:      data.clase_id,
+    nombre_alumno: nombreCompleto,
+    numControl:    numControl,
+  }
+});
         }, 1200);
 
       } else if (respuesta.status === 404 || data.status === "sin_clase") {

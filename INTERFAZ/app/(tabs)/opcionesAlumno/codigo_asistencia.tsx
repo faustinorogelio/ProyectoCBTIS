@@ -33,73 +33,82 @@ export default function CodigoAsistencia() {
   const inputBorder = isDark ? '#2A1A1E' : '#E8E4E0';
 
   const manejarEnvioCodigo = async () => {
-    // CORRECCIÓN: Validación exacta de 4 dígitos para hacer match con el token del maestro
-    if (!codigo.trim() || codigo.trim().length !== 4) {
-      Alert.alert("Código Inválido", "Por favor ingresa el código exacto de 4 dígitos proporcionado por el profesor.");
+  if (!codigo.trim() || codigo.trim().length !== 4) {
+    Alert.alert("Código Inválido", "Por favor ingresa el código exacto de 4 dígitos proporcionado por el profesor.");
+    return;
+  }
+
+  // Validación de seguridad para impedir el envío si las variables de sesión se perdieron
+  if (!estudianteId || String(estudianteId) === 'NaN' || String(estudianteId) === 'undefined') {
+    Alert.alert("Error de Sesión", "No se pudo recuperar tu identificador de estudiante. Reingresa al Dashboard.");
+    return;
+  }
+
+  if (!claseId || String(claseId) === 'NaN' || String(claseId) === 'undefined') {
+    Alert.alert("Error de Clase", "No se detectó el identificador de la clase.");
+    return;
+  }
+
+  setEnviando(true);
+  try {
+    const respuesta = await fetch('https://proyectocbtis-production.up.railway.app/api/verificar_codigo_2fa', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        // Convertimos de forma segura garantizando que sea un número válido
+        estudiante_id: Number(estudianteId), 
+        clase_id: Number(claseId),           
+        codigo: codigo.trim()
+      })
+    });
+
+    const textoRespuesta = await respuesta.text();
+    
+    let data;
+    try {
+      data = JSON.parse(textoRespuesta);
+    } catch (e) {
+      Alert.alert(
+        "Error de Formato Servidor",
+        `Código HTTP: ${respuesta.status}\n\nRespuesta cruda:\n${textoRespuesta.substring(0, 200)}`
+      );
+      setEnviando(false);
       return;
     }
 
-    setEnviando(true);
-    try {
-      const respuesta = await fetch('https://proyectocbtis-production.up.railway.app/api/verificar_codigo_2fa', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          estudiante_id: parseInt(String(estudianteId)), // Aseguramos tipo entero para la BD
-          clase_id: parseInt(String(claseId)),           // Aseguramos tipo entero para la BD
-          codigo: codigo.trim()
-        })
-      });
-
-      const textoRespuesta = await respuesta.text();
-      
-      let data;
-      try {
-        data = JSON.parse(textoRespuesta);
-      } catch (e) {
-        Alert.alert(
-          "Error de Formato Servidor",
-          `Código HTTP: ${respuesta.status}\n\nRespuesta cruda del servidor:\n${textoRespuesta.substring(0, 200)}`
-        );
-        setEnviando(false);
-        return;
-      }
-
-      if (respuesta.ok || data.status === "success") {
-        Alert.alert("¡Éxito!", data.mensaje || "Asistencia registrada correctamente.", [
-          { 
-            text: "Volver al Inicio", 
-            onPress: () => {
-              // CORRECCIÓN: Cerramos esta vista modal y regresamos de forma nativa al árbol de navegación
-              if (router.canGoBack()) {
-                router.back();
-              } else {
-                router.replace({
-                  pathname: '/(tabs)/alumno_dashboard',
-                  params: { numControl: numControl }
-                });
-              }
-            } 
-          }
-        ]);
-      } else {
-        Alert.alert(
-          "Validación Fallida", 
-          data.mensaje || `El servidor rechazó la solicitud con código ${respuesta.status}`,
-          [{ text: "Intentar de nuevo", style: "default" }]
-        );
-      }
-    } catch (error: any) {
-      console.error("Error en petición 2fa:", error);
+    if (respuesta.ok || data.status === "success") {
+      Alert.alert("¡Éxito!", data.mensaje || "Asistencia registrada correctamente.", [
+        { 
+          text: "Volver al Inicio", 
+          onPress: () => {
+            if (router.canGoBack()) {
+              router.back();
+            } else {
+              router.replace({
+                pathname: '/(tabs)/alumno_dashboard',
+                params: { numControl: numControl, id: estudianteId } // Mandamos tanto numControl como id
+              });
+            }
+          } 
+        }
+      ]);
+    } else {
       Alert.alert(
-        "Error de Red / Conexión", 
-        error.message || "No se pudo establecer conexión con el servidor central de Railway."
+        "Validación Fallida", 
+        data.mensaje || `El servidor rechazó la solicitud con código ${respuesta.status}`,
+        [{ text: "Intentar de nuevo", style: "default" }]
       );
-    } finally {
-      setEnviando(false);
     }
-  };
-
+  } catch (error: any) {
+    console.error("Error en petición 2fa:", error);
+    Alert.alert(
+      "Error de Red / Conexión", 
+      error.message || "No se pudo establecer conexión con el servidor central de Railway."
+    );
+  } finally {
+    setEnviando(false);
+  }
+};
   return (
     <KeyboardAvoidingView 
       behavior={Platform.OS === 'ios' ? 'padding' : 'height'} 

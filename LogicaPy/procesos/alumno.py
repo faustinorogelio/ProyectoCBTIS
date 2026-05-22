@@ -167,10 +167,11 @@ def verificar_codigo_2fa():
         codigo_ingresado = str(datos.get('codigo', '')).strip()
 
         def limpiar_numero(valor):
-            if valor is None or str(valor).lower() in ['nan', 'undefined', 'null', '']:
+    # Agregamos 'nan' a la lista negra de strings inválidos
+            if valor is None or str(valor).lower() in ['nan', 'undefined', 'null', '', 'none']:
                 return None
             try:
-                # Si viene como flotante o string "12.0", lo vuelve entero de forma segura
+                # Se remueven espacios y se forza la conversión a entero de forma segura
                 return int(float(str(valor).strip()))
             except:
                 return str(valor).strip()

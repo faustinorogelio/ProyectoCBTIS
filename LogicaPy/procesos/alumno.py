@@ -171,8 +171,15 @@ def verificar_codigo_2fa():
 
         )
         clase = cursor.fetchone()
-        if str(clase['codigo_2fa']).strip() != str(codigo_ingresado).strip():
+        codigo_bd = str(clase['codigo_2fa']).strip()
+        codigo_usuario = str(codigo_ingresado).strip()
+
+        # LOG DE MONITOREO (Revisa tu consola de Railway para ver qué caracteres hay)
+        print(f"[DEBUG COMPARACIÓN] BD: '{codigo_bd}' (Largo: {len(codigo_bd)}) VS FRONT: '{codigo_usuario}' (Largo: {len(codigo_usuario)})")
+
+        if codigo_bd != codigo_usuario: 
             return jsonify({"status": "error", "mensaje": "El código de asistencia es incorrecto."}), 400
+        
         ahora = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
         cursor.execute("""
 

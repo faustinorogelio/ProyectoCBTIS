@@ -163,44 +163,41 @@ def verificar_codigo_2fa():
         estudiante_id = datos.get('estudiante_id')
         codigo_ingresado = str(datos.get('codigo', '')).strip()
 
+        # Validación de pre-vuelo: Si el front mandó basura o vacíos, frena aquí
+        if not estudiante_id or str(estudiante_id).lower() in ['nan', 'undefined', 'null']:
+            return jsonify({"status": "error", "mensaje": "ID de estudiante no válido o ausente."}), 400
+
         cursor = conexion.cursor(dictionary=True)
 
-        # 1. EN LUGAR DE CONFIAR EN EL CLASE_ID DEL FRONT, BUSCAMOS LA CLASE ACTIVA REAL DEL ALUMNO
-        # Buscamos la clase de su grupo que tenga un código activo en este momento
+        # 1. BUSCAMOS LA CLASE ACTIVA REAL DEL ALUMNO USANDO 'estudiante_id' CORRECTAMENTE
         cursor.execute("""
             SELECT c.clase_id, c.codigo_2fa 
             FROM clases c
             JOIN estudiante e ON e.grupo = c.grupo
-            WHERE e.id_estudiante = %s AND c.codigo_2fa IS NOT NULL AND c.codigo_2fa != ''
+            WHERE e.estudiante_id = %s AND c.codigo_2fa IS NOT NULL AND c.codigo_2fa != ''
             LIMIT 1
         """, (estudiante_id,))
         clase_activa = cursor.fetchone()
 
-        # Si encontramos una clase activa por horario/grupo en el backend, usamos esa. 
-        # Si no, usamos la que mandó el front como plan de respaldo (fallback).
+        # Mapeo de la clase a evaluar
         if clase_activa:
             clase_id = clase_activa['clase_id']
             codigo_bd = str(clase_activa['codigo_2fa']).strip()
-            print(f"[DEBUG 2FA] Clase activa detectada en BD por Grupo: {clase_id}")
         else:
+            # Fallback: Si no se encuentra por grupo, intenta con el ID directo que mandó el front
             clase_id = clase_id_front
-            # Intentar buscar por el ID que mandó el front si no se detectó por grupo
             cursor.execute("SELECT codigo_2fa FROM clases WHERE clase_id = %s", (clase_id,))
             clase_fallback = cursor.fetchone()
             if not clase_fallback:
-                return jsonify({"status": "error", "mensaje": "No se encontró ninguna clase activa para tu grupo."}), 404
+                return jsonify({"status": "error", "mensaje": "No hay clases activas en este momento."}), 404
             codigo_bd = str(clase_fallback['codigo_2fa']).strip()
-            print(f"[DEBUG 2FA] Usando clase_id de respaldo del Front: {clase_id}")
 
-        # LOG DE MONITOREO DE CARACTERES
-        print(f"[DEBUG COMPARACIÓN] Clase Evaluada ID: {clase_id} -> BD: '{codigo_bd}' (Largo: {len(codigo_bd)}) VS FRONT: '{codigo_ingresado}' (Largo: {len(codigo_ingresado)})")
+        # LOG DE MONITORIZACIÓN SEGURO
+        print(f"[DEBUG 2FA] Evaluando Clase ID: {clase_id} | BD: '{codigo_bd}' VS FRONT: '{codigo_ingresado}'")
 
-        # 2. COMPARACIÓN CONTROLADA
+        # 2. COMPARACIÓN DE CÓDIGOS
         if codigo_bd != codigo_ingresado: 
-            return jsonify({
-                "status": "error", 
-                "mensaje": f"El código es incorrecto para la clase evaluada."
-            }), 400
+            return jsonify({"status": "error", "mensaje": "El código de asistencia es incorrecto."}), 400
         
         # 3. REGISTRO DE ASISTENCIA
         ahora = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
@@ -223,7 +220,6 @@ def verificar_codigo_2fa():
     finally:
         if cursor: cursor.close()
         if conexion: conexion.close()
-
 
 # ============================================================
 # HISTORIAL DE ENTRADAS (huella)

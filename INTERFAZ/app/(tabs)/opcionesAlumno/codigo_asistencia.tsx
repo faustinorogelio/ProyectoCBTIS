@@ -38,7 +38,8 @@ export default function CodigoAsistencia() {
     return;
   }
   console.log(estudianteId)
-  console.log("Hola")
+  console.log(claseId)
+  console.log(codigo)
   // Validación de seguridad para impedir el envío si las variables de sesión se perdieron
   if (!estudianteId || String(estudianteId) === 'NaN' || String(estudianteId) === 'undefined') {
     Alert.alert("Error de Sesión", "No se pudo recuperar tu identificador de estudiante. Reingresa al Dashboard.");
@@ -56,8 +57,7 @@ export default function CodigoAsistencia() {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        // Convertimos de forma segura garantizando que sea un número válido
-        estudiante_id: Number(estudianteId), 
+        estudiante_id: Number(estudianteId), // Aseguramos conversión limpia a número entero
         clase_id: Number(claseId),           
         codigo: codigo.trim()
       })

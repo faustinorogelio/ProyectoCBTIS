@@ -209,16 +209,17 @@ export default function DashboardAlumno() {
         
         // 2. Redirección limpia pasando las variables locales seguras del Dashboard
         setTimeout(() => {
-         router.push({
-  pathname: '/opcionesAlumno/codigo_asistencia' as any,
-  params: {
-    estudiante_id: data.estudiante_id,  // ← SIEMPRE del backend, no del param local
-    clase_id:      data.clase_id,
-    nombre_alumno: nombreCompleto,
-    numControl:    numControl,
-  }
-});
-        }, 1200);
+  router.push({
+    pathname: '/opcionesAlumno/codigo_asistencia' as any,
+    params: {
+      // Intenta usar lo que devuelva el backend; si no viene, usa el estudianteId local seguro
+      estudiante_id: data.estudiante_id || estudianteId,  
+      clase_id:      data.clase_id,
+      nombre_alumno: nombreCompleto,
+      numControl:    numControl,
+    }
+  });
+}, 1200);
 
       } else if (respuesta.status === 404 || data.status === "sin_clase") {
         mostrarPopup(

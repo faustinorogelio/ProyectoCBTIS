@@ -51,7 +51,7 @@ export default function CodigoAsistencia() {
 
   setEnviando(true);
   try {
-    const respuesta = await fetch('https://proyectocbtis-production.up.railway.app/api/verificar_codigo_2fa/${estudianteId}', {
+    const respuesta = await fetch('https://proyectocbtis-production.up.railway.app/api/verificar_codigo_2fa', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -118,7 +118,7 @@ export default function CodigoAsistencia() {
         <Text style={styles.icon}>🔐</Text>
         <Text style={[styles.title, { color: text }]}>Validación de Presencia</Text>
         <Text style={[styles.subtitle, { color: textMuted }]}>
-          Hola, <Text style={{ fontWeight: '700' }}>{nombreAlumno}</Text> Introduce el código de pase de lista dinámico que se muestra en la pantalla del profesor.
+          Hola, <Text style={{ fontWeight: '700' }}>{nombreAlumno}{estudianteId}</Text> Introduce el código de pase de lista dinámico que se muestra en la pantalla del profesor.
         </Text>
 
         <TextInput

@@ -51,7 +51,7 @@ export default function CodigoAsistencia() {
 
   setEnviando(true);
   try {
-    const respuesta = await fetch('https://proyectocbtis-production.up.railway.app/api/verificar_codigo_2fa', {
+    const respuesta = await fetch('https://proyectocbtis-production.up.railway.app/api/verificar_codigo_2fa/${estudianteId}', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({

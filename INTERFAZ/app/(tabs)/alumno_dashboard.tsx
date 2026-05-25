@@ -192,6 +192,8 @@ export default function DashboardAlumno() {
 
   // ── CORRECCIÓN CRÍTICA DE REGISTRO Y MAPEO DE VARIABLES ──
   const manejarRegistroAsistenciaManual = async () => {
+
+    console.log(estudianteId)
     if (!numControl) {
       mostrarPopup('error', 'Sin identificación', 'No se detectó el número de control del alumno.');
       return;

@@ -37,7 +37,8 @@ export default function CodigoAsistencia() {
     Alert.alert("Código Inválido", "Por favor ingresa el código exacto de 4 dígitos proporcionado por el profesor.");
     return;
   }
-
+  console.log(estudianteId)
+  console.log("Hola")
   // Validación de seguridad para impedir el envío si las variables de sesión se perdieron
   if (!estudianteId || String(estudianteId) === 'NaN' || String(estudianteId) === 'undefined') {
     Alert.alert("Error de Sesión", "No se pudo recuperar tu identificador de estudiante. Reingresa al Dashboard.");

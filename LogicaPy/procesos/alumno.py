@@ -396,17 +396,19 @@ def obtener_horario(no_control):
 # ============================================================
 # REGISTRO HUELLA
 # ============================================================
-@api_bp.route('/api/asistencia/huella_directa', methods=['GET','POST'])
+@api_bp.route('/api/asistencia/huella_directa', methods=['POST'], strict_slashes=False)
 def registrar_asistencia_huella():
     datos = request.get_json(silent=True)
     if not datos:
         return jsonify({"status": "error", "mensaje": "Datos no recibidos"}), 400
 
+    # 🛠️ Tu truco técnico: el ID que manda el sensor es directamente el estudiante_id
     id_alumno_sensor = datos.get("huella_id") 
 
     conexion = obtener_conexion()
     try:
         with conexion.cursor() as cursor:
+            # Buscamos al alumno usando directamente su ID
             cursor.execute("SELECT estudiante_id, nombre, push_token FROM estudiante WHERE estudiante_id = %s", (id_alumno_sensor,))
             alumno = cursor.fetchone()
 
@@ -414,9 +416,10 @@ def registrar_asistencia_huella():
                 return jsonify({"status": "error", "mensaje": "Alumno no encontrado"}), 404
 
             est_id, nombre, token_alumno = alumno
-            ahora    = datetime.now()
+            ahora = datetime.now()
             hora_msg = ahora.strftime('%I:%M %p')
 
+            # Lógica de detección de Entrada / Salida
             sql_buscar_abierta = """
                 SELECT entrada_id FROM entrada_huella 
                 WHERE estudiante_id = %s AND hora_salida IS NULL 
@@ -429,36 +432,46 @@ def registrar_asistencia_huella():
                 id_registro = registro_abierto[0]
                 cursor.execute("UPDATE entrada_huella SET hora_salida = %s WHERE entrada_id = %s", (ahora, id_registro))
                 cursor.execute("UPDATE estudiante SET enLaEscuela = 0 WHERE estudiante_id = %s", (est_id,))
-                texto_tipo   = "Salida"
+                texto_tipo = "Salida"
                 cuerpo_notif = f"{nombre} ha registrado su SALIDA a las {hora_msg}."
             else:
                 cursor.execute("INSERT INTO entrada_huella (estudiante_id, hora_entrada) VALUES (%s, %s)", (est_id, ahora))
                 cursor.execute("UPDATE estudiante SET enLaEscuela = 1 WHERE estudiante_id = %s", (est_id,))
-                texto_tipo   = "Entrada"
+                texto_tipo = "Entrada"
                 cuerpo_notif = f"{nombre} ha registrado su ENTRADA a las {hora_msg}."
 
-            if token_alumno:
-                enviar_push(token_alumno, f"Aviso de {texto_tipo}", cuerpo_notif)
-                cursor.execute(
-                    "INSERT INTO notificaciones (estudiante_id, titulo, cuerpo, fecha) VALUES (%s, %s, %s, %s)",
-                    (est_id, f"Aviso de {texto_tipo}", cuerpo_notif, ahora)
-                )
+            titulo_aviso = f"Aviso de {texto_tipo}"
+
+            # 📱 El envío de la Push al cel ahora es OPCIONAL y está aislado para que no rompa nada
+            if token_alumno and str(token_alumno).strip() != "" and token_alumno != "None":
+                try:
+                    enviar_push(token_alumno, titulo_aviso, cuerpo_notif)
+                except Exception as push_err:
+                    print(f"[WARN] No se pudo enviar la notificación push: {push_err}")
+
+            # 💾 ¡LA CLAVE DE LA SOLUCIÓN! 
+            # Sacamos la inyección del historial de notificaciones fuera del IF.
+            # Ahora MySQL la guardará para TODOS los alumnos pase lo que pase con su celular.
+            cursor.execute(
+                "INSERT INTO notificaciones (estudiante_id, titulo, cuerpo, fecha) VALUES (%s, %s, %s, %s)",
+                (est_id, titulo_aviso, cuerpo_notif, ahora)
+            )
 
             conexion.commit()
+            
             return jsonify({
-                "status":       "ok",
-                "mensaje":      f"{texto_tipo} para {nombre}",
+                "status": "ok",
+                "mensaje": f"{texto_tipo} para {nombre}",
                 "estudiante_id": est_id,
-                "hora":         ahora.strftime('%H:%M:%S'),
-                "enLaEscuela":  1 if not registro_abierto else 0
+                "hora": ahora.strftime('%H:%M:%S'),
+                "enLaEscuela": 1 if not registro_abierto else 0
             }), 200
 
     except Exception as e:
-        if conexion: conexion.rollback()
-        print(f"Error en huella_directa: {e}")
+        print(f"Error en /api/asistencia/huella_directa: {e}")
         return jsonify({"status": "error", "mensaje": str(e)}), 500
     finally:
-        if conexion: conexion.close()
+        conexion.close()
 
 
 # ============================================================

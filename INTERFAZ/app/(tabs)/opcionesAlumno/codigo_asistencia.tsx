@@ -5,6 +5,7 @@ import {
 } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 
+// ── TYPES Y CONFIGURACIÓN PARA EL POPUP PERSONALIZADO ──
 type PopupTipo = 'exito' | 'error' | null;
 
 interface PopupConfig {
@@ -23,42 +24,43 @@ export default function CodigoAsistencia() {
   const params = useLocalSearchParams();
   const router = useRouter();
 
-  // Estados del formulario
+  // Estados locales para el formulario
   const [codigo, setCodigo] = useState('');
   const [enviando, setEnviando] = useState(false);
 
-  // Estados de control para el Popup personalizado
+  // Estados de control para el Popup de la UI
   const [popup, setPopup] = useState<PopupConfig | null>(null);
   const barraAnim = useRef(new Animated.Value(1)).current;
   const tiempoRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  // Estados persistentes contra re-renders
+  // 🛡️ ESTADOS PERSISTENTES DE RENDERIZADO
   const [idEstudianteSeguro, setIdEstudianteSeguro] = useState<string>('');
   const [claseIdSeguro, setClaseIdSeguro] = useState<string>('');
   const [nombreAlumnoSeguro, setNombreAlumnoSeguro] = useState<string>('');
   const [numControlSeguro, setNumControlSeguro] = useState<string>('');
 
-  // Captura inicial de parámetros
+  // 🔎 EFECTO CAPTURADOR CENTRAL
   useEffect(() => {
     const idDetectado = params.estudiante_id || (params as any).id;
     if (idDetectado && String(idDetectado) !== 'undefined' && String(idDetectado) !== 'NaN') {
       setIdEstudianteSeguro(String(idDetectado));
     }
+
     if (params.clase_id) setClaseIdSeguro(String(params.clase_id));
     if (params.nombre_alumno) setNombreAlumnoSeguro(String(params.nombre_alumno));
     if (params.numControl) setNumControlSeguro(String(params.numControl));
   }, [params]);
 
-  // Limpieza de temporizadores al desmontar
+  // Limpieza del temporizador si el componente se desmonta antes
   useEffect(() => {
     return () => { if (tiempoRef.current) clearTimeout(tiempoRef.current); };
   }, []);
 
-  // Función para disparar el Popup estilizado
+  // ── FUNCIÓN DISPARADORA DEL POPUP ESTILIZADO ──
   const mostrarNotificacionUI = (tipo: PopupTipo, titulo: string, mensaje: string, alCerrar?: () => void) => {
     setPopup({ tipo, titulo, mensaje });
     
-    // Animación de la barra de progreso (3 segundos)
+    // Animación de llenado/vaciado de la barra (3 segundos)
     barraAnim.setValue(1);
     Animated.timing(barraAnim, {
       toValue: 0,
@@ -74,7 +76,7 @@ export default function CodigoAsistencia() {
     }, 3000);
   };
 
-  // Paleta de colores coordinada con tu Dashboard
+  // Colores del tema adaptados a tu diseño
   const isDark = scheme === 'dark';
   const bg = isDark ? '#121212' : '#FDFCFB';
   const card = isDark ? '#1E1014' : '#FFFFFF';
@@ -85,38 +87,49 @@ export default function CodigoAsistencia() {
 
   const manejarEnvioCodigo = async () => {
     if (!codigo.trim() || codigo.trim().length !== 4) {
-      mostrarNotificacionUI('error', 'Código incompleto', 'Ingresa los 4 dígitos del código.');
+      mostrarNotificacionUI("error", "Código Inválido", "Por favor ingresa los 4 dígitos exactos del código.");
       return;
     }
 
-    if (!idEstudianteSeguro) {
-      mostrarNotificacionUI('error', 'Sesión inválida', 'No se detectó tu ID de estudiante.');
+    if (!idEstudianteSeguro || idEstudianteSeguro === '') {
+      mostrarNotificacionUI("error", "Error de Sesión", "No se recuperó tu ID de forma segura. Reingresa al Dashboard.");
+      return;
+    }
+
+    if (!claseIdSeguro || claseIdSeguro === '') {
+      mostrarNotificacionUI("error", "Error de Clase", "No se detectó el identificador de la clase activa.");
       return;
     }
 
     setEnviando(true);
     try {
+      // Petición segura con '/' final para mitigar redireccionamientos y bugs de contenido mixto
       const respuesta = await fetch('https://proyectocbtis-production.up.railway.app/api/verificar_codigo_2fa/', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          estudiante_id: Number(idEstudianteSeguro),
+          estudiante_id: Number(idEstudianteSeguro), 
           clase_id: Number(claseIdSeguro),           
           codigo: codigo.trim()
         })
       });
 
+      console.log(`[DEBUG API] Código de estado HTTP recibido: ${respuesta.status}`);
       const textoRespuesta = await respuesta.text();
+      
       let data;
       try { data = JSON.parse(textoRespuesta); } catch (e) { data = {}; }
 
+      // ─── NUEVA VALIDACIÓN DIRECTA POR CÓDIGO HTTP SIN ALERTAS NATIVAS ───
       if (respuesta.status === 200) {
-        // Redirección suave al Dashboard tras terminar la animación del popup exitoso
+        console.log("[DEBUG FLUJO] Entró con éxito al bloque HTTP 200");
+        
         mostrarNotificacionUI(
-          'exito', 
-          '¡Asistencia Registrada!', 
-          data.mensaje || 'Tu asistencia ha sido guardada.',
+          "exito",
+          "¡Asistencia Registrada!",
+          data.mensaje || "Tu asistencia ha sido guardada correctamente.",
           () => {
+            // El callback se ejecuta automáticamente tras terminar la animación del Popup
             if (router.canGoBack()) {
               router.back();
             } else {
@@ -127,15 +140,18 @@ export default function CodigoAsistencia() {
             }
           }
         );
-      } else {
+      } 
+      else {
+        console.log(`[DEBUG FLUJO] Entró al bloque de error. Código: ${respuesta.status}`);
         mostrarNotificacionUI(
-          'error', 
-          'Código Incorrecto', 
-          data.mensaje || 'El código no coincide con la pantalla del profesor.'
+          "error",
+          "Código Incorrecto",
+          data.mensaje || "El código es incorrecto o la sesión expiró."
         );
       }
-    } catch (error) {
-      mostrarNotificacionUI('error', 'Error de red', 'No se pudo conectar con el servidor central.');
+    } catch (error: any) {
+      console.error("Error en petición 2fa:", error);
+      mostrarNotificacionUI("error", "Error de Conexión", "No se pudo establecer comunicación con el servidor.");
     } finally {
       setEnviando(false);
     }
@@ -146,7 +162,7 @@ export default function CodigoAsistencia() {
       behavior={Platform.OS === 'ios' ? 'padding' : 'height'} 
       style={[styles.container, { backgroundColor: bg }]}
     >
-      {/* ── POPUP FLOTANTE DINÁMICO E INTEGRADO EN LA UI ── */}
+      {/* ── MODAL POPUP INTEGRADO COMPLETAMENTE EN LA UI ── */}
       {popup && popup.tipo && (
         <Modal transparent animationType="fade" visible={!!popup}>
           <View style={styles.popupOverlay}>
@@ -172,12 +188,12 @@ export default function CodigoAsistencia() {
         </Modal>
       )}
 
-      {/* ── CARD PRINCIPAL DEL FORMULARIO ── */}
+      {/* ── VISTA PRINCIPAL DEL FORMULARIO ── */}
       <View style={[styles.card, { backgroundColor: card, borderColor: inputBorder }]}>
         <Text style={styles.icon}>🔐</Text>
         <Text style={[styles.title, { color: text }]}>Validación de Presencia</Text>
         <Text style={[styles.subtitle, { color: textMuted }]}>
-          Hola, <Text style={{ fontWeight: '700' }}>{nombreAlumnoSeguro || 'Estudiante'}</Text>. Introduce el código dinámico de 4 dígitos.
+          Hola, <Text style={{ fontWeight: '700' }}>{nombreAlumnoSeguro || 'Estudiante'}</Text>. Introduce el código de pase de lista dinámico que se muestra en la pantalla del profesor.
         </Text>
 
         <TextInput
@@ -223,14 +239,14 @@ const styles = StyleSheet.create({
   icon: { fontSize: 40, marginBottom: 8 },
   title: { fontSize: 20, fontWeight: '900', fontStyle: 'italic', textAlign: 'center' },
   subtitle: { fontSize: 13, textAlign: 'center', lineHeight: 20, paddingHorizontal: 10 },
-  input: { width: '100%', height: 55, borderWidth: 1.5, borderRadius: 12, fontSize: 24, fontWeight: '700', textAlign: 'center', letterSpacing: 6, marginTop: 10 },
-  btnEnviar: { width: '100%', paddingVertical: 16, borderRadius: 12, alignItems: 'center', justifyContent: 'center', marginTop: 10, shadowColor: '#000', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.1, shadowRadius: 4, elevation: 3 },
+  input: { width: '100%', height: 55, borderWidth: 1.5, borderRadius: 12, fontSize: 22, fontWeight: '700', textAlign: 'center', letterSpacing: 6, marginTop: 10 },
+  btnEnviar: { width: '100%', height: 50, borderRadius: 12, justifyContent: 'center', alignItems: 'center', marginTop: 10 },
   btnTexto: { color: '#FFFFFF', fontSize: 12, fontWeight: '800', letterSpacing: 1.5 },
-  btnCancelar: { width: '100%', paddingVertical: 12, alignItems: 'center', marginTop: 4 },
-  btnCancelarTexto: { fontSize: 11, fontWeight: '700', letterSpacing: 2 },
-  
-  // Estilos del Popup Integrado
-  popupOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.4)', justifyContent: 'flex-end', padding: 16, paddingBottom: 40 },
+  btnCancelar: { marginTop: 8, padding: 10 },
+  btnCancelarTexto: { fontSize: 11, fontWeight: '700', letterSpacing: 1 },
+
+  // Estilos del Popup Flotante de UI
+  popupOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'flex-end', padding: 16, paddingBottom: 40 },
   popupBox: { borderRadius: 16, borderWidth: 1.5, overflow: 'hidden' },
   popupBarra: { height: 4 },
   popupContent: { flexDirection: 'row', alignItems: 'flex-start', padding: 18, gap: 14 },

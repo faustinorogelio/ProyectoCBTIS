@@ -190,7 +190,6 @@ export default function DashboardAlumno() {
     }
   };
 
-  // ── CORRECCIÓN CRÍTICA DE REGISTRO Y MAPEO DE VARIABLES ──
   const manejarRegistroAsistenciaManual = async () => {
 
     console.log(estudianteId)
@@ -207,24 +206,18 @@ export default function DashboardAlumno() {
       const data = await respuesta.json();
 
       if (respuesta.ok && data.status === "success") {
-        // 1. Mostramos popup informativo de que hay una sesión disponible
-        mostrarPopup('exito', 'Clase Detectada', `Se encontró sesión activa para ${data.nombre_clase || 'tu materia'}. Redirigiendo...`);
-        
-        // 2. Redirección limpia pasando las variables locales seguras del Dashboard
-        setTimeout(() => {
-  router.push({
-    pathname: '/opcionesAlumno/codigo_asistencia' as any,
-    params: {
-      // Intenta usar lo que devuelva el backend; si no viene, usa el estudianteId local seguro
-      estudiante_id: data.estudiante_id || estudianteId,  
-      clase_id:      data.clase_id,
-      nombre_alumno: nombreCompleto,
-      numControl:    numControl,
-    }
-  });
-}, 1200);
+        // Solo redirigir — sin popup de asistencia guardada (eso va en codigo_asistencia)
+        router.push({
+          pathname: '/opcionesAlumno/codigo_asistencia' as any,
+          params: {
+            estudiante_id: data.estudiante_id || estudianteId,
+            clase_id:      data.clase_id,
+            nombre_alumno: nombreCompleto,
+            numControl:    numControl,
+          }
+        });
 
-      } else if (respuesta.status === 404 || data.status === "sin_clase") {
+      } else if (respuesta.status === 404 || data.status === "sin_clase" || respuesta.status === 400) {
         mostrarPopup(
           'aviso',
           'No hay clase activa',

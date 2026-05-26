@@ -223,7 +223,21 @@ def verificar_codigo_2fa():
         if codigo_bd != codigo_ingresado:
             return jsonify({"status": "error", "mensaje": "El código de asistencia es incorrecto."}), 400
 
-        # 3. REGISTRO DE ASISTENCIA
+        # 3. VERIFICAR DUPLICADO
+        hoy = datetime.now().date()
+        cursor.execute("""
+            SELECT asistencia_id FROM asistencia_clase
+            WHERE estudiante_id = %s AND clase_id = %s AND DATE(fecha) = %s
+        """, (estudiante_id_real, clase_id, hoy))
+        ya_existe = cursor.fetchone()
+
+        if ya_existe:
+            return jsonify({
+                "status":  "success",
+                "mensaje": "Tu asistencia ya fue registrada anteriormente para esta clase."
+            }), 200
+
+        # 4. REGISTRO DE ASISTENCIA
         ahora = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
         cursor.execute("""
             INSERT INTO asistencia_clase (estudiante_id, clase_id, fecha, presente)

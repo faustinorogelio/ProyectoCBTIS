@@ -143,6 +143,8 @@ export default function Asistencias() {
                   a.clase_id === clase_id ? { ...a, estado: 'Presente' } : a
                 ));
                 Alert.alert('✅ Listo', data.mensaje || 'Todos marcados como Presente.');
+              } else if (resp.status === 409) {
+                Alert.alert('⚠️ Ya cancelada', data.mensaje || 'Ya cancelaste esta clase hoy.');
               } else {
                 Alert.alert('Error', data.mensaje || 'No se pudo completar la operación.');
               }

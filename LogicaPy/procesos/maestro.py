@@ -6,7 +6,7 @@ from apscheduler.schedulers.background import BackgroundScheduler
 import io
 import openpyxl
 from openpyxl.styles import Font, PatternFill, Alignment
-import random 
+import random
 import string
 
 
@@ -77,7 +77,7 @@ def obtener_grupos_maestro(maestro_id):
                     c.materia,
                     COALESCE((
                         SELECT GROUP_CONCAT(
-                            CONCAT(cs.dia, ' ', DATE_FORMAT(cs.hora_inicio, '%H:%i'), '-', DATE_FORMAT(cs.hora_fin, '%H:%i')) 
+                            CONCAT(cs.dia, ' ', DATE_FORMAT(cs.hora_inicio, '%H:%i'), '-', DATE_FORMAT(cs.hora_fin, '%H:%i'))
                             SEPARATOR ' | '
                         )
                         FROM clase_sesion cs WHERE cs.clase_id = c.clase_id
@@ -136,7 +136,7 @@ def obtener_grupos_maestro(maestro_id):
                         "aula":         aula,
                         "alumnos":      []
                     }
-                
+
                 if not any(al["no_control"] == no_control for al in clases_dict[clase_id]["alumnos"]):
                     clases_dict[clase_id]["alumnos"].append({
                         "estudiante_id":   estudiante_id,
@@ -163,7 +163,7 @@ def obtener_grupos_maestro(maestro_id):
 # ============================================================
 @api_bp.route('/api/login_maestro', methods=['POST'])
 def ingresarMaestro():
-    datos = request.json
+    datos              = request.json
     numero_Maestro     = datos.get("id")
     password_ingresada = datos.get('password')
 
@@ -201,6 +201,7 @@ def ingresarMaestro():
 def actualizar_nota():
     datos_recibidos = request.json
     lista_alumnos   = datos_recibidos.get('alumnos', [])
+    maestro_id      = datos_recibidos.get('maestro_id')
 
     conexion = obtener_conexion()
     try:
@@ -453,7 +454,7 @@ def pasar_lista():
 
 
 # ============================================================
-# CANCELAR CLASE — MARCAR TODOS PRESENTE (todo poderoso)
+# CANCELAR CLASE — MARCAR TODOS PRESENTE (solo 1 vez por día)
 # ============================================================
 @api_bp.route('/api/maestro/cancelar_clase/<int:clase_id>', methods=['POST'])
 def cancelar_clase(clase_id):
@@ -462,6 +463,19 @@ def cancelar_clase(clase_id):
     conexion = obtener_conexion()
     try:
         with conexion.cursor() as cursor:
+
+            # ── Verificar si ya se canceló hoy ──
+            cursor.execute(
+                "SELECT ultima_cancelacion FROM clases WHERE clase_id = %s", (clase_id,)
+            )
+            fila = cursor.fetchone()
+            if fila and fila[0] == hoy:
+                return jsonify({
+                    "status":  "ya_cancelada",
+                    "mensaje": "Ya cancelaste esta clase hoy. Solo se puede cancelar una vez por día."
+                }), 409
+
+            # ── Obtener alumnos del grupo ──
             cursor.execute("""
                 SELECT e.estudiante_id
                 FROM estudiante e
@@ -473,6 +487,7 @@ def cancelar_clase(clase_id):
             if not alumnos:
                 return jsonify({"status": "error", "mensaje": "No se encontraron alumnos"}), 404
 
+            # ── DELETE + INSERT para cada alumno ──
             for (estudiante_id,) in alumnos:
                 cursor.execute("""
                     DELETE FROM asistencia_clase
@@ -483,6 +498,12 @@ def cancelar_clase(clase_id):
                     INSERT INTO asistencia_clase (estudiante_id, clase_id, fecha, presente)
                     VALUES (%s, %s, %s, 1)
                 """, (estudiante_id, clase_id, ahora))
+
+            # ── Registrar la cancelación de hoy ──
+            cursor.execute(
+                "UPDATE clases SET ultima_cancelacion = %s WHERE clase_id = %s",
+                (hoy, clase_id)
+            )
 
             conexion.commit()
             return jsonify({
@@ -644,7 +665,6 @@ def exportar_asistencias_excel(clase_id):
         conexion.close()
 
 
-# Función auxiliar para generar un código alfanumérico o numérico aleatorio
 def generar_codigo_aleatorio(longitud=4):
     return ''.join(random.choices(string.digits, k=longitud))
 
@@ -655,7 +675,7 @@ def obtener_clase_activa_por_horario_bd(maestro_id, ahora=None):
     if not ahora:
         zona_mx = ZoneInfo("America/Mexico_City")
         ahora = datetime.now(zona_mx)
-        
+
     DIAS_MAP = {0: 'Lun', 1: 'Mar', 2: 'Mié', 3: 'Jue', 4: 'Vie', 5: 'Sáb', 6: 'Dom'}
     dia_actual  = DIAS_MAP.get(ahora.weekday(), '')
     hora_actual = ahora.strftime('%H:%M:%S')
@@ -666,15 +686,14 @@ def obtener_clase_activa_por_horario_bd(maestro_id, ahora=None):
     try:
         with conexion.cursor() as cursor:
             cursor.execute("""
-                SELECT cs.clase_id 
+                SELECT cs.clase_id
                 FROM clase_sesion cs
                 JOIN clases cl ON cs.clase_id = cl.clase_id
-                WHERE cl.maestro_id = %s 
-                  AND cs.dia = %s 
+                WHERE cl.maestro_id = %s
+                  AND cs.dia = %s
                   AND CAST(%s AS TIME) BETWEEN cs.hora_inicio AND cs.hora_fin
                 LIMIT 1
             """, (maestro_id, dia_actual, hora_actual))
-            
             resultado = cursor.fetchone()
             return resultado[0] if resultado else None
     except Exception as e:
@@ -689,9 +708,8 @@ def obtener_clase_activa_por_horario_bd(maestro_id, ahora=None):
 # ============================================================
 @api_bp.route('/api/maestro/codigo_clase/<int:maestro_id>', methods=['GET'])
 def obtener_codigo_clase(maestro_id):
-    zona_mx = ZoneInfo("America/Mexico_City")
-    ahora   = datetime.now(zona_mx)
-
+    zona_mx  = ZoneInfo("America/Mexico_City")
+    ahora    = datetime.now(zona_mx)
     clase_id = obtener_clase_activa_por_horario_bd(maestro_id, ahora)
 
     if not clase_id:
@@ -705,8 +723,7 @@ def obtener_codigo_clase(maestro_id):
         with conexion.cursor(dictionary=True) as cursor:
             cursor.execute(
                 "SELECT cl.codigo_2fa, cl.actualizado_en, cl.materia "
-                "FROM clases cl "
-                "WHERE cl.clase_id = %s",
+                "FROM clases cl WHERE cl.clase_id = %s",
                 (clase_id,)
             )
             fila = cursor.fetchone()

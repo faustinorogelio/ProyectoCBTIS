@@ -192,7 +192,7 @@ def verificar_codigo_2fa():
                 "mensaje": "Parámetros requeridos inválidos o incompletos."
             }), 400
 
-        cursor = conexion.cursor(dictionary=True)
+        cursor = conexion.cursor(dictionary=True, buffered=True)
 
         # 1. TRADUCIR EL IDENTIFICADOR USANDO LAS COLUMNAS REALES
         # Convertimos a string el parámetro para mitigar fallas si la columna no_control es VARCHAR

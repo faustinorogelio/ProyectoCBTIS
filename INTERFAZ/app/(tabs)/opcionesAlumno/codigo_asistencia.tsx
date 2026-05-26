@@ -28,7 +28,6 @@ export default function CodigoAsistencia() {
     const idDetectado = params.estudiante_id || (params as any).id;
     if (idDetectado && String(idDetectado) !== 'undefined' && String(idDetectado) !== 'NaN') {
       setIdEstudianteSeguro(String(idDetectado));
-      console.log("[DEBUG DESTINO] ID de estudiante asegurado en Estado:", idDetectado);
     }
 
     if (params.clase_id) setClaseIdSeguro(String(params.clase_id));
@@ -94,28 +93,44 @@ export default function CodigoAsistencia() {
         return;
       }
 
-      if (respuesta.ok || data.status === "success") {
-        Alert.alert("¡Éxito!", data.mensaje || "Asistencia registrada correctamente.", [
-          { 
-            text: "Volver al Inicio", 
-            onPress: () => {
-              if (router.canGoBack()) {
-                router.back();
-              } else {
-                router.replace({
-                  pathname: '/(tabs)/alumno_dashboard',
-                  params: { numControl: numControlSeguro, id: idEstudianteSeguro }
-                });
-              }
-            } 
-          }
-        ]);
-      } else {
-        Alert.alert("Validación Fallida", data.mensaje || "El código ingresado es incorrecto.");
+      if (respuesta.ok && data.status === "success") {
+        Alert.alert(
+          "¡Asistencia Registrada!", 
+          data.mensaje || "Tu asistencia ha sido guardada correctamente en la base de datos.", 
+          [
+            { 
+              text: "Volver al Dashboard", 
+              onPress: () => {
+                // Evaluamos la mejor ruta de regreso de forma limpia
+                if (router.canGoBack()) {
+                  router.back(); // Regresa destruyendo esta vista de la pila
+                } else {
+                  router.replace({
+                    pathname: '/(tabs)/alumno_dashboard',
+                    params: { numControl: numControlSeguro, id: idEstudianteSeguro }
+                  });
+                }
+              } 
+            }
+          ],
+          { cancelable: false } // Impide que el alumno cierre la alerta tocando fuera, obligándolo a presionar el botón de retorno
+        );
+      } 
+      // ─── MANEJO DE CÓDIGO INCORRECTO U OTROS ERRORES DE VALIDACIÓN (HTTP 400, 404, etc.) ───
+      else {
+        Alert.alert(
+          "Código Incorrecto", 
+          data.mensaje || "El pase de lista dinámico no coincide con el de la pantalla del profesor. Inténtalo de nuevo.",
+          [{ text: "Intentar de nuevo", style: "default" }]
+        );
       }
+
     } catch (error: any) {
       console.error("Error en petición 2fa:", error);
-      Alert.alert("Error de Red / Conexión", "No se pudo establecer conexión con el servidor central.");
+      Alert.alert(
+        "Error de Conexión", 
+        "No se pudo establecer conexión con el servidor. Verifica tu señal de internet."
+      );
     } finally {
       setEnviando(false);
     }

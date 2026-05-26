@@ -69,7 +69,8 @@ export default function CodigoAsistencia() {
     try {
       console.log(`[POST CENTRAL] Enviando -> Estudiante ID: ${idEstudianteSeguro}, Clase ID: ${claseIdSeguro}, Código: ${codigo}`);
 
-      const respuesta = await fetch('https://proyectocbtis-production.up.railway.app/api/verificar_codigo_2fa', {
+       // ✅ CORRECTO (Conexión segura cifrada)
+        const respuesta = await fetch('https://proyectocbtis-production.up.railway.app/api/verificar_codigo_2fa', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

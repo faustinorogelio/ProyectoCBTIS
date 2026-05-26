@@ -194,6 +194,7 @@ export default function DashboardAlumno() {
   const manejarRegistroAsistenciaManual = async () => {
 
     console.log(estudianteId)
+    console.log(typeof estudianteId)
     if (!numControl) {
       mostrarPopup('error', 'Sin identificación', 'No se detectó el número de control del alumno.');
       return;

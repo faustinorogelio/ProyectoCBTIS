@@ -153,7 +153,7 @@ def verificar_clase_activa(no_control):
         conexion.close()
 
 
-@api_bp.route('/api/verificar_codigo_2fa/', methods=['POST'])
+@api_bp.route('/api/verificar_codigo_2fa', methods=['POST'])
 def verificar_codigo_2fa():
     conexion = obtener_conexion()
     cursor = None

@@ -104,7 +104,7 @@ export default function CodigoAsistencia() {
     setEnviando(true);
     try {
       // Petición segura con '/' final para mitigar redireccionamientos y bugs de contenido mixto
-      const respuesta = await fetch('https://proyectocbtis-production.up.railway.app/api/verificar_codigo_2fa/', {
+      const respuesta = await fetch('https://proyectocbtis-production.up.railway.app/api/verificar_codigo_2fa', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

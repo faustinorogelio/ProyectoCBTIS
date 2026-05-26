@@ -49,8 +49,8 @@ export default function Asistencias() {
   );
 
   const [todos, setTodos]         = useState<any[]>([]);
-  const [materias, setMaterias]   = useState<string[]>([]);
-  const [filtro, setFiltro]       = useState<string>('');
+  const [clases, setClases]       = useState<{ clase_id: number; label: string }[]>([]);
+  const [filtro, setFiltro]       = useState<number | null>(null);
   const [loading, setLoading]     = useState(true);
   const [error, setError]         = useState('');
   const [editando, setEditando]   = useState(false);
@@ -66,9 +66,24 @@ export default function Asistencias() {
         const data = await res.json();
         if (!res.ok) { setError(data.mensaje || 'Error al cargar asistencias.'); return; }
         setTodos(data);
-        const unicas = [...new Set<string>(data.map((a: any) => a.materia))];
-        setMaterias(unicas);
-        if (unicas.length >= 1) setFiltro(unicas[0]);
+
+        // Construir lista de clases únicas por clase_id (evita duplicados por nombre igual)
+        const mapaClases = new Map<number, any>();
+        data.forEach((a: any) => { if (!mapaClases.has(a.clase_id)) mapaClases.set(a.clase_id, a); });
+        const clasesArr = [...mapaClases.values()];
+
+        // Si dos clases tienen el mismo nombre de materia, agregar el grupo para distinguirlas
+        const conteoMateria: Record<string, number> = {};
+        clasesArr.forEach(c => { conteoMateria[c.materia] = (conteoMateria[c.materia] || 0) + 1; });
+        const clasesConLabel = clasesArr.map(c => ({
+          clase_id: c.clase_id,
+          label: conteoMateria[c.materia] > 1
+            ? `${c.materia} (${c.grupo || c.clase_id})`
+            : c.materia,
+        }));
+
+        setClases(clasesConLabel);
+        if (clasesConLabel.length >= 1) setFiltro(clasesConLabel[0].clase_id);
       } catch { setError('No se pudo conectar al servidor.'); }
       finally { setLoading(false); }
     };
@@ -77,7 +92,7 @@ export default function Asistencias() {
 
   if (!hasMounted) return <View style={{ flex: 1, backgroundColor: C.bg }} />;
 
-  const asistencias = todos.filter(a => a.materia === filtro);
+  const asistencias = todos.filter(a => a.clase_id === filtro);
   const presentes   = asistencias.filter(a => a.estado === 'Presente').length;
   const ausentes    = asistencias.filter(a => a.estado === 'Ausente').length;
   const tardanzas   = asistencias.filter(a => a.estado === 'Tardanza').length;
@@ -117,15 +132,16 @@ export default function Asistencias() {
 
   // ── CANCELAR CLASE — TODO PODEROSO ──
   const cancelarClase = () => {
-    const clase_id = asistencias[0]?.clase_id;
-    if (!clase_id) {
+    if (!filtro) {
       Alert.alert('Sin datos', 'No hay clase seleccionada.');
       return;
     }
 
+    const etiqueta = clases.find(c => c.clase_id === filtro)?.label ?? 'esta clase';
+
     Alert.alert(
       '⚠️ Cancelar clase',
-      `Esto marcará a TODOS los alumnos de ${filtro} como Presente, sobreescribiendo cualquier registro previo de hoy. ¿Continuar?`,
+      `Esto marcará a TODOS los alumnos de ${etiqueta} como Presente, sobreescribiendo cualquier registro previo de hoy. ¿Continuar?`,
       [
         { text: 'No', style: 'cancel' },
         {
@@ -133,14 +149,14 @@ export default function Asistencias() {
           style: 'destructive',
           onPress: async () => {
             try {
-              const resp = await fetch(`${API}/api/maestro/cancelar_clase/${clase_id}`, {
+              const resp = await fetch(`${API}/api/maestro/cancelar_clase/${filtro}`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
               });
               const data = await resp.json();
               if (resp.ok) {
                 setTodos(prev => prev.map(a =>
-                  a.clase_id === clase_id ? { ...a, estado: 'Presente' } : a
+                  a.clase_id === filtro ? { ...a, estado: 'Presente' } : a
                 ));
                 Alert.alert('✅ Listo', data.mensaje || 'Todos marcados como Presente.');
               } else if (resp.status === 409) {
@@ -174,9 +190,8 @@ export default function Asistencias() {
               <TouchableOpacity
                 style={[styles.btnAccion, { backgroundColor: C.card, borderColor: '#555' }]}
                 onPress={() => {
-                  const claseId = asistencias[0]?.clase_id;
-                  if (!claseId) { Alert.alert('Sin datos', 'No hay clase seleccionada.'); return; }
-                  Linking.openURL(`${API}/api/maestro/exportar_asistencias/${claseId}`);
+                  if (!filtro) { Alert.alert('Sin datos', 'No hay clase seleccionada.'); return; }
+                  Linking.openURL(`${API}/api/maestro/exportar_asistencias/${filtro}`);
                 }}
               >
                 <Text style={[styles.btnAccionText, { color: '#aaa' }]}>EXCEL 📥</Text>
@@ -201,23 +216,23 @@ export default function Asistencias() {
           )}
         </View>
 
-        {materias.length > 1 && (
+        {clases.length > 1 && (
           <ScrollView
             horizontal showsHorizontalScrollIndicator={false}
             style={styles.filtroScroll} contentContainerStyle={styles.filtroContainer}
           >
-            {materias.map((m) => (
+            {clases.map((c) => (
               <TouchableOpacity
-                key={m}
+                key={c.clase_id}
                 style={[
                   styles.filtroChip,
                   { backgroundColor: C.card, borderColor: C.cardBorder },
-                  filtro === m && { backgroundColor: C.accent, borderColor: C.accent },
+                  filtro === c.clase_id && { backgroundColor: C.accent, borderColor: C.accent },
                 ]}
-                onPress={() => setFiltro(m)}
+                onPress={() => setFiltro(c.clase_id)}
               >
-                <Text style={[styles.filtroText, { color: C.textMuted }, filtro === m && { color: '#fff' }]}>
-                  {m}
+                <Text style={[styles.filtroText, { color: C.textMuted }, filtro === c.clase_id && { color: '#fff' }]}>
+                  {c.label}
                 </Text>
               </TouchableOpacity>
             ))}
@@ -252,9 +267,9 @@ export default function Asistencias() {
                   <View key={i} style={[styles.attendanceItem, { backgroundColor: C.card, borderColor: C.cardBorder }]}>
                     <View style={{ flex: 1 }}>
                       <Text style={[styles.attendanceName, { color: C.text }]}>{item.nombre}</Text>
-                      {materias.length > 1 && (
-                        <Text style={[styles.attendanceMateria, { color: C.textMuted }]}>{item.materia}</Text>
-                      )}
+                      {clases.length > 1 && item.grupo ? (
+                        <Text style={[styles.attendanceMateria, { color: C.textMuted }]}>{item.grupo}</Text>
+                      ) : null}
                     </View>
                     <TouchableOpacity
                       disabled={!editando}

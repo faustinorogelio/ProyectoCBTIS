@@ -380,7 +380,8 @@ def asistencias_hoy_maestro(no_maestro):
                     e.nombre, e.ap_paterno, e.ap_materno,
                     cl.materia, cl.clase_id,
                     COALESCE(ac.presente, 0) AS presente,
-                    e.estudiante_id, e.no_control, ac.asistencia_id
+                    e.estudiante_id, e.no_control, ac.asistencia_id,
+                    g.grupo AS grupo_nombre
                 FROM clases cl
                 JOIN grupo g ON cl.id_grupo = g.id_grupo
                 JOIN estudiante e ON e.id_grupo = g.id_grupo
@@ -404,7 +405,8 @@ def asistencias_hoy_maestro(no_maestro):
                     "estado":        ESTADOS.get(int(r[5]), 'Ausente'),
                     "estudiante_id": r[6],
                     "no_control":    r[7],
-                    "asistencia_id": r[8]
+                    "asistencia_id": r[8],
+                    "grupo":         r[9] or ""
                 })
             return jsonify(resultado), 200
     except Exception as e:

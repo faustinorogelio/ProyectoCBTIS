@@ -19,111 +19,116 @@ export default function MaestroCodigo() {
   const params = useLocalSearchParams();
   const router = useRouter();
 
-  const claseId = Array.isArray(params.clase_id) 
-  ? params.clase_id[0] 
-  : (params.clase_id ?? '1');
-  const materia = params.materia ?? 'Materia';
+  // 1. CAPTURAMOS EL MAESTRO_ID (Obligatorio para validar el horario actual en el backend)
+  const maestroId = Array.isArray(params.maestro_id) 
+    ? params.maestro_id[0] 
+    : (params.maestro_id ?? '1');
+    
+  // El nombre de la materia ahora llegará dinámicamente desde el backend si hay clase activa,
+  // pero dejamos este estado inicial por si acaso.
+  const [materiaDinamica, setMateriaDinamica] = useState(params.materia ?? 'Buscando clase...');
 
   const [codigo, setCodigo] = useState('----');
   const [segundos, setSegundos] = useState(60);
   const [cargando, setCargando] = useState(false);
 
   // CARGAR / REFRESCAR CÓDIGO
-  // Centralizamos la lógica en una sola función para GET y POST, ya que el nuevo 
-  // endpoint GET maneja de forma automática la expiración y generación en Railway.
   const cargarCodigo = async (esManual = false) => {
-  if (esManual) setCargando(true); 
+    if (esManual) setCargando(true); 
 
-  try {
-    // 🌟 Elegimos dinámicamente la URL y la configuración según la acción
-    const url = esManual 
-      ? `https://proyectocbtis-production.up.railway.app/api/maestro/actualizar_codigo`
-      : `https://proyectocbtis-production.up.railway.app/api/maestro/codigo_clase/${claseId}`;
-
-    const configuracion = esManual ? {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ clase_id: parseInt(claseId) }) // Enviamos el JSON esperado
-    } : { 
-      method: 'GET' 
-    };
-
-    const res = await fetch(url, configuracion);
-    const textoRespuesta = await res.text();
-    
-    let data;
     try {
-      data = JSON.parse(textoRespuesta);
-    } catch (e) {
-      setCodigo("ERR");
-      setSegundos(0);
-      Alert.alert(
-        "Error en Servidor",
-        `Código HTTP: ${res.status}\n\nRespuesta:\n${textoRespuesta.substring(0, 150)}`
-      );
-      return;
-    }
-    
-    if (res.ok && data.status === "success") {
-      setCodigo(data.codigo_2fa);
-      setSegundos(data.segundos_restantes ?? 60);
-    } else {
-      setCodigo("ERR");
-      setSegundos(0);
-      Alert.alert("Control de Horario", data.mensaje || "Esta clase no está activa.");
-    }
-  } catch (e: any) {
-    console.error(e);
-    setCodigo("RE-CON");
-    Alert.alert("Error de Red", "No se logró conectar con Railway.");
-  } finally {
-    setCargando(false);
-  }
-};
+      // 🌟 CAMBIO CLAVE: El GET ahora apunta al endpoint del MAESTRO_ID
+      const url = esManual 
+        ? `https://proyectocbtis-production.up.railway.app/api/maestro/actualizar_codigo`
+        : `https://proyectocbtis-production.up.railway.app/api/maestro/codigo_clase/${maestroId}`;
 
+      // 🌟 CAMBIO CLAVE: El POST ahora envía el 'maestro_id' para que el backend valide el horario
+      const configuracion = esManual ? {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ maestro_id: parseInt(maestroId) }) 
+      } : { 
+        method: 'GET' 
+      };
+
+      const res = await fetch(url, configuracion);
+      const textoRespuesta = await res.text();
+      
+      let data;
+      try {
+        data = JSON.parse(textoRespuesta);
+      } catch (e) {
+        setCodigo("ERR");
+        setSegundos(0);
+        Alert.alert(
+          "Error en Servidor",
+          `Código HTTP: ${res.status}\n\nRespuesta:\n${textoRespuesta.substring(0, 150)}`
+        );
+        return;
+      }
+      
+      if (res.ok && data.status === "success") {
+        setCodigo(data.codigo_2fa);
+        setSegundos(data.segundos_restantes ?? 60);
+        // Si el backend nos regresa el nombre de la materia activa de esta hora, lo asignamos
+        if (data.materia) {
+          setMateriaDinamica(data.materia);
+        }
+      } else {
+        setCodigo("ERR");
+        setSegundos(0);
+        // El backend enviará el mensaje: "No tienes ninguna clase programada o activa en este horario."
+        Alert.alert("Control de Horario", data.mensaje || "Esta clase no está activa.");
+      }
+    } catch (e: any) {
+      console.error(e);
+      setCodigo("RE-CON");
+      Alert.alert("Error de Red", "No se logró conectar con Railway.");
+    } finally {
+
+      setCargando(false);
+    }
+  };
+
+  // Se ejecuta al montar usando el maestroId seguro
   useEffect(() => {
     cargarCodigo(true);
-  }, [claseId]);
+  }, [maestroId]);
 
   // CONTADOR TEMPORAL
   useEffect(() => {
-  const contador = setInterval(() => {
-    setSegundos((prev) => {
-      // 🌟 SOLUCIÓN: Si ya está en 0 (por un error previo), no restamos ni disparamos peticiones en bucle
-      if (prev <= 0) {
-        return 0; 
-      }
-      
-      if (prev === 1) {
-        // Solo cuando venía una cuenta regresiva limpia y llega a 1, intentamos recargar en segundo plano
-        cargarCodigo(false);
-        return 60;
-      }
-      
-      return prev - 1;
-    });
-  }, 1000);
+    const contador = setInterval(() => {
+      setSegundos((prev) => {
+        if (prev <= 0) {
+          return 0; 
+        }
+        
+        if (prev === 1) {
+          cargarCodigo(false);
+          return 60;
+        }
+        
+        return prev - 1;
+      });
+    }, 1000);
 
-  return () => clearInterval(contador);
-}, [claseId]);
-
-
+    return () => clearInterval(contador);
+  }, [maestroId]);
 
   const porcentajeBarra = Math.max(0, Math.min(100, (segundos / 60) * 100));
 
   return (
     <View style={[styles.container, { backgroundColor: C.bg }]}>
       
-      {/* CORRECCIÓN: Botón Volver limpio sin transformaciones cruzadas que giren el texto al revés */}
       <TouchableOpacity 
         style={styles.btnVolver} 
         onPress={() => {
-    if (router.canGoBack()) {
-      router.back(); // Si hay historial, regresa normalmente
-    } else {
-      router.push('/(tabs)/maestro_dashboard'); // 🌟 Ajusta esto a la ruta real de tu panel de maestro
-    }
-  }}
+          if (router.canGoBack()) {
+            router.back();
+          } else {
+            router.push('/(tabs)/maestro_dashboard');
+          }
+        }}
       >
         <Text style={[styles.btnVolverTexto, { color: C.textMuted }]}>
           ➔ VOLVER AL PANEL
@@ -131,7 +136,8 @@ export default function MaestroCodigo() {
       </TouchableOpacity>
 
       <View style={[styles.card, { backgroundColor: C.card, borderColor: C.border }]}>
-        <Text style={[styles.materiaTag, { color: C.accent }]}>{String(materia).toUpperCase()}</Text>
+        {/* 🌟 AHORA MUESTRA LA MATERIA QUE CORRESPONDE A ESTA HORA SEGÚN FLASK */}
+        <Text style={[styles.materiaTag, { color: C.accent }]}>{String(materiaDinamica).toUpperCase()}</Text>
         <Text style={[styles.title, { color: C.text }]}>Código de Asistencia Autoadministrado</Text>
         <Text style={[styles.subtitle, { color: C.textMuted }]}>
           Los alumnos deben introducir este token temporal en sus aplicaciones móviles. Asegúrese de mantener la pantalla activa durante el pase de lista.
@@ -167,7 +173,6 @@ export default function MaestroCodigo() {
           </View>
         </View>
 
-        {/* El botón manual ahora consulta directamente el endpoint optimizado */}
         <TouchableOpacity 
           style={[styles.btnRefrescar, { backgroundColor: C.accent }]}
           onPress={() => cargarCodigo(true)}
@@ -182,8 +187,7 @@ export default function MaestroCodigo() {
 
 const styles = StyleSheet.create({
   container: { flex: 1, justifyContent: 'center', padding: 20 },
-  // CORRECCIÓN: Estilos simplificados para el header de navegación
-  btnVolver: { position: 'absolute', top: 60, left: 20, padding: 10 , zIndex: 99,},
+  btnVolver: { position: 'absolute', top: 60, left: 20, padding: 10 , zIndex: 99 },
   btnVolverTexto: { fontSize: 11, fontWeight: '800', letterSpacing: 1 },
   card: { padding: 24, borderRadius: 20, borderWidth: 1, alignItems: 'center', gap: 18 },
   materiaTag: { fontSize: 10, fontWeight: '900', letterSpacing: 2 },

@@ -12,6 +12,11 @@ from procesos.blueprint import *
 from procesos.horario import obtener_clase_activa_por_horario
 import traceback
 from zoneinfo import ZoneInfo
+
+DIAS_MAP = {
+    0: 'Lun', 1: 'Mar', 2: 'Mié', 3: 'Jue', 4: 'Vie', 5: 'Sáb', 6: 'Dom'
+}
+
 # ============================================================
 # CÓDIGO QR
 # ============================================================

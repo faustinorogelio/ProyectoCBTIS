@@ -22,7 +22,7 @@ export default function CodigoAsistencia() {
 
   // 🔎 EFECTO CAPTURADOR CENTRAL: Se ejecuta en cuanto la pantalla recibe CUALQUIER dato
   useEffect(() => {
-    console.log("[DEBUG DESTINO] Params recibidos completos en URL:", params);
+    
 
     // Intentamos capturar el estudiante_id de cualquier variante posible en el objeto params
     const idDetectado = params.estudiante_id || (params as any).id;
@@ -66,7 +66,7 @@ export default function CodigoAsistencia() {
 
     setEnviando(true);
     try {
-      console.log(`[POST CENTRAL] Enviando -> Estudiante ID: ${idEstudianteSeguro}, Clase ID: ${claseIdSeguro}, Código: ${codigo}`);
+      
 
        // ✅ CORRECTO (Conexión segura cifrada)
         const respuesta = await fetch('https://proyectocbtis-production.up.railway.app/api/verificar_codigo_2fa', {
@@ -79,8 +79,13 @@ export default function CodigoAsistencia() {
         })
       });
 
+      console.log(`[DEBUG API] Código de estado HTTP recibido: ${respuesta.status}`);
+      console.log(`[DEBUG API] ¿respuesta.ok?: ${respuesta.ok}`);
+
       const textoRespuesta = await respuesta.text();
       
+      console.log(`[DEBUG API] Cuerpo crudo de la respuesta:`, textoRespuesta);
+
       let data;
       try {
         data = JSON.parse(textoRespuesta);
@@ -93,17 +98,19 @@ export default function CodigoAsistencia() {
         return;
       }
 
-      if (respuesta.ok && data.status === "success") {
+      // ─── NUEVA VALIDACIÓN DIRECTA POR CÓDIGO HTTP ───
+      // Si el servidor responde 200 (éxito en Flask), es una asistencia correcta
+      if (respuesta.status === 200) {
+        console.log("[DEBUG FLUJO] Entró con éxito al bloque HTTP 200");
         Alert.alert(
           "¡Asistencia Registrada!", 
-          data.mensaje || "Tu asistencia ha sido guardada correctamente en la base de datos.", 
+          data.mensaje || "Tu asistencia ha sido guardada correctamente.", 
           [
             { 
               text: "Volver al Dashboard", 
               onPress: () => {
-                // Evaluamos la mejor ruta de regreso de forma limpia
                 if (router.canGoBack()) {
-                  router.back(); // Regresa destruyendo esta vista de la pila
+                  router.back();
                 } else {
                   router.replace({
                     pathname: '/(tabs)/alumno_dashboard',
@@ -113,24 +120,22 @@ export default function CodigoAsistencia() {
               } 
             }
           ],
-          { cancelable: false } // Impide que el alumno cierre la alerta tocando fuera, obligándolo a presionar el botón de retorno
+          { cancelable: false }
         );
       } 
-      // ─── MANEJO DE CÓDIGO INCORRECTO U OTROS ERRORES DE VALIDACIÓN (HTTP 400, 404, etc.) ───
+      // Si el servidor responde 400, 404 u otro error controlado por tu Flask
       else {
+        console.log(`[DEBUG FLUJO] Entró al bloque de error. Código: ${respuesta.status}`);
         Alert.alert(
-          "Código Incorrecto", 
-          data.mensaje || "El pase de lista dinámico no coincide con el de la pantalla del profesor. Inténtalo de nuevo.",
+          "No se pudo registrar", 
+          data.mensaje || "El código es incorrecto o la sesión expiró.",
           [{ text: "Intentar de nuevo", style: "default" }]
         );
       }
 
     } catch (error: any) {
       console.error("Error en petición 2fa:", error);
-      Alert.alert(
-        "Error de Conexión", 
-        "No se pudo establecer conexión con el servidor. Verifica tu señal de internet."
-      );
+      Alert.alert("Error de Conexión", "No se pudo establecer comunicación con el servidor.");
     } finally {
       setEnviando(false);
     }

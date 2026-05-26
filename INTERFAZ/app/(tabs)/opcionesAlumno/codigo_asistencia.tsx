@@ -102,37 +102,50 @@ export default function CodigoAsistencia() {
       // Si el servidor responde 200 (éxito en Flask), es una asistencia correcta
       if (respuesta.status === 200) {
         console.log("[DEBUG FLUJO] Entró con éxito al bloque HTTP 200");
-        Alert.alert(
-          "¡Asistencia Registrada!", 
-          data.mensaje || "Tu asistencia ha sido guardada correctamente.", 
-          [
-            { 
-              text: "Volver al Dashboard", 
-              onPress: () => {
-                if (router.canGoBack()) {
-                  router.back();
-                } else {
-                  router.replace({
-                    pathname: '/(tabs)/alumno_dashboard',
-                    params: { numControl: numControlSeguro, id: idEstudianteSeguro }
-                  });
-                }
-              } 
-            }
-          ],
-          { cancelable: false }
-        );
+        
+        const mensajeExito = data.mensaje || "¡Asistencia registrada con éxito!";
+
+        // Función reutilizable para redirigir al Dashboard de forma segura
+        const irAlDashboard = () => {
+          if (router.canGoBack()) {
+            router.back();
+          } else {
+            router.replace({
+              pathname: '/(tabs)/alumno_dashboard',
+              params: { numControl: numControlSeguro, id: idEstudianteSeguro }
+            });
+          }
+        };
+
+        // Si está corriendo en Web / Navegador, usamos el alert estándar
+        if (Platform.OS === 'web') {
+          alert(mensajeExito);
+          irAlDashboard();
+        } else {
+          // Si está en un dispositivo físico o emulador (iOS/Android)
+          Alert.alert(
+            "¡Asistencia Registrada!", 
+            mensajeExito, 
+            [{ text: "Volver al Dashboard", onPress: irAlDashboard }],
+            { cancelable: false }
+          );
+        }
       } 
       // Si el servidor responde 400, 404 u otro error controlado por tu Flask
       else {
         console.log(`[DEBUG FLUJO] Entró al bloque de error. Código: ${respuesta.status}`);
-        Alert.alert(
-          "No se pudo registrar", 
-          data.mensaje || "El código es incorrecto o la sesión expiró.",
-          [{ text: "Intentar de nuevo", style: "default" }]
-        );
-      }
+        const mensajeError = data.mensaje || "El código es incorrecto o la sesión expiró.";
 
+        if (Platform.OS === 'web') {
+          alert(`Código Incorrecto: ${mensajeError}`);
+        } else {
+          Alert.alert(
+            "Código Incorrecto", 
+            mensajeError,
+            [{ text: "Intentar de nuevo", style: "default" }]
+          );
+        }
+      }
     } catch (error: any) {
       console.error("Error en petición 2fa:", error);
       Alert.alert("Error de Conexión", "No se pudo establecer comunicación con el servidor.");

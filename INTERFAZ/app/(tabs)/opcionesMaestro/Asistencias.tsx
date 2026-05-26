@@ -6,7 +6,7 @@ import React, { useState, useEffect } from 'react';
 import {
   View, Text, StyleSheet, ScrollView,
   ActivityIndicator, TouchableOpacity, Alert, Linking,
-  useColorScheme,
+  useColorScheme, Modal,
 } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
 import HamburgerMaestro from '../../../components/HamburgerMaestro';
@@ -53,8 +53,10 @@ export default function Asistencias() {
   const [filtro, setFiltro]       = useState<number | null>(null);
   const [loading, setLoading]     = useState(true);
   const [error, setError]         = useState('');
-  const [editando, setEditando]   = useState(false);
-  const [guardando, setGuardando] = useState(false);
+  const [editando, setEditando]         = useState(false);
+  const [guardando, setGuardando]       = useState(false);
+  const [modalVisible, setModalVisible] = useState(false);
+  const [cancelando, setCancelando]     = useState(false);
 
   useEffect(() => { setHasMounted(true); }, []);
 
@@ -130,47 +132,42 @@ export default function Asistencias() {
     finally { setGuardando(false); }
   };
 
-  // ── CANCELAR CLASE — TODO PODEROSO ──
+  // ── CANCELAR CLASE — abrir modal de confirmación ──
   const cancelarClase = () => {
     if (!filtro) {
       Alert.alert('Sin datos', 'No hay clase seleccionada.');
       return;
     }
+    setModalVisible(true);
+  };
 
-    const etiqueta = clases.find(c => c.clase_id === filtro)?.label ?? 'esta clase';
-
-    Alert.alert(
-      '⚠️ Cancelar clase',
-      `Esto marcará a TODOS los alumnos de ${etiqueta} como Presente, sobreescribiendo cualquier registro previo de hoy. ¿Continuar?`,
-      [
-        { text: 'No', style: 'cancel' },
-        {
-          text: 'Sí, marcar todos presente',
-          style: 'destructive',
-          onPress: async () => {
-            try {
-              const resp = await fetch(`${API}/api/maestro/cancelar_clase/${filtro}`, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-              });
-              const data = await resp.json();
-              if (resp.ok) {
-                setTodos(prev => prev.map(a =>
-                  a.clase_id === filtro ? { ...a, estado: 'Presente' } : a
-                ));
-                Alert.alert('✅ Listo', data.mensaje || 'Todos marcados como Presente.');
-              } else if (resp.status === 409) {
-                Alert.alert('⚠️ Ya cancelada', data.mensaje || 'Ya cancelaste esta clase hoy.');
-              } else {
-                Alert.alert('Error', data.mensaje || 'No se pudo completar la operación.');
-              }
-            } catch {
-              Alert.alert('Error', 'No se pudo conectar al servidor.');
-            }
-          },
-        },
-      ]
-    );
+  // ── Confirmar cancelación desde el modal ──
+  const confirmarCancelacion = async () => {
+    if (!filtro) return;
+    setCancelando(true);
+    try {
+      const resp = await fetch(`${API}/api/maestro/cancelar_clase/${filtro}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+      });
+      const data = await resp.json();
+      setModalVisible(false);
+      if (resp.ok) {
+        setTodos(prev => prev.map(a =>
+          a.clase_id === filtro ? { ...a, estado: 'Presente' } : a
+        ));
+        Alert.alert('✅ Listo', data.mensaje || 'Todos marcados como Presente.');
+      } else if (resp.status === 409) {
+        Alert.alert('⚠️ Ya cancelada', data.mensaje || 'Ya cancelaste esta clase hoy.');
+      } else {
+        Alert.alert('Error', data.mensaje || 'No se pudo completar la operación.');
+      }
+    } catch {
+      setModalVisible(false);
+      Alert.alert('Error', 'No se pudo conectar al servidor.');
+    } finally {
+      setCancelando(false);
+    }
   };
 
   return (
@@ -287,6 +284,47 @@ export default function Asistencias() {
           </>
         )}
       </ScrollView>
+
+      {/* ── Modal de confirmación cancelar clase ── */}
+      <Modal
+        transparent
+        animationType="fade"
+        visible={modalVisible}
+        onRequestClose={() => setModalVisible(false)}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={[styles.modalBox, { backgroundColor: C.card, borderColor: C.cardBorder }]}>
+            <Text style={[styles.modalTitle, { color: C.accent }]}>⚠️ Cancelar clase</Text>
+            <Text style={[styles.modalMsg, { color: C.text }]}>
+              Esto marcará a <Text style={{ fontWeight: '900' }}>TODOS</Text> los alumnos de{' '}
+              <Text style={{ fontWeight: '900' }}>
+                {clases.find(c => c.clase_id === filtro)?.label ?? 'esta clase'}
+              </Text>{' '}
+              como Presente, sobreescribiendo cualquier registro previo de hoy.
+            </Text>
+            <Text style={[styles.modalSub, { color: C.textMuted }]}>¿Confirmar?</Text>
+            <View style={styles.modalBtns}>
+              <TouchableOpacity
+                style={[styles.modalBtn, { backgroundColor: C.card, borderColor: '#555', borderWidth: 1 }]}
+                onPress={() => setModalVisible(false)}
+                disabled={cancelando}
+              >
+                <Text style={[styles.modalBtnText, { color: C.textMuted }]}>No, volver</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[styles.modalBtn, { backgroundColor: C.accent }]}
+                onPress={confirmarCancelacion}
+                disabled={cancelando}
+              >
+                <Text style={styles.modalBtnText}>
+                  {cancelando ? 'Procesando...' : 'Sí, marcar todos presente'}
+                </Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
+
     </HamburgerMaestro>
   );
 }
@@ -312,4 +350,12 @@ const styles = StyleSheet.create({
   statusText:       { fontSize: 11, fontWeight: '800' },
   errorText:        { textAlign: 'center', marginTop: 40, fontSize: 14, fontWeight: '600' },
   note:             { fontSize: 12, marginTop: 20, textAlign: 'center', fontStyle: 'italic' },
+  modalOverlay:     { flex: 1, backgroundColor: 'rgba(0,0,0,0.65)', justifyContent: 'center', alignItems: 'center', padding: 24 },
+  modalBox:         { width: '100%', maxWidth: 420, borderRadius: 16, padding: 24, borderWidth: 1 },
+  modalTitle:       { fontSize: 18, fontWeight: '900', marginBottom: 12 },
+  modalMsg:         { fontSize: 14, lineHeight: 22, marginBottom: 8 },
+  modalSub:         { fontSize: 12, marginBottom: 20 },
+  modalBtns:        { flexDirection: 'row', gap: 10 },
+  modalBtn:         { flex: 1, paddingVertical: 12, borderRadius: 10, alignItems: 'center' },
+  modalBtnText:     { color: '#fff', fontSize: 13, fontWeight: '800' },
 });

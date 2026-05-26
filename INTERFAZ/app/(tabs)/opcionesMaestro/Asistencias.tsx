@@ -13,37 +13,20 @@ import HamburgerMaestro from '../../../components/HamburgerMaestro';
 
 const API = 'https://proyectocbtis-production.up.railway.app';
 
-// ─── PALETAS DE COLORES ──────────────────────────────────────
 const light = {
-  bg:              '#FDFCFB',
-  card:            '#FFFFFF',
-  cardBorder:      '#E8E4E0',
-  accent:          '#69152B', // Guinda institucional
-  text:            '#2D2D2D',
-  textMuted:       '#6B6B6B',
-  // Colores de estado (suavizados para fondo claro)
-  presentBg:       '#E8F5E9',
-  presentText:     '#2E7D32',
-  absentBg:        '#FFEBEE',
-  absentText:      '#C62828',
-  lateBg:          '#FFF8E1',
-  lateText:        '#F9A825',
+  bg:          '#FDFCFB', card: '#FFFFFF', cardBorder: '#E8E4E0',
+  accent:      '#69152B', text: '#2D2D2D', textMuted: '#6B6B6B',
+  presentBg:   '#E8F5E9', presentText: '#2E7D32',
+  absentBg:    '#FFEBEE', absentText:  '#C62828',
+  lateBg:      '#FFF8E1', lateText:    '#F9A825',
 };
 
 const dark = {
-  bg:              '#0a0a0a',
-  card:            '#111111',
-  cardBorder:      '#222222',
-  accent:          '#9e2323', // Rojo vibrante
-  text:            '#FFFFFF',
-  textMuted:       '#AAAAAA',
-  // Colores de estado (originales)
-  presentBg:       '#0d2e1a',
-  presentText:     '#4caf7d',
-  absentBg:        '#2e0d0d',
-  absentText:      '#e05555',
-  lateBg:          '#2e200d',
-  lateText:        '#f0b429',
+  bg:          '#0a0a0a', card: '#111111', cardBorder: '#222222',
+  accent:      '#9e2323', text: '#FFFFFF', textMuted: '#AAAAAA',
+  presentBg:   '#0d2e1a', presentText: '#4caf7d',
+  absentBg:    '#2e0d0d', absentText:  '#e05555',
+  lateBg:      '#2e200d', lateText:    '#f0b429',
 };
 
 export default function Asistencias() {
@@ -52,7 +35,6 @@ export default function Asistencias() {
   const scheme = useColorScheme();
   const C = scheme === 'dark' ? dark : light;
 
-  // ── Limpieza de parámetros ──
   const rawEmpleado = params.numEmpleado ?? params.id_empleado ?? params.id ?? '';
   const numEmpleado = Array.isArray(rawEmpleado) ? rawEmpleado[0] : String(rawEmpleado);
   const rawNombre   = params.nombre ?? params.name ?? '';
@@ -66,14 +48,13 @@ export default function Asistencias() {
     Object.entries(params).map(([k, v]) => [k, Array.isArray(v) ? v[0] : String(v)])
   );
 
-  // ── Estado ──
-  const [todos, setTodos]           = useState<any[]>([]);
-  const [materias, setMaterias]     = useState<string[]>([]);
-  const [filtro, setFiltro]         = useState<string>('Todas');
-  const [loading, setLoading]       = useState(true);
-  const [error, setError]           = useState('');
-  const [editando, setEditando]     = useState(false);
-  const [guardando, setGuardando]   = useState(false);
+  const [todos, setTodos]         = useState<any[]>([]);
+  const [materias, setMaterias]   = useState<string[]>([]);
+  const [filtro, setFiltro]       = useState<string>('');
+  const [loading, setLoading]     = useState(true);
+  const [error, setError]         = useState('');
+  const [editando, setEditando]   = useState(false);
+  const [guardando, setGuardando] = useState(false);
 
   useEffect(() => { setHasMounted(true); }, []);
 
@@ -96,24 +77,23 @@ export default function Asistencias() {
 
   if (!hasMounted) return <View style={{ flex: 1, backgroundColor: C.bg }} />;
 
-  const asistencias = filtro === 'Todas' ? todos : todos.filter(a => a.materia === filtro);
-  const presentes = asistencias.filter(a => a.estado === 'Presente').length;
-  const ausentes  = asistencias.filter(a => a.estado === 'Ausente').length;
-  const tardanzas = asistencias.filter(a => a.estado === 'Tardanza').length;
+  const asistencias = todos.filter(a => a.materia === filtro);
+  const presentes   = asistencias.filter(a => a.estado === 'Presente').length;
+  const ausentes    = asistencias.filter(a => a.estado === 'Ausente').length;
+  const tardanzas   = asistencias.filter(a => a.estado === 'Tardanza').length;
 
   const getStatusColors = (estado: string) => {
     if (estado === 'Presente') return { bg: C.presentBg, text: C.presentText };
-    if (estado === 'Ausente')  return { bg: C.absentBg, text: C.absentText };
+    if (estado === 'Ausente')  return { bg: C.absentBg,  text: C.absentText  };
     return { bg: C.lateBg, text: C.lateText };
   };
 
   const ESTADOS = ['Presente', 'Tardanza', 'Ausente'];
 
   const toggleEstado = (index: number) => {
-    const item = asistencias[index];
+    const item      = asistencias[index];
     const actualIdx = todos.indexOf(item);
-    const currentIdx = ESTADOS.indexOf(item.estado);
-    const nextEstado = ESTADOS[(currentIdx + 1) % ESTADOS.length];
+    const nextEstado = ESTADOS[(ESTADOS.indexOf(item.estado) + 1) % ESTADOS.length];
     const nuevos = [...todos];
     nuevos[actualIdx] = { ...item, estado: nextEstado };
     setTodos(nuevos);
@@ -135,31 +115,40 @@ export default function Asistencias() {
     finally { setGuardando(false); }
   };
 
+  // ── CANCELAR CLASE — TODO PODEROSO ──
   const cancelarClase = () => {
+    const clase_id = asistencias[0]?.clase_id;
+    if (!clase_id) {
+      Alert.alert('Sin datos', 'No hay clase seleccionada.');
+      return;
+    }
+
     Alert.alert(
-      'Cancelar clase',
-      `¿Marcar a todos los alumnos de ${filtro} como Presente?`,
+      '⚠️ Cancelar clase',
+      `Esto marcará a TODOS los alumnos de ${filtro} como Presente, sobreescribiendo cualquier registro previo de hoy. ¿Continuar?`,
       [
         { text: 'No', style: 'cancel' },
         {
-          text: 'Sí, cancelar clase',
+          text: 'Sí, marcar todos presente',
           style: 'destructive',
           onPress: async () => {
-            const todosPresentes = todos
-              .filter(a => filtro === 'Todas' || a.materia === filtro)
-              .map(a => ({ ...a, estado: 'Presente' }));
-            setTodos(todos.map(a =>
-              (filtro === 'Todas' || a.materia === filtro) ? { ...a, estado: 'Presente' } : a
-            ));
             try {
-              const resp = await fetch(`${API}/api/maestro/pasar_lista`, {
+              const resp = await fetch(`${API}/api/maestro/cancelar_clase/${clase_id}`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ alumnos: todosPresentes }),
               });
-              if (resp.ok) Alert.alert('✅ Listo', 'Todos los alumnos marcados como Presente.');
-              else Alert.alert('Error', 'No se pudo guardar.');
-            } catch { Alert.alert('Error', 'No se pudo conectar al servidor.'); }
+              const data = await resp.json();
+              if (resp.ok) {
+                setTodos(prev => prev.map(a =>
+                  a.clase_id === clase_id ? { ...a, estado: 'Presente' } : a
+                ));
+                Alert.alert('✅ Listo', data.mensaje || 'Todos marcados como Presente.');
+              } else {
+                Alert.alert('Error', data.mensaje || 'No se pudo completar la operación.');
+              }
+            } catch {
+              Alert.alert('Error', 'No se pudo conectar al servidor.');
+            }
           },
         },
       ]
@@ -191,11 +180,18 @@ export default function Asistencias() {
                 <Text style={[styles.btnAccionText, { color: '#aaa' }]}>EXCEL 📥</Text>
               </TouchableOpacity>
               {editando ? (
-                <TouchableOpacity style={[styles.btnAccion, { backgroundColor: C.accent, borderColor: C.accent }]} onPress={guardarLista} disabled={guardando}>
+                <TouchableOpacity
+                  style={[styles.btnAccion, { backgroundColor: C.accent, borderColor: C.accent }]}
+                  onPress={guardarLista}
+                  disabled={guardando}
+                >
                   <Text style={styles.btnAccionText}>{guardando ? '...' : 'GUARDAR 💾'}</Text>
                 </TouchableOpacity>
               ) : (
-                <TouchableOpacity style={[styles.btnAccion, { backgroundColor: C.card, borderColor: C.accent }]} onPress={() => setEditando(true)}>
+                <TouchableOpacity
+                  style={[styles.btnAccion, { backgroundColor: C.card, borderColor: C.accent }]}
+                  onPress={() => setEditando(true)}
+                >
                   <Text style={[styles.btnAccionText, { color: C.accent }]}>LISTA ✏️</Text>
                 </TouchableOpacity>
               )}
@@ -204,14 +200,23 @@ export default function Asistencias() {
         </View>
 
         {materias.length > 1 && (
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.filtroScroll} contentContainerStyle={styles.filtroContainer}>
+          <ScrollView
+            horizontal showsHorizontalScrollIndicator={false}
+            style={styles.filtroScroll} contentContainerStyle={styles.filtroContainer}
+          >
             {materias.map((m) => (
               <TouchableOpacity
                 key={m}
-                style={[styles.filtroChip, { backgroundColor: C.card, borderColor: C.cardBorder }, filtro === m && { backgroundColor: C.accent, borderColor: C.accent }]}
+                style={[
+                  styles.filtroChip,
+                  { backgroundColor: C.card, borderColor: C.cardBorder },
+                  filtro === m && { backgroundColor: C.accent, borderColor: C.accent },
+                ]}
                 onPress={() => setFiltro(m)}
               >
-                <Text style={[styles.filtroText, { color: C.textMuted }, filtro === m && { color: '#fff' }]}>{m}</Text>
+                <Text style={[styles.filtroText, { color: C.textMuted }, filtro === m && { color: '#fff' }]}>
+                  {m}
+                </Text>
               </TouchableOpacity>
             ))}
           </ScrollView>
@@ -226,11 +231,11 @@ export default function Asistencias() {
             <View style={styles.summaryRow}>
               {[
                 { label: 'Presentes', num: presentes, color: C.presentBg, tColor: C.presentText },
-                { label: 'Ausentes', num: ausentes, color: C.absentBg, tColor: C.absentText },
-                { label: 'Tardanzas', num: tardanzas, color: C.lateBg, tColor: C.lateText },
+                { label: 'Ausentes',  num: ausentes,  color: C.absentBg,  tColor: C.absentText  },
+                { label: 'Tardanzas', num: tardanzas, color: C.lateBg,    tColor: C.lateText    },
               ].map((box, idx) => (
                 <View key={idx} style={[styles.summaryBox, { backgroundColor: box.color }]}>
-                  <Text style={[styles.summaryNum, { color: box.tColor }]}>{box.num}</Text>
+                  <Text style={[styles.summaryNum,   { color: box.tColor }]}>{box.num}</Text>
                   <Text style={[styles.summaryLabel, { color: box.tColor, opacity: 0.7 }]}>{box.label}</Text>
                 </View>
               ))}
@@ -245,7 +250,9 @@ export default function Asistencias() {
                   <View key={i} style={[styles.attendanceItem, { backgroundColor: C.card, borderColor: C.cardBorder }]}>
                     <View style={{ flex: 1 }}>
                       <Text style={[styles.attendanceName, { color: C.text }]}>{item.nombre}</Text>
-                      {materias.length > 1 && <Text style={[styles.attendanceMateria, { color: C.textMuted }]}>{item.materia}</Text>}
+                      {materias.length > 1 && (
+                        <Text style={[styles.attendanceMateria, { color: C.textMuted }]}>{item.materia}</Text>
+                      )}
                     </View>
                     <TouchableOpacity
                       disabled={!editando}
@@ -268,24 +275,24 @@ export default function Asistencias() {
 }
 
 const styles = StyleSheet.create({
-  container: { flexGrow: 1, padding: 20, paddingBottom: 60 },
-  headerRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 },
-  title: { fontSize: 19, fontWeight: '800' },
-  btnAccion: { paddingHorizontal: 12, paddingVertical: 8, borderRadius: 8, borderWidth: 1 },
-  btnAccionText: { color: '#fff', fontSize: 11, fontWeight: '900' },
-  filtroScroll: { marginBottom: 16 },
-  filtroContainer: { gap: 8, paddingRight: 8 },
-  filtroChip: { paddingHorizontal: 14, paddingVertical: 7, borderRadius: 20, borderWidth: 1 },
-  filtroText: { fontSize: 12, fontWeight: '600' },
-  summaryRow: { flexDirection: 'row', marginBottom: 16, gap: 8 },
-  summaryBox: { flex: 1, borderRadius: 12, padding: 12, alignItems: 'center' },
-  summaryNum: { fontSize: 22, fontWeight: '900' },
-  summaryLabel: { fontSize: 10, fontWeight: '700', marginTop: 2 },
-  attendanceItem: { flexDirection: 'row', alignItems: 'center', borderRadius: 12, padding: 14, marginBottom: 8, borderWidth: 1 },
-  attendanceName: { fontSize: 14, fontWeight: '600' },
-  attendanceMateria: { fontSize: 11, marginTop: 2 },
-  statusBadge: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 20 },
-  statusText: { fontSize: 11, fontWeight: '800' },
-  errorText: { textAlign: 'center', marginTop: 40, fontSize: 14, fontWeight: '600' },
-  note: { fontSize: 12, marginTop: 20, textAlign: 'center', fontStyle: 'italic' },
+  container:        { flexGrow: 0, padding: 20, paddingBottom: 60 },
+  headerRow:        { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 },
+  title:            { fontSize: 19, fontWeight: '800' },
+  btnAccion:        { paddingHorizontal: 12, paddingVertical: 8, borderRadius: 8, borderWidth: 1 },
+  btnAccionText:    { color: '#fff', fontSize: 11, fontWeight: '900' },
+  filtroScroll:     { marginBottom: 16 },
+  filtroContainer:  { gap: 8, paddingRight: 8 },
+  filtroChip:       { paddingHorizontal: 14, paddingVertical: 7, borderRadius: 20, borderWidth: 1 },
+  filtroText:       { fontSize: 12, fontWeight: '600' },
+  summaryRow:       { flexDirection: 'row', marginBottom: 16, gap: 8 },
+  summaryBox:       { flex: 1, borderRadius: 12, padding: 12, alignItems: 'center' },
+  summaryNum:       { fontSize: 22, fontWeight: '900' },
+  summaryLabel:     { fontSize: 10, fontWeight: '700', marginTop: 2 },
+  attendanceItem:   { flexDirection: 'row', alignItems: 'center', borderRadius: 12, padding: 14, marginBottom: 8, borderWidth: 1 },
+  attendanceName:   { fontSize: 14, fontWeight: '600' },
+  attendanceMateria:{ fontSize: 11, marginTop: 2 },
+  statusBadge:      { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 20 },
+  statusText:       { fontSize: 11, fontWeight: '800' },
+  errorText:        { textAlign: 'center', marginTop: 40, fontSize: 14, fontWeight: '600' },
+  note:             { fontSize: 12, marginTop: 20, textAlign: 'center', fontStyle: 'italic' },
 });

@@ -26,7 +26,6 @@ def registrar_ausentes_automatico():
     conexion = obtener_conexion()
     try:
         with conexion.cursor() as cursor:
-            # Sesiones de hoy que ya terminaron
             cursor.execute("""
                 SELECT cs.clase_id, cl.id_grupo, cs.hora_fin
                 FROM clase_sesion cs
@@ -61,10 +60,8 @@ _scheduler.add_job(registrar_ausentes_automatico, 'interval', minutes=1)
 _scheduler.start()
 
 
-
-
 # ============================================================
-# GRUPOS + CALIFICACIONES — MAESTRO (para pantalla Calificaciones)
+# GRUPOS + CALIFICACIONES — MAESTRO
 # ============================================================
 @api_bp.route('/api/maestro/grupos/<int:maestro_id>', methods=['GET'])
 def obtener_grupos_maestro(maestro_id):
@@ -74,15 +71,13 @@ def obtener_grupos_maestro(maestro_id):
 
     try:
         with conexion.cursor() as cursor:
-            # Quitamos los campos JSON de la tabla clases (Horario y Dias)
-            # Agregamos la subconsulta formateada para traer todas las sesiones asociadas
             sql = """
                 SELECT
                     c.clase_id,
                     c.materia,
                     COALESCE((
                         SELECT GROUP_CONCAT(
-                            CONCAT(cs.dia, ' ', DATE_FORMAT(cs.hora_inicio, '%H:%M'), '-', DATE_FORMAT(cs.hora_fin, '%H:%M')) 
+                            CONCAT(cs.dia, ' ', DATE_FORMAT(cs.hora_inicio, '%H:%i'), '-', DATE_FORMAT(cs.hora_fin, '%H:%i')) 
                             SEPARATOR ' | '
                         )
                         FROM clase_sesion cs WHERE cs.clase_id = c.clase_id
@@ -114,10 +109,9 @@ def obtener_grupos_maestro(maestro_id):
 
             clases_dict = {}
             for r in filas:
-                # Re-mapeo exacto de los índices según el orden del nuevo SELECT
                 clase_id      = r[0]
                 materia       = r[1] or "Sin materia"
-                horario       = r[2]  # Contiene el string formateado "Lun 14:00-16:00 | Mié 14:00-16:00"
+                horario       = r[2]
                 id_grupo      = r[3]
                 grupo_nombre  = r[4]
                 aula          = r[5]
@@ -136,7 +130,7 @@ def obtener_grupos_maestro(maestro_id):
                     clases_dict[clase_id] = {
                         "clase_id":     clase_id,
                         "materia":      materia,
-                        "horario":      horario,  # Mandamos el formato limpio unificado
+                        "horario":      horario,
                         "grupo_id":     id_grupo,
                         "grupo_nombre": grupo_nombre,
                         "aula":         aula,
@@ -153,8 +147,7 @@ def obtener_grupos_maestro(maestro_id):
                         "p2":              str(p2),
                         "p3":              str(p3),
                         "calificaciones_id": calif_id
-                    }
-                )
+                    })
 
             return jsonify(list(clases_dict.values())), 200
 
@@ -163,6 +156,7 @@ def obtener_grupos_maestro(maestro_id):
         return jsonify({"status": "error", "mensaje": str(e)}), 500
     finally:
         conexion.close()
+
 
 # ============================================================
 # LOGIN MAESTRO
@@ -207,7 +201,6 @@ def ingresarMaestro():
 def actualizar_nota():
     datos_recibidos = request.json
     lista_alumnos   = datos_recibidos.get('alumnos', [])
-    maestro_id      = datos_recibidos.get('maestro_id')
 
     conexion = obtener_conexion()
     try:
@@ -227,7 +220,6 @@ def actualizar_nota():
                         WHERE calificaciones_id = %s
                     """, (p1, p2, p3, calif_id))
                 elif estudiante_id and clase_id:
-                    # No existe registro — insertar nuevo
                     cursor.execute("""
                         INSERT INTO calificaciones
                             (estudiante_id, maestro_id, id_grupo, primer_parcial, segundo_parcial, tercer_parcial, clase_id)
@@ -253,12 +245,8 @@ def obtener_alumnos_maestro(no_maestro):
         with conexion.cursor() as cursor:
             sql = """
                 SELECT
-                    e.no_control,
-                    e.nombre,
-                    e.ap_paterno,
-                    c.primer_parcial,
-                    c.segundo_parcial,
-                    c.tercer_parcial,
+                    e.no_control, e.nombre, e.ap_paterno,
+                    c.primer_parcial, c.segundo_parcial, c.tercer_parcial,
                     c.calificaciones_id
                 FROM calificaciones c
                 JOIN estudiante e ON c.estudiante_id = e.estudiante_id
@@ -287,16 +275,14 @@ def obtener_alumnos_maestro(no_maestro):
 
 
 # ============================================================
-# HORARIO MAESTRO — OBTENER (con sesiones por día)
+# HORARIO MAESTRO — OBTENER
 # ============================================================
 @api_bp.route('/api/maestro/horario/<no_maestro>', methods=['GET'])
 def obtener_horario_maestro(no_maestro):
     conexion = obtener_conexion()
     try:
         with conexion.cursor() as cursor:
-            cursor.execute(
-                "SELECT no_maestro FROM maestros WHERE no_maestro = %s", (no_maestro,)
-            )
+            cursor.execute("SELECT no_maestro FROM maestros WHERE no_maestro = %s", (no_maestro,))
             if not cursor.fetchone():
                 return jsonify({"status": "error", "mensaje": "Maestro no encontrado"}), 404
 
@@ -314,7 +300,6 @@ def obtener_horario_maestro(no_maestro):
             resultado = []
             for c in clases:
                 clase_id, materia, grupo, total_horas = c
-
                 cursor.execute("""
                     SELECT dia, hora_inicio, hora_fin
                     FROM clase_sesion
@@ -325,7 +310,6 @@ def obtener_horario_maestro(no_maestro):
                     {"dia": r[0], "inicio": r[1], "fin": r[2]}
                     for r in cursor.fetchall()
                 ]
-
                 resultado.append({
                     "clase_id":    clase_id,
                     "materia":     materia or "Sin materia",
@@ -343,12 +327,12 @@ def obtener_horario_maestro(no_maestro):
 
 
 # ============================================================
-# HORARIO MAESTRO — ACTUALIZAR (sesiones por día)
+# HORARIO MAESTRO — ACTUALIZAR
 # ============================================================
 @api_bp.route('/api/maestro/horario/<no_maestro>/<int:clase_id>', methods=['PUT'])
 def actualizar_horario_maestro(no_maestro, clase_id):
     datos       = request.json
-    sesiones    = datos.get("sesiones", [])   # [{ dia, inicio, fin }]
+    sesiones    = datos.get("sesiones", [])
     total_horas = datos.get("total_horas", 0)
 
     conexion = obtener_conexion()
@@ -361,7 +345,6 @@ def actualizar_horario_maestro(no_maestro, clase_id):
             if not cursor.fetchone():
                 return jsonify({"status": "error", "mensaje": "Clase no encontrada o no autorizada"}), 404
 
-            # Borrar sesiones anteriores e insertar las nuevas
             cursor.execute("DELETE FROM clase_sesion WHERE clase_id = %s", (clase_id,))
             for s in sesiones:
                 cursor.execute("""
@@ -369,11 +352,10 @@ def actualizar_horario_maestro(no_maestro, clase_id):
                     VALUES (%s, %s, %s, %s)
                 """, (clase_id, s["dia"], s["inicio"], s["fin"]))
 
-            
-            cursor.execute("""
-                UPDATE clases SET total_horas = %s WHERE clase_id = %s
-                """, (total_horas, clase_id))
-
+            cursor.execute(
+                "UPDATE clases SET total_horas = %s WHERE clase_id = %s",
+                (total_horas, clase_id)
+            )
             conexion.commit()
             return jsonify({"status": "ok", "mensaje": "Horario actualizado"}), 200
     except Exception as e:
@@ -471,6 +453,53 @@ def pasar_lista():
 
 
 # ============================================================
+# CANCELAR CLASE — MARCAR TODOS PRESENTE (todo poderoso)
+# ============================================================
+@api_bp.route('/api/maestro/cancelar_clase/<int:clase_id>', methods=['POST'])
+def cancelar_clase(clase_id):
+    ahora = datetime.now()
+    hoy   = ahora.date()
+    conexion = obtener_conexion()
+    try:
+        with conexion.cursor() as cursor:
+            cursor.execute("""
+                SELECT e.estudiante_id
+                FROM estudiante e
+                JOIN clases cl ON e.id_grupo = cl.id_grupo
+                WHERE cl.clase_id = %s
+            """, (clase_id,))
+            alumnos = cursor.fetchall()
+
+            if not alumnos:
+                return jsonify({"status": "error", "mensaje": "No se encontraron alumnos"}), 404
+
+            for (estudiante_id,) in alumnos:
+                cursor.execute("""
+                    DELETE FROM asistencia_clase
+                    WHERE estudiante_id = %s AND clase_id = %s AND DATE(fecha) = %s
+                """, (estudiante_id, clase_id, hoy))
+
+                cursor.execute("""
+                    INSERT INTO asistencia_clase (estudiante_id, clase_id, fecha, presente)
+                    VALUES (%s, %s, %s, 1)
+                """, (estudiante_id, clase_id, ahora))
+
+            conexion.commit()
+            return jsonify({
+                "status":  "ok",
+                "mensaje": f"{len(alumnos)} alumnos marcados como Presente.",
+                "total":   len(alumnos)
+            }), 200
+
+    except Exception as e:
+        conexion.rollback()
+        print(f"Error en cancelar_clase: {e}")
+        return jsonify({"status": "error", "mensaje": str(e)}), 500
+    finally:
+        conexion.close()
+
+
+# ============================================================
 # CAMBIAR CONTRASEÑA — MAESTRO
 # ============================================================
 @api_bp.route('/api/maestro/cambiar_contrasena', methods=['PUT'])
@@ -504,9 +533,6 @@ def cambiar_contrasena_maestro():
         return jsonify({"status": "error", "mensaje": str(e)}), 500
     finally:
         conexion.close()
-
-
-
 
 
 # ============================================================
@@ -544,9 +570,9 @@ def exportar_asistencias_excel(clase_id):
         ws = wb.active
         ws.title = "Asistencias"
 
-        ROJO     = PatternFill("solid", fgColor="9E2323")
-        GRIS     = PatternFill("solid", fgColor="333333")
-        BLANCO   = Font(color="FFFFFF", bold=True)
+        ROJO   = PatternFill("solid", fgColor="9E2323")
+        GRIS   = PatternFill("solid", fgColor="333333")
+        BLANCO = Font(color="FFFFFF", bold=True)
 
         ws.merge_cells("A1:F1")
         ws["A1"] = f"Asistencias — {materia}"
@@ -571,7 +597,7 @@ def exportar_asistencias_excel(clase_id):
             cell.fill  = GRIS
             cell.alignment = Alignment(horizontal="center")
 
-        ESTADOS = {0: "Ausente", 1: "Presente", 2: "Tardanza"}
+        ESTADOS_EXCEL = {0: "Ausente", 1: "Presente", 2: "Tardanza"}
         COLORES = {
             0: PatternFill("solid", fgColor="2E0D0D"),
             1: PatternFill("solid", fgColor="0D2E1A"),
@@ -590,7 +616,7 @@ def exportar_asistencias_excel(clase_id):
             ws.cell(row=row_i, column=2, value=alumno)
             ws.cell(row=row_i, column=3, value=str(fecha))
             ws.cell(row=row_i, column=4, value=str(hora)[:5])
-            estado_cell = ws.cell(row=row_i, column=5, value=ESTADOS[estado_num])
+            estado_cell = ws.cell(row=row_i, column=5, value=ESTADOS_EXCEL[estado_num])
             estado_cell.fill = COLORES[estado_num]
             estado_cell.font = TEXTO[estado_num]
 
@@ -618,39 +644,27 @@ def exportar_asistencias_excel(clase_id):
         conexion.close()
 
 
-
 # Función auxiliar para generar un código alfanumérico o numérico aleatorio
 def generar_codigo_aleatorio(longitud=4):
-    # Puedes usar string.digits si solo quieres números (ej. 8421)
     return ''.join(random.choices(string.digits, k=longitud))
 
 
-
-
-
-from zoneinfo import ZoneInfo  # Asegúrate de tener este import arriba
+from zoneinfo import ZoneInfo
 
 def obtener_clase_activa_por_horario_bd(maestro_id, ahora=None):
-    """
-    Busca directamente en la base de datos si el maestro tiene una clase
-    activa en este preciso momento usando la tabla clase_sesion.
-    """
     if not ahora:
-        # Sincronizamos con el horario de Morelia/CDMX
         zona_mx = ZoneInfo("America/Mexico_City")
         ahora = datetime.now(zona_mx)
         
     DIAS_MAP = {0: 'Lun', 1: 'Mar', 2: 'Mié', 3: 'Jue', 4: 'Vie', 5: 'Sáb', 6: 'Dom'}
-    dia_actual = DIAS_MAP.get(ahora.weekday(), '')
+    dia_actual  = DIAS_MAP.get(ahora.weekday(), '')
     hora_actual = ahora.strftime('%H:%M:%S')
 
-    # Log temporal para que veas en la consola de Railway qué está buscando el maestro
     print(f"[DEBUG MAESTRO] Buscando clase para ID {maestro_id} el {dia_actual} a las {hora_actual}")
 
     conexion = obtener_conexion()
     try:
         with conexion.cursor() as cursor:
-            # Usamos CAST(%s AS TIME) para asegurar que la BD compare manzanas con manzanas
             cursor.execute("""
                 SELECT cs.clase_id 
                 FROM clase_sesion cs
@@ -670,37 +684,28 @@ def obtener_clase_activa_por_horario_bd(maestro_id, ahora=None):
         conexion.close()
 
 
-
 # ============================================================
-# 1. OBTENER CÓDIGO DINÁMICO SEGÚN LA HORA ACTUAL
+# OBTENER CÓDIGO DINÁMICO
 # ============================================================
 @api_bp.route('/api/maestro/codigo_clase/<int:maestro_id>', methods=['GET'])
 def obtener_codigo_clase(maestro_id):
-    """
-    Busca si el maestro tiene una clase activa en este preciso momento.
-    Si hay una clase, devuelve o regenera su código dinámico de 60 segundos.
-    Si no hay clase activa por horario, bloquea la generación.
-    """
     zona_mx = ZoneInfo("America/Mexico_City")
-    ahora = datetime.now(zona_mx)
+    ahora   = datetime.now(zona_mx)
 
-    # 1. Validar si hay una clase activa en este instante para el maestro
     clase_id = obtener_clase_activa_por_horario_bd(maestro_id, ahora)
 
     if not clase_id:
         return jsonify({
-            "status": "error",
+            "status":  "error",
             "mensaje": "No tienes ninguna clase programada o activa en este horario."
-        }), 400  # Bloqueado: Fuera de horario escolar
+        }), 400
 
     conexion = obtener_conexion()
     try:
-        with conexion.cursor(dictionary=True) as cursor: # Usamos dictionary=True para manejo limpio
-            # Traemos el código, la hora de actualización y el nombre de la materia para mejorar la UI
+        with conexion.cursor(dictionary=True) as cursor:
             cursor.execute(
-                "SELECT cl.codigo_2fa, cl.actualizado_en, m.nombre AS materia "
+                "SELECT cl.codigo_2fa, cl.actualizado_en, cl.materia "
                 "FROM clases cl "
-                "LEFT JOIN materias m ON cl.materia_id = m.materia_id "
                 "WHERE cl.clase_id = %s",
                 (clase_id,)
             )
@@ -709,13 +714,10 @@ def obtener_codigo_clase(maestro_id):
             if not fila:
                 return jsonify({"status": "error", "mensaje": "Datos de la clase activa no encontrados."}), 404
 
-            # Dependiendo de tu driver de BD, fila puede ser una tupla o diccionario. 
-            # Aseguramos compatibilidad mapeando por posición o llave:
-            codigo_actual = fila.get('codigo_2fa') if isinstance(fila, dict) else fila[0]
-            actualizado_en = fila.get('actualizado_en') if isinstance(fila, dict) else fila[1]
-            nombre_materia = fila.get('materia') if isinstance(fila, dict) else "Materia Activa"
+            codigo_actual  = fila.get('codigo_2fa')
+            actualizado_en = fila.get('actualizado_en')
+            nombre_materia = fila.get('materia') or "Materia Activa"
 
-            # 2. Calcular segundos restantes con zonas horarias emparejadas
             segundos_pasados = 0
             if actualizado_en:
                 if actualizado_en.tzinfo is None:
@@ -724,12 +726,9 @@ def obtener_codigo_clase(maestro_id):
 
             segundos_restantes = 60 - segundos_pasados
 
-            # 3. Si el código no existe o expiró, se genera uno nuevo para la clase de ESTA HORA
             if not codigo_actual or segundos_restantes <= 0:
                 codigo_actual = generar_codigo_aleatorio()
-                # Guardamos una versión naive en la BD para evitar conflictos de strings de zona horaria
-                ahora_naive = ahora.replace(tzinfo=None)
-                
+                ahora_naive   = ahora.replace(tzinfo=None)
                 cursor.execute(
                     "UPDATE clases SET codigo_2fa = %s, actualizado_en = %s WHERE clase_id = %s",
                     (codigo_actual, ahora_naive, clase_id)
@@ -738,10 +737,10 @@ def obtener_codigo_clase(maestro_id):
                 segundos_restantes = 60
 
             return jsonify({
-                "status": "success",
-                "clase_id": clase_id,
-                "materia": nombre_materia,
-                "codigo_2fa": codigo_actual,
+                "status":             "success",
+                "clase_id":           clase_id,
+                "materia":            nombre_materia,
+                "codigo_2fa":         codigo_actual,
                 "segundos_restantes": segundos_restantes
             }), 200
 
@@ -753,29 +752,23 @@ def obtener_codigo_clase(maestro_id):
 
 
 # ============================================================
-# 2. ACTUALIZAR MANUALMENTE EL CÓDIGO (BOTÓN REFRESCAR)
+# ACTUALIZAR CÓDIGO MANUALMENTE
 # ============================================================
 @api_bp.route('/api/maestro/actualizar_codigo', methods=['POST'], strict_slashes=False)
 def actualizar_codigo_clase():
-    """
-    Fuerza la actualización del código de asistencia, siempre y cuando
-    el maestro mantenga una clase activa en el horario de la petición.
-    """
-    datos = request.json or {}
+    datos      = request.json or {}
     maestro_id = datos.get('maestro_id')
 
     if not maestro_id:
         return jsonify({"status": "error", "mensaje": "Falta el maestro_id para validar el horario."}), 400
 
-    zona_mx = ZoneInfo("America/Mexico_City")
-    ahora = datetime.now(zona_mx)
-
-    # Verificar qué clase está corriendo en este segundo
+    zona_mx  = ZoneInfo("America/Mexico_City")
+    ahora    = datetime.now(zona_mx)
     clase_id = obtener_clase_activa_por_horario_bd(maestro_id, ahora)
 
     if not clase_id:
         return jsonify({
-            "status": "error",
+            "status":  "error",
             "mensaje": "Acción denegada. No estás dentro del tiempo establecido para ninguna de tus clases."
         }), 400
 
@@ -783,8 +776,7 @@ def actualizar_codigo_clase():
     try:
         with conexion.cursor() as cursor:
             nuevo_codigo = generar_codigo_aleatorio()
-            ahora_naive = ahora.replace(tzinfo=None)
-            
+            ahora_naive  = ahora.replace(tzinfo=None)
             cursor.execute(
                 "UPDATE clases SET codigo_2fa = %s, actualizado_en = %s WHERE clase_id = %s",
                 (nuevo_codigo, ahora_naive, clase_id)
@@ -792,10 +784,10 @@ def actualizar_codigo_clase():
             conexion.commit()
 
             return jsonify({
-                "status": "success",
-                "clase_id": clase_id,
-                "mensaje": "Código de asistencia refrescado con éxito.",
-                "codigo_2fa": nuevo_codigo,
+                "status":             "success",
+                "clase_id":           clase_id,
+                "mensaje":            "Código de asistencia refrescado con éxito.",
+                "codigo_2fa":         nuevo_codigo,
                 "segundos_restantes": 60
             }), 200
 

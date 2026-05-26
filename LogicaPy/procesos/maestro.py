@@ -559,13 +559,14 @@ def cambiar_contrasena_maestro():
 
 
 # ============================================================
-# EXPORTAR ASISTENCIAS — EXCEL
+# EXPORTAR ASISTENCIAS — EXCEL (formato pivot por fecha)
 # ============================================================
 @api_bp.route('/api/maestro/exportar_asistencias/<int:clase_id>', methods=['GET'])
 def exportar_asistencias_excel(clase_id):
     conexion = obtener_conexion()
     try:
         with conexion.cursor() as cursor:
+            # Info de la clase
             cursor.execute(
                 "SELECT materia, total_horas FROM clases WHERE clase_id = %s", (clase_id,)
             )
@@ -574,80 +575,140 @@ def exportar_asistencias_excel(clase_id):
             total_horas = int(clase[1]) if clase and clase[1] else 0
             minimo      = round(total_horas * 0.8)
 
-            sql = """
+            # Fechas únicas ordenadas
+            cursor.execute("""
+                SELECT DISTINCT DATE(fecha)
+                FROM asistencia_clase
+                WHERE clase_id = %s
+                ORDER BY DATE(fecha) ASC
+            """, (clase_id,))
+            fechas = [r[0] for r in cursor.fetchall()]
+
+            # Asistencias de todos los alumnos
+            cursor.execute("""
                 SELECT
                     e.no_control,
                     CONCAT(e.ap_paterno, ' ', e.ap_materno, ', ', e.nombre) AS alumno,
-                    DATE(ac.fecha)  AS fecha,
-                    TIME(ac.fecha)  AS hora,
+                    DATE(ac.fecha) AS fecha,
                     ac.presente
                 FROM asistencia_clase ac
                 JOIN estudiante e ON ac.estudiante_id = e.estudiante_id
                 WHERE ac.clase_id = %s
-                ORDER BY e.ap_paterno ASC, ac.fecha DESC
-            """
-            cursor.execute(sql, (clase_id,))
+                ORDER BY e.ap_paterno ASC, e.ap_materno ASC, ac.fecha ASC
+            """, (clase_id,))
             filas = cursor.fetchall()
+
+        # Pivot: {no_control: {nombre, {fecha: presente}}}
+        alumnos = {}
+        for no_control, nombre, fecha, presente in filas:
+            if no_control not in alumnos:
+                alumnos[no_control] = {'nombre': nombre, 'fechas': {}}
+            alumnos[no_control]['fechas'][fecha] = int(presente) if presente is not None else 0
+
+        # ── Estilos ──
+        ROJO   = PatternFill("solid", fgColor="9E2323")
+        GRIS   = PatternFill("solid", fgColor="333333")
+        BLANCO = Font(color="FFFFFF", bold=True)
+
+        COLORES = {
+            0: PatternFill("solid", fgColor="2E0D0D"),
+            1: PatternFill("solid", fgColor="0D2E1A"),
+            2: PatternFill("solid", fgColor="2E200D"),
+        }
+        TEXTO = {
+            0: Font(color="E05555", bold=True),
+            1: Font(color="4CAF7D", bold=True),
+            2: Font(color="F0B429", bold=True),
+        }
+        # Tardanza cuenta como asistencia (1)
+        VALOR_DISPLAY = {0: 0, 1: 1, 2: 1}
+
+        MESES = {1:'ene',2:'feb',3:'mar',4:'abr',5:'may',6:'jun',
+                 7:'jul',8:'ago',9:'sep',10:'oct',11:'nov',12:'dic'}
+
+        # Número total de columnas: NUM + NO.CONTROL + NOMBRE + fechas + TOTAL
+        total_cols  = 3 + len(fechas) + 1
+        ultima_col  = openpyxl.utils.get_column_letter(total_cols)
+        col_total   = total_cols  # índice de la columna TOTAL ASISTENCIA
 
         wb = openpyxl.Workbook()
         ws = wb.active
         ws.title = "Asistencias"
 
-        ROJO   = PatternFill("solid", fgColor="9E2323")
-        GRIS   = PatternFill("solid", fgColor="333333")
-        BLANCO = Font(color="FFFFFF", bold=True)
-
-        ws.merge_cells("A1:F1")
+        # ── Fila 1: Título ──
+        ws.merge_cells(f"A1:{ultima_col}1")
         ws["A1"] = f"Asistencias — {materia}"
-        ws["A1"].font = Font(color="FFFFFF", bold=True, size=14)
-        ws["A1"].fill = ROJO
-        ws["A1"].alignment = Alignment(horizontal="center")
+        ws["A1"].font      = Font(color="FFFFFF", bold=True, size=14)
+        ws["A1"].fill      = ROJO
+        ws["A1"].alignment = Alignment(horizontal="center", vertical="center")
+        ws.row_dimensions[1].height = 28
 
+        # ── Fila 2 (opcional): total horas ──
         if total_horas > 0:
-            ws.merge_cells("A2:F2")
-            ws["A2"] = f"Total horas: {total_horas}  |  Mínimo 80%: {minimo} horas"
-            ws["A2"].font = Font(color="FFFFFF", size=10)
-            ws["A2"].fill = GRIS
-            ws["A2"].alignment = Alignment(horizontal="center")
+            ws.merge_cells(f"A2:{ultima_col}2")
+            ws["A2"] = f"Total horas: {total_horas}   |   Mínimo 80 %: {minimo} horas"
+            ws["A2"].font      = Font(color="FFFFFF", size=10)
+            ws["A2"].fill      = GRIS
+            ws["A2"].alignment = Alignment(horizontal="center", vertical="center")
             header_row = 3
         else:
             header_row = 2
 
-        headers = ["No. Control", "Alumno", "Fecha", "Hora", "Estado"]
-        for col, h in enumerate(headers, 1):
-            cell = ws.cell(row=header_row, column=col, value=h)
-            cell.font  = BLANCO
-            cell.fill  = GRIS
-            cell.alignment = Alignment(horizontal="center")
+        # ── Fila de encabezados ──
+        for col, texto in enumerate(["NUM", "NO. CONTROL", "NOMBRE DEL ALUMNO"], 1):
+            c = ws.cell(row=header_row, column=col, value=texto)
+            c.font = BLANCO; c.fill = GRIS
+            c.alignment = Alignment(horizontal="center", vertical="center")
 
-        ESTADOS_EXCEL = {0: "Ausente", 1: "Presente", 2: "Tardanza"}
-        COLORES = {
-            0: PatternFill("solid", fgColor="2E0D0D"),
-            1: PatternFill("solid", fgColor="0D2E1A"),
-            2: PatternFill("solid", fgColor="2E200D")
-        }
-        TEXTO = {
-            0: Font(color="E05555"),
-            1: Font(color="4CAF7D"),
-            2: Font(color="F0B429")
-        }
+        for i, fecha in enumerate(fechas):
+            col   = 4 + i
+            label = f"{fecha.day:02d}-{MESES[fecha.month]}"
+            c = ws.cell(row=header_row, column=col, value=label)
+            c.font = BLANCO; c.fill = GRIS
+            c.alignment = Alignment(horizontal="center", vertical="center")
 
-        for row_i, f in enumerate(filas, header_row + 1):
-            no_control, alumno, fecha, hora, presente = f
-            estado_num = int(presente) if presente is not None else 0
-            ws.cell(row=row_i, column=1, value=str(no_control))
-            ws.cell(row=row_i, column=2, value=alumno)
-            ws.cell(row=row_i, column=3, value=str(fecha))
-            ws.cell(row=row_i, column=4, value=str(hora)[:5])
-            estado_cell = ws.cell(row=row_i, column=5, value=ESTADOS_EXCEL[estado_num])
-            estado_cell.fill = COLORES[estado_num]
-            estado_cell.font = TEXTO[estado_num]
+        c = ws.cell(row=header_row, column=col_total, value="TOTAL\nASISTENCIA")
+        c.font = BLANCO; c.fill = ROJO
+        c.alignment = Alignment(horizontal="center", vertical="center", wrap_text=True)
+        ws.row_dimensions[header_row].height = 32
 
-        ws.column_dimensions['A'].width = 15
-        ws.column_dimensions['B'].width = 35
-        ws.column_dimensions['C'].width = 14
-        ws.column_dimensions['D'].width = 10
-        ws.column_dimensions['E'].width = 12
+        # ── Filas de datos ──
+        for fila_i, (no_control, info) in enumerate(alumnos.items(), header_row + 1):
+            num = fila_i - header_row
+
+            c = ws.cell(row=fila_i, column=1, value=num)
+            c.alignment = Alignment(horizontal="center", vertical="center")
+
+            c = ws.cell(row=fila_i, column=2, value=str(no_control))
+            c.alignment = Alignment(horizontal="center", vertical="center")
+
+            c = ws.cell(row=fila_i, column=3, value=info['nombre'])
+            c.alignment = Alignment(vertical="center")
+
+            total_asist = 0
+            for i, fecha in enumerate(fechas):
+                col = 4 + i
+                val     = info['fechas'].get(fecha, 0)
+                display = VALOR_DISPLAY[val]
+                total_asist += display
+
+                c = ws.cell(row=fila_i, column=col, value=display)
+                c.fill      = COLORES[val]
+                c.font      = TEXTO[val]
+                c.alignment = Alignment(horizontal="center", vertical="center")
+
+            c = ws.cell(row=fila_i, column=col_total, value=total_asist)
+            c.font      = Font(bold=True, color="FFFFFF")
+            c.fill      = PatternFill("solid", fgColor="0D2E1A") if total_asist > 0 else PatternFill("solid", fgColor="2E0D0D")
+            c.alignment = Alignment(horizontal="center", vertical="center")
+
+        # ── Anchos de columna ──
+        ws.column_dimensions['A'].width = 6
+        ws.column_dimensions['B'].width = 19
+        ws.column_dimensions['C'].width = 36
+        for i in range(len(fechas)):
+            ws.column_dimensions[openpyxl.utils.get_column_letter(4 + i)].width = 9
+        ws.column_dimensions[openpyxl.utils.get_column_letter(col_total)].width = 13
 
         output = io.BytesIO()
         wb.save(output)

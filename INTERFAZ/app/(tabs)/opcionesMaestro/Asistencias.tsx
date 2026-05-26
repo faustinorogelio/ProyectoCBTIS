@@ -57,6 +57,9 @@ export default function Asistencias() {
   const [guardando, setGuardando]       = useState(false);
   const [modalVisible, setModalVisible] = useState(false);
   const [cancelando, setCancelando]     = useState(false);
+  const [infoModal, setInfoModal]       = useState<{ visible: boolean; titulo: string; mensaje: string }>({
+    visible: false, titulo: '', mensaje: '',
+  });
 
   useEffect(() => { setHasMounted(true); }, []);
 
@@ -156,15 +159,15 @@ export default function Asistencias() {
         setTodos(prev => prev.map(a =>
           a.clase_id === filtro ? { ...a, estado: 'Presente' } : a
         ));
-        Alert.alert('✅ Listo', data.mensaje || 'Todos marcados como Presente.');
+        setInfoModal({ visible: true, titulo: '✅ Clase cancelada', mensaje: data.mensaje || 'Todos los alumnos fueron marcados como Presente.' });
       } else if (resp.status === 409) {
-        Alert.alert('⚠️ Ya cancelada', data.mensaje || 'Ya cancelaste esta clase hoy.');
+        setInfoModal({ visible: true, titulo: '⚠️ Ya cancelada hoy', mensaje: data.mensaje || 'Esta clase ya fue cancelada hoy. Solo se puede cancelar una vez por día.' });
       } else {
-        Alert.alert('Error', data.mensaje || 'No se pudo completar la operación.');
+        setInfoModal({ visible: true, titulo: 'Error', mensaje: data.mensaje || 'No se pudo completar la operación.' });
       }
     } catch {
       setModalVisible(false);
-      Alert.alert('Error', 'No se pudo conectar al servidor.');
+      setInfoModal({ visible: true, titulo: 'Error de conexión', mensaje: 'No se pudo conectar al servidor.' });
     } finally {
       setCancelando(false);
     }
@@ -321,6 +324,27 @@ export default function Asistencias() {
                 </Text>
               </TouchableOpacity>
             </View>
+          </View>
+        </View>
+      </Modal>
+
+      {/* ── Modal de info (resultado de cancelación) ── */}
+      <Modal
+        transparent
+        animationType="fade"
+        visible={infoModal.visible}
+        onRequestClose={() => setInfoModal(m => ({ ...m, visible: false }))}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={[styles.modalBox, { backgroundColor: C.card, borderColor: C.cardBorder }]}>
+            <Text style={[styles.modalTitle, { color: C.accent }]}>{infoModal.titulo}</Text>
+            <Text style={[styles.modalMsg, { color: C.text }]}>{infoModal.mensaje}</Text>
+            <TouchableOpacity
+              style={[styles.modalBtn, { backgroundColor: C.accent, marginTop: 8 }]}
+              onPress={() => setInfoModal(m => ({ ...m, visible: false }))}
+            >
+              <Text style={styles.modalBtnText}>Entendido</Text>
+            </TouchableOpacity>
           </View>
         </View>
       </Modal>

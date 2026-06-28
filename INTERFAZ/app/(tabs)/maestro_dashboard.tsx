@@ -81,24 +81,23 @@ export default function DashboardMaestro() {
   const scheme = useColorScheme();
   const C = scheme === 'dark' ? dark : light;
 
-  // ---- Extraer parámetros de la ruta ----
+  // ---- Extraer parámetros de la ruta decodificados ----
   const rawEmpleado = params.numEmpleado ?? params.id ?? '';
   const numEmpleado = Array.isArray(rawEmpleado) ? rawEmpleado[0] : String(rawEmpleado);
 
   const rawNombre = params.nombre ?? '';
-  const n = Array.isArray(rawNombre) ? rawNombre[0] : String(rawNombre);
+  const n = decodeURIComponent(Array.isArray(rawNombre) ? rawNombre[0] : String(rawNombre));
 
-  const apPaterno = (Array.isArray(params.apellido_paterno) ? params.apellido_paterno[0] : params.apellido_paterno) 
-                 || (Array.isArray(params.ap_paterno) ? params.ap_paterno[0] : params.ap_paterno) 
-                 || (Array.isArray(params.ap_pat) ? params.ap_pat[0] : params.ap_pat) 
-                 || '';
+  const rawApPaterno = params.apellido_paterno ?? params.ap_paterno ?? params.ap_pat ?? '';
+  const apPaterno = decodeURIComponent(Array.isArray(rawApPaterno) ? rawApPaterno[0] : String(rawApPaterno));
 
-  const apMaterno = (Array.isArray(params.apellido_materno) ? params.apellido_materno[0] : params.apellido_materno) 
-                 || (Array.isArray(params.ap_materno) ? params.ap_materno[0] : params.ap_materno) 
-                 || (Array.isArray(params.ap_mat) ? params.ap_mat[0] : params.ap_mat) 
-                 || '';
+  const rawApMaterno = params.apellido_materno ?? params.ap_materno ?? params.ap_mat ?? '';
+  const apMaterno = decodeURIComponent(Array.isArray(rawApMaterno) ? rawApMaterno[0] : String(rawApMaterno));
 
-  const nombreCompletoMaestro = `${n} ${apPaterno} ${apMaterno}`.trim();
+  // Volvemos a armar el nombre completo limpio
+  const nombreCompletoMaestro = `${n} ${apPaterno} ${apMaterno}`.replace(/\s+/g, ' ').trim();
+
+  console.log("${n} ${apPaterno} ${apMaterno}")
   const rawMateria = params.materia ?? '';
   const materia = Array.isArray(rawMateria) ? rawMateria[0] : String(rawMateria) || undefined;
 

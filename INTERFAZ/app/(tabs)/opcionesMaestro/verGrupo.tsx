@@ -78,6 +78,30 @@ export default function VerGrupo() {
     if (numEmpleado) cargarClasesYAlumnos();
   }, [numEmpleado]);
 
+  // Función interna para limpiar y formatear el nombre de forma 100% segura
+  const formatearNombre = (alumno: any): string => {
+    if (!alumno) return 'Sin nombre';
+
+    // Extraemos de forma segura las posibles llaves que mande tu API en Flask
+    const p = alumno.ap_paterno ?? alumno.apellido_paterno ?? alumno.apellidoPaterno ?? '';
+    const m = alumno.ap_materno ?? alumno.apellido_materno ?? alumno.apellidoMaterno ?? '';
+    const nom = alumno.nombre ?? alumno.name ?? alumno.nombres ?? '';
+
+    // Filtramos individualmente cada string antes de unirlos
+    const piezas = [p, m, nom].map(val => {
+      if (val === null || val === undefined) return '';
+      const s = String(val).trim();
+      // Si la palabra es literalmente undefined o vacía, la descartamos
+      if (s.toLowerCase() === 'undefined' || s === '') return '';
+      return s;
+    });
+
+    // Unimos las piezas que sí tengan texto válido
+    const nombreCompleto = piezas.filter(Boolean).join(' ');
+
+    return nombreCompleto || 'Sin nombre';
+  };
+
   // Función para exportar a Excel adaptada a los metadatos de la clase
   const descargarExcel = (grupoNombre: string, materiaNombre: string, horario: string, listaAlumnos: any[]) => {
     if (!listaAlumnos || listaAlumnos.length === 0) {
@@ -103,14 +127,7 @@ export default function VerGrupo() {
       `;
 
       listaAlumnos.forEach((alumno) => {
-        const rawNombre = [
-          alumno.ap_paterno || alumno.apellido_paterno || '',
-          alumno.ap_materno || alumno.apellido_materno || '',
-          alumno.nombre || alumno.name || ''
-        ].join(' ');
-        
-        // Limpieza absoluta de cualquier texto "undefined" heredado de la BD
-        const nombreCompleto = rawNombre.replace(/undefined/gi, '').replace(/\s+/g, ' ').trim() || 'Sin nombre';
+        const nombreCompleto = formatearNombre(alumno);
 
         excelTemplate += `
           <tr>
@@ -205,28 +222,16 @@ export default function VerGrupo() {
                     <Text style={{ color: C.textMuted, textAlign: 'center', fontStyle: 'italic' }}>Sin alumnos inscritos en esta clase.</Text>
                   </View>
                 ) : (
-                  claseSeleccionada.alumnos.map((alumno: any, i: number) => {
-                    // Concatenamos el nombre completo de forma segura
-                    const rawNombre = [
-                      alumno.ap_paterno || alumno.apellido_paterno || '',
-                      alumno.ap_materno || alumno.apellido_materno || '',
-                      alumno.nombre || alumno.name || ''
-                    ].join(' ');
-
-                    // Eliminamos explícitamente cualquier residuo de texto que diga "undefined"
-                    const nombreLimpio = rawNombre.replace(/undefined/gi, '').replace(/\s+/g, ' ').trim() || 'Sin nombre';
-
-                    return (
-                      <View key={i} style={[styles.tableRow, { backgroundColor: i % 2 === 0 ? C.bg : C.rowAlt }]}>
-                        <Text style={[styles.tableCell, { flex: 1.5, color: C.textMuted, fontSize: 12, fontWeight: '600' }]}>
-                          {alumno.no_control}
-                        </Text>
-                        <Text style={[styles.tableCell, { flex: 4.0, color: C.text, fontSize: 12, fontWeight: '500' }]} numberOfLines={1}>
-                          {nombreLimpio}
-                        </Text>
-                      </View>
-                    );
-                  })
+                  claseSeleccionada.alumnos.map((alumno: any, i: number) => (
+                    <View key={i} style={[styles.tableRow, { backgroundColor: i % 2 === 0 ? C.bg : C.rowAlt }]}>
+                      <Text style={[styles.tableCell, { flex: 1.5, color: C.textMuted, fontSize: 12, fontWeight: '600' }]}>
+                        {alumno.no_control}
+                      </Text>
+                      <Text style={[styles.tableCell, { flex: 4.0, color: C.text, fontSize: 12, fontWeight: '500' }]} numberOfLines={1}>
+                        {formatearNombre(alumno)}
+                      </Text>
+                    </View>
+                  ))
                 )}
               </View>
             </ScrollView>

@@ -178,92 +178,103 @@ export default function VerGrupo() {
       <ScrollView contentContainerStyle={[styles.container, { backgroundColor: C.bg }]}>
         
         {claseSeleccionada ? (
-          <View>
-            <TouchableOpacity style={styles.backBtn} onPress={() => setClaseSeleccionada(null)}>
-              <Text style={[styles.backBtnText, { color: C.accent }]}>⬅️ Volver a Clases</Text>
-            </TouchableOpacity>
+  <View style={{ width: '100%' }}>
+    <TouchableOpacity style={styles.backBtn} onPress={() => setClaseSeleccionada(null)}>
+      <Text style={[styles.backBtnText, { color: C.accent }]}>⬅️ Volver a Clases</Text>
+    </TouchableOpacity>
 
-            <View style={styles.headerRow}>
-              <Text style={[styles.title, { color: C.text }]}>👥 Grupo: {claseSeleccionada.grupo_nombre}</Text>
-              <View style={styles.pillsContainer}>
-                <View style={[styles.pillMateria, { backgroundColor: C.pillMateriaBg, borderColor: C.accent }]}>
-                  <Text style={[styles.pillMateriaText, { color: C.pillMateriaTxt }]}>📖 {claseSeleccionada.materia}</Text>
-                </View>
-                <View style={[styles.pillHorario, { backgroundColor: C.pillHorarioBg }]}>
-                  <Text style={[styles.pillHorarioText, { color: C.pillHorarioTxt }]}>🕒 {claseSeleccionada.dias} — {claseSeleccionada.horario}</Text>
-                </View>
-              </View>
-              <Text style={[styles.subtitle, { color: C.textMuted }]}>
-                Aula: {claseSeleccionada.aula || 'N/A'} | {claseSeleccionada.alumnos.length} Alumnos Inscritos
+    <View style={styles.headerRow}>
+      <Text style={[styles.title, { color: C.text }]}>👥 Grupo: {claseSeleccionada.grupo_nombre}</Text>
+      <View style={styles.pillsContainer}>
+        <View style={[styles.pillMateria, { backgroundColor: C.pillMateriaBg, borderColor: C.accent }]}>
+          <Text style={[styles.pillMateriaText, { color: C.pillMateriaTxt }]}>📖 {claseSeleccionada.materia}</Text>
+        </View>
+        <View style={[styles.pillHorario, { backgroundColor: C.pillHorarioBg }]}>
+          <Text style={[styles.pillHorarioText, { color: C.pillHorarioTxt }]}>
+            🕒 {claseSeleccionada.dias || '--'} — {claseSeleccionada.horario || claseSeleccionada.horario_completo || '--'}
+          </Text>
+        </View>
+      </View>
+      <Text style={[styles.subtitle, { color: C.textMuted }]}>
+        Aula: {claseSeleccionada.aula || 'N/A'} | {claseSeleccionada.alumnos.length} Alumnos Inscritos
+      </Text>
+    </View>
+
+    <TouchableOpacity 
+      style={[styles.actionExcelBtn, { backgroundColor: C.accent }]} 
+      onPress={() => descargarExcel(claseSeleccionada.grupo_nombre, claseSeleccionada.materia, claseSeleccionada.horario, claseSeleccionada.alumnos)}
+    >
+      <Text style={styles.actionExcelBtnText}>EXPORTAR LISTA A EXCEL 📥</Text>
+    </TouchableOpacity>
+
+    {/* 🌟 TABLA DEFINITIVAMENTE CENTRADA CON CONTENTCONTAINERSTYLE */}
+    <ScrollView 
+      horizontal={true} 
+      showsHorizontalScrollIndicator={true}
+      contentContainerStyle={styles.centerScrollContent}
+    >
+      <View style={[styles.table, { borderColor: C.cardBorder, width: 540 }]}>
+        <View style={[styles.tableRow, { backgroundColor: C.accent }]}>
+          <Text style={[styles.tableCell, styles.tableHeaderText, { flex: 1.5, textAlign: 'left' }]}>No. Control</Text>
+          <Text style={[styles.tableCell, styles.tableHeaderText, { flex: 4.5, textAlign: 'left' }]}>Nombre del Alumno</Text>
+        </View>
+
+        {claseSeleccionada.alumnos.length === 0 ? (
+          <View style={{ padding: 20, width: '100%' }}>
+            <Text style={{ color: C.textMuted, textAlign: 'center', fontStyle: 'italic' }}>Sin alumnos inscritos en esta clase.</Text>
+          </View>
+        ) : (
+          claseSeleccionada.alumnos.map((alumno: any, i: number) => (
+            <View key={i} style={[styles.tableRow, { backgroundColor: i % 2 === 0 ? C.bg : C.rowAlt }]}>
+              <Text style={[styles.tableCell, { flex: 1.5, color: C.textMuted, fontSize: 12, fontWeight: '600' }]}>
+                {alumno.no_control}
+              </Text>
+              <Text style={[styles.tableCell, { flex: 4.5, color: C.text, fontSize: 12, fontWeight: '500' }]}>
+                {obtenerNombreFuerzaBruta(alumno)}
               </Text>
             </View>
-
-            <TouchableOpacity 
-              style={[styles.actionExcelBtn, { backgroundColor: C.accent }]} 
-              onPress={() => descargarExcel(claseSeleccionada.grupo_nombre, claseSeleccionada.materia, claseSeleccionada.horario, claseSeleccionada.alumnos)}
-            >
-              <Text style={styles.actionExcelBtnText}>EXPORTAR LISTA A EXCEL 📥</Text>
-            </TouchableOpacity>
-          <View style={styles.tableWrapper}></View>
-          <ScrollView horizontal={true} showsHorizontalScrollIndicator={true}>
-    <View style={[styles.table, { borderColor: C.cardBorder, width: '100%', minWidth: 540 }]}>
-      <View style={[styles.tableRow, { backgroundColor: C.accent }]}>
-        <Text style={[styles.tableCell, styles.tableHeaderText, { flex: 1.5, textAlign: 'left' }]}>No. Control</Text>
-        <Text style={[styles.tableCell, styles.tableHeaderText, { flex: 4.5, textAlign: 'left' }]}>Nombre del Alumno</Text>
-      </View>
-
-      {claseSeleccionada.alumnos.length === 0 ? (
-        <View style={{ padding: 20, width: '100%' }}>
-          <Text style={{ color: C.textMuted, textAlign: 'center', fontStyle: 'italic' }}>Sin alumnos inscritos en esta clase.</Text>
-        </View>
-      ) : (
-        claseSeleccionada.alumnos.map((alumno: any, i: number) => (
-          <View key={i} style={[styles.tableRow, { backgroundColor: i % 2 === 0 ? C.bg : C.rowAlt }]}>
-            <Text style={[styles.tableCell, { flex: 1.5, color: C.textMuted, fontSize: 12, fontWeight: '600' }]}>
-              {alumno.no_control}
-            </Text>
-            <Text style={[styles.tableCell, { flex: 4.5, color: C.text, fontSize: 12, fontWeight: '500' }]}>
-              {obtenerNombreFuerzaBruta(alumno)}
-            </Text>
-          </View>
-        ))
-      )}
-    </View>
-  </ScrollView>
-</View>
-        ) : (
-          <View>
-            <View style={styles.headerRow}>
-              <Text style={[styles.title, { color: C.text }]}>Grupos</Text>
-              <Text style={[styles.subtitle, { color: C.textMuted }]}>Selecciona una clase para ver sus estudiantes.</Text>
-            </View>
-
-            {clases.length === 0 ? (
-              <View style={styles.emptyContainer}>
-                <Text style={[styles.emptyText, { color: C.textMuted }]}>No tienes clases asignadas actualmente.</Text>
-              </View>
-            ) : (
-              clases.map((item, index) => (
-                <TouchableOpacity 
-                  key={item.clase_id || index} 
-                  style={[styles.groupCard, { backgroundColor: C.card, borderColor: C.cardBorder }]}
-                  onPress={() => setClaseSeleccionada(item)}
-                  activeOpacity={0.7}
-                >
-                  <View style={styles.groupInfo}>
-                    <View style={styles.rowInline}>
-                      <Text style={[styles.groupTitle, { color: C.accent }]}>{item.materia}</Text>
-                      <Text style={[styles.claseIdTag, { color: C.textMuted }]}>ID: #{item.clase_id}</Text>
-                    </View>
-                    <Text style={[styles.groupDetail, { color: C.text, fontWeight: '700' }]}>Grupo: {item.grupo_nombre}</Text>
-                    <Text style={[styles.groupDetail, { color: C.textMuted }]}>📅 {item.dias} — 🕒 {item.horario}</Text>
-                  </View>
-                  <Text style={{ fontSize: 18, color: C.textMuted, marginLeft: 8 }}>➔</Text>
-                </TouchableOpacity>
-              ))
-            )}
-          </View>
+          ))
         )}
+      </View>
+    </ScrollView>
+  </View>
+) : (
+  <View style={{ width: '100%' }}>
+    <View style={styles.headerRow}>
+      <Text style={[styles.title, { color: C.text }]}>Grupos</Text>
+      <Text style={[styles.subtitle, { color: C.textMuted }]}>Selecciona una clase para ver sus estudiantes.</Text>
+    </View>
+
+    {clases.length === 0 ? (
+      <View style={styles.emptyContainer}>
+        <Text style={[styles.emptyText, { color: C.textMuted }]}>No tienes clases asignadas actualmente.</Text>
+      </View>
+    ) : (
+      clases.map((item, index) => (
+        <TouchableOpacity 
+          key={item.clase_id || index} 
+          style={[styles.groupCard, { backgroundColor: C.card, borderColor: C.cardBorder }]}
+          onPress={() => setClaseSeleccionada(item)}
+          activeOpacity={0.7}
+        >
+          <View style={styles.groupInfo}>
+            <View style={styles.rowInline}>
+              <Text style={[styles.groupTitle, { color: C.accent }]}>{item.materia}</Text>
+              <Text style={[styles.claseIdTag, { color: C.textMuted }]}>ID: #{item.clase_id}</Text>
+            </View>
+            <Text style={[styles.groupDetail, { color: C.text, fontWeight: '700' }]}>Grupo: {item.grupo_nombre}</Text>
+            
+            {/* 🌟 RESPALDO MANUAL: Si la API de Railway aún no se ha actualizado o guardó caché, extraemos la hora aquí mismo */}
+            <Text style={[styles.groupDetail, { color: C.textMuted }]}>
+              📅 {item.dias || item.horario?.split(' ')[0] || 'Horario'} — 🕒 {item.horario || item.horario_completo || 'No definido'}
+            </Text>
+          </View>
+          <Text style={{ fontSize: 18, color: C.textMuted, marginLeft: 8 }}>➔</Text>
+        </TouchableOpacity>
+      ))
+    )}
+  </View>
+)}
 
         <Text style={[styles.note, { color: C.textMuted }]}>Sistema de Control Escolar CBTis 149.</Text>
       </ScrollView>
@@ -272,13 +283,13 @@ export default function VerGrupo() {
 }
 
 const styles = StyleSheet.create({
-  container: { flexGrow: 1, padding: 20, paddingBottom: 60 },
-  headerRow: { marginBottom: 20, gap: 4 },
+  container: { flexGrow: 1, padding: 20, paddingBottom: 60, alignItems: 'center' }, // Forzamos alineación central general
+  headerRow: { marginBottom: 20, gap: 4, width: '100%' },
   title: { fontSize: 22, fontWeight: '800' },
   subtitle: { fontSize: 12, marginTop: 2, fontWeight: '500' },
   backBtn: { marginBottom: 15, alignSelf: 'flex-start', paddingVertical: 4 },
   backBtnText: { fontSize: 14, fontWeight: '700' },
-  emptyContainer: { padding: 40, alignItems: 'center' },
+  emptyContainer: { padding: 40, alignItems: 'center', width: '100%' },
   emptyText: { fontSize: 14, fontStyle: 'italic' },
   groupCard: { width: '100%', borderRadius: 14, borderWidth: 1.5, padding: 16, marginBottom: 14, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', elevation: 1 },
   groupInfo: { flex: 1, gap: 3 },
@@ -293,16 +304,18 @@ const styles = StyleSheet.create({
   pillHorarioText: { fontSize: 11, fontWeight: '700' },
   actionExcelBtn: { width: '100%', paddingVertical: 12, borderRadius: 8, alignItems: 'center', marginBottom: 20 },
   actionExcelBtnText: { color: '#FFFFFF', fontSize: 12, fontWeight: '900', letterSpacing: 0.5 },
-  table: { borderRadius: 10, overflow: 'hidden', borderWidth: 1, marginTop: 5 },
+  
+  // 🌟 ESTA ES LA PROPIEDAD CLAVE PARA EL CENTRADO DE CONTENIDO EN EL SCROLL HORIZONTAL
+  centerScrollContent: {
+    flexGrow: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    paddingHorizontal: 10,
+  },
+  
+  table: { borderRadius: 10, overflow: 'hidden', borderWidth: 1 },
   tableHeaderText: { color: '#fff', fontWeight: '800', fontSize: 12 },
   tableRow: { flexDirection: 'row', paddingVertical: 12, paddingHorizontal: 14, alignItems: 'center' },
   tableCell: { flex: 1 },
-  note: { fontSize: 11, marginTop: 30, textAlign: 'center', fontStyle: 'italic' },
-  tableWrapper: {
-    width: '100%',
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginTop: 5,
-    marginBottom: 10,
-  },
+  note: { fontSize: 11, marginTop: 30, textAlign: 'center', fontStyle: 'italic', width: '100%' },
 });

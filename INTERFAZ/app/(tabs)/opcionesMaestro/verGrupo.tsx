@@ -103,11 +103,15 @@ export default function VerGrupo() {
       `;
 
       listaAlumnos.forEach((alumno) => {
-       const nombreCompleto = [
-        alumno.ap_paterno || alumno.apellido_paterno || '',
-        alumno.ap_materno || alumno.apellido_materno || '',
-        alumno.nombre || alumno.name || ''
-        ].filter(Boolean).join(' ') || 'Sin nombre';
+        const nombreCompleto = [
+          alumno.ap_paterno || alumno.apellido_paterno || '',
+          alumno.ap_materno || alumno.apellido_materno || '',
+          alumno.nombre || alumno.name || ''
+        ]
+          .map(val => String(val).trim())
+          .filter(val => val && val.toLowerCase() !== 'undefined')
+          .join(' ') || 'Sin nombre';
+
         excelTemplate += `
           <tr>
             <td style="mso-number-format:'\\@'; text-align: center;">${alumno.no_control || ''}</td>
@@ -188,34 +192,39 @@ export default function VerGrupo() {
               <Text style={styles.actionExcelBtnText}>EXPORTAR LISTA A EXCEL 📥</Text>
             </TouchableOpacity>
 
-            {/* TABLA DE ALUMNOS EN PANTALLA */}
-            <View style={[styles.table, { borderColor: C.cardBorder }]}>
-              <View style={[styles.tableRow, { backgroundColor: C.accent }]}>
-                <Text style={[styles.tableCell, styles.tableHeaderText, { flex: 1.5, textAlign: 'left' }]}>No. Control</Text>
-                <Text style={[styles.tableCell, styles.tableHeaderText, { flex: 2.5, textAlign: 'left' }]}>Nombre del Alumno</Text>
-              </View>
-
-              {claseSeleccionada.alumnos.length === 0 ? (
-                <View style={{ padding: 20 }}>
-                  <Text style={{ color: C.textMuted, textAlign: 'center', fontStyle: 'italic' }}>Sin alumnos inscritos en esta clase.</Text>
+            {/* TABLA DE ALUMNOS EN PANTALLA CON SOPORTE PARA DESLIZAR (SCROLL) HORIZONTAL */}
+            <ScrollView horizontal={true} showsHorizontalScrollIndicator={true}>
+              <View style={[styles.table, { borderColor: C.cardBorder, width: 450 }]}>
+                <View style={[styles.tableRow, { backgroundColor: C.accent }]}>
+                  <Text style={[styles.tableCell, styles.tableHeaderText, { flex: 1.5, textAlign: 'left' }]}>No. Control</Text>
+                  <Text style={[styles.tableCell, styles.tableHeaderText, { flex: 2.5, textAlign: 'left' }]}>Nombre del Alumno</Text>
                 </View>
-              ) : (
-                claseSeleccionada.alumnos.map((alumno: any, i: number) => (
-                  <View key={i} style={[styles.tableRow, { backgroundColor: i % 2 === 0 ? C.bg : C.rowAlt }]}>
-                    <Text style={[styles.tableCell, { flex: 1.5, color: C.textMuted, fontSize: 12, fontWeight: '600' }]}>
-                      {alumno.no_control}
-                    </Text>
-                    <Text style={[styles.tableCell, { flex: 2.5, color: C.text, fontSize: 12, fontWeight: '500' }]} numberOfLines={1}>
-                      {[
-                      alumno.ap_paterno || alumno.apellido_paterno || '',
-                      alumno.ap_materno || alumno.apellido_materno || '',
-                      alumno.nombre || alumno.name || ''
-                      ].filter(Boolean).join(' ') || 'Sin nombre'}
-                    </Text>
+
+                {claseSeleccionada.alumnos.length === 0 ? (
+                  <View style={{ padding: 20, width: '100%' }}>
+                    <Text style={{ color: C.textMuted, textAlign: 'center', fontStyle: 'italic' }}>Sin alumnos inscritos en esta clase.</Text>
                   </View>
-                ))
-              )}
-            </View>
+                ) : (
+                  claseSeleccionada.alumnos.map((alumno: any, i: number) => (
+                    <View key={i} style={[styles.tableRow, { backgroundColor: i % 2 === 0 ? C.bg : C.rowAlt }]}>
+                      <Text style={[styles.tableCell, { flex: 1.5, color: C.textMuted, fontSize: 12, fontWeight: '600' }]}>
+                        {alumno.no_control}
+                      </Text>
+                      <Text style={[styles.tableCell, { flex: 2.5, color: C.text, fontSize: 12, fontWeight: '500' }]} numberOfLines={1}>
+                        {[
+                          alumno.ap_paterno || alumno.apellido_paterno || '',
+                          alumno.ap_materno || alumno.apellido_materno || '',
+                          alumno.nombre || alumno.name || ''
+                        ]
+                          .map(val => String(val).trim())
+                          .filter(val => val && val.toLowerCase() !== 'undefined')
+                          .join(' ') || 'Sin nombre'}
+                      </Text>
+                    </View>
+                  ))
+                )}
+              </View>
+            </ScrollView>
           </View>
         ) : (
           /* VISTA 2: PANEL PRINCIPAL (SELECCIÓN DE CLASES INDEPENDIENTES) */
@@ -322,7 +331,7 @@ const styles = StyleSheet.create({
     marginBottom: 20,
   },
   actionExcelBtnText: { color: '#FFFFFF', fontSize: 12, fontWeight: '900', letterSpacing: 0.5 },
-  table: { width: '100%', borderRadius: 10, overflow: 'hidden', borderWidth: 1, marginTop: 5 },
+  table: { borderRadius: 10, overflow: 'hidden', borderWidth: 1, marginTop: 5 },
   tableHeaderText: { color: '#fff', fontWeight: '800', fontSize: 12 },
   tableRow: { flexDirection: 'row', paddingVertical: 12, paddingHorizontal: 14, alignItems: 'center' },
   tableCell: { flex: 1 },

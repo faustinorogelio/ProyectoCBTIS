@@ -61,10 +61,7 @@ _scheduler.start()
 
 
 # ============================================================
-# GRUPOS + CALIFICACIONES — MAESTRO
-# ============================================================
-# ============================================================
-# GRUPOS + CALIFICACIONES — MAESTRO (CON PUENTE CORRECTO)
+# GRUPOS + CALIFICACIONES — PROCESAMIENTO DE SESIONES SEPARADO
 # ============================================================
 @api_bp.route('/api/maestro/grupos/<int:maestro_id>', methods=['GET'])
 def obtener_grupos_maestro(maestro_id):
@@ -74,18 +71,11 @@ def obtener_grupos_maestro(maestro_id):
 
     try:
         with conexion.cursor() as cursor:
-            # Hacemos el puente uniendo clases con maestros a través de no_maestro o maestro_id
+            # Quitamos la subconsulta compleja con GROUP_CONCAT del SQL principal
             sql = """
                 SELECT
                     c.clase_id,
                     c.materia,
-                    COALESCE((
-                        SELECT GROUP_CONCAT(
-                            CONCAT(cs.dia, ' ', DATE_FORMAT(cs.hora_inicio, '%H:%i'), '-', DATE_FORMAT(cs.hora_fin, '%H:%i'))
-                            SEPARATOR ' | '
-                        )
-                        FROM clase_sesion cs WHERE cs.clase_id = c.clase_id
-                    ), 'SinHorario 00:00-00:00') AS horario_completo,
                     g.id_grupo,
                     g.grupo AS grupo_nombre,
                     g.aula,
@@ -109,7 +99,6 @@ def obtener_grupos_maestro(maestro_id):
                 WHERE m.no_maestro = %s OR m.maestro_id = %s
                 ORDER BY c.clase_id ASC, e.ap_paterno ASC, e.ap_materno ASC
             """
-            # Pasamos el parámetro dos veces para cubrir ambas condiciones del WHERE
             cursor.execute(sql, (maestro_id, maestro_id))
             filas = cursor.fetchall()
 
@@ -117,47 +106,53 @@ def obtener_grupos_maestro(maestro_id):
             for r in filas:
                 clase_id      = r[0]
                 materia       = r[1] or "Sin materia"
-                horario_raw   = r[2] or "SinHorario 00:00-00:00"
-                id_grupo      = r[3]
-                grupo_nombre  = r[4]
-                aula          = r[5]
-                no_control    = r[6]
-                al_nombre     = r[7]
-                ap_paterno    = r[8]
-                ap_materno    = r[9]
-                especialidad  = r[10]
-                p1            = float(r[11])
-                p2            = float(r[12])
-                p3            = float(r[13])
-                calif_id      = r[14]
-                estudiante_id = r[15]
+                id_grupo      = r[2]
+                grupo_nombre  = r[3]
+                aula          = r[4]
+                no_control    = r[5]
+                al_nombre     = r[6]
+                ap_paterno    = r[7]
+                ap_materno    = r[8]
+                especialidad  = r[9]
+                p1            = float(r[10])
+                p2            = float(r[11])
+                p3            = float(r[12])
+                calif_id      = r[13]
+                estudiante_id = r[14]
 
                 if clase_id not in clases_dict:
+                    # 🔍 Consultamos las sesiones de forma directa y ordenada para esta clase especifica
+                    cursor.execute("""
+                        SELECT dia, 
+                               DATE_FORMAT(hora_inicio, '%H:%i'), 
+                               DATE_FORMAT(hora_fin, '%H:%i')
+                        FROM clase_sesion
+                        WHERE clase_id = %s
+                        ORDER BY FIELD(dia, 'Lun', 'Mar', 'Mié', 'Jue', 'Vie')
+                    """, (clase_id,))
+                    sesiones_bd = cursor.fetchall()
+
                     lista_dias = []
                     lista_horas = []
-                    
-                    # Separamos por bloques si hay más de una sesión (" | ")
-                    bloques = horario_raw.split(' | ') if horario_raw else []
-                    
-                    for b in bloques:
-                        # Limpiamos espacios y separamos el día del rango de horas
-                        partes = b.strip().split(' ')
-                        if len(partes) >= 2:
-                            dia_semana = partes[0]
-                            rango_hora = partes[1]
-                            
-                            if dia_semana not in lista_dias:
-                                lista_dias.append(dia_semana)
-                            if rango_hora not in lista_horas:
-                                lista_horas.append(rango_hora)
-                    
-                    # Si la clase no tiene sesiones asignadas o falló el formato
-                    if not lista_dias or "SinHorario" in lista_dias:
+
+                    for s in sesiones_bd:
+                        dia_bd = s[0]
+                        inicio_bd = s[1]
+                        fin_bd = s[2]
+                        
+                        if dia_bd and dia_bd not in lista_dias:
+                            lista_dias.append(dia_bd)
+                        
+                        if inicio_bd and fin_bd:
+                            rango = f"{inicio_bd}-{fin_bd}"
+                            if rango not in lista_horas:
+                                lista_horas.append(rango)
+
+                    # Si de verdad no tiene registros asignados en clase_sesion
+                    if not lista_dias:
                         dias_finales = "Pendiente"
                         horas_finales = "Horario no asignado"
                     else:
-                        # Si es un solo día (Clase 1), quedará "Lun" y "07:00-08:00"
-                        # Si son varios días, se unen limpiamente con comas y barras
                         dias_finales = ", ".join(lista_dias)
                         horas_finales = " | ".join(lista_horas)
 
@@ -191,6 +186,8 @@ def obtener_grupos_maestro(maestro_id):
         return jsonify({"status": "error", "mensaje": str(e)}), 500
     finally:
         conexion.close()
+
+        
 # ============================================================
 # LOGIN MAESTRO
 # ============================================================

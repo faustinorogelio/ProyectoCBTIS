@@ -132,8 +132,7 @@ export const FormularioACME = ({ categoria, accion }: Props) => {
 
   // 🔍 FUNCIÓN DE BÚSQUEDA CORREGIDA Y MONITOREADA
   const buscarRegistro = async () => {
-    console.log("[buscarRegistro] Botón presionado. Valor actual de busqueda:", busqueda);
-    
+
     if (!busqueda || busqueda.trim() === '') {
       console.log("[buscarRegistro] Validación fallida: El campo de búsqueda está vacío.");
       return Alert.alert('Error', 'Ingresa el ID');
@@ -141,15 +140,13 @@ export const FormularioACME = ({ categoria, accion }: Props) => {
 
     setCargando(true);
     const urlDestino = `${API_BASE}/api/admin/${categoria.toLowerCase()}/${busqueda.trim()}`;
-    console.log("[buscarRegistro] Disparando FETCH a la URL:", urlDestino);
+
 
     try {
       const res = await fetch(urlDestino);
-      console.log("[buscarRegistro] Respuesta HTTP Status:", res.status);
+
       
       const data = await res.json();
-      console.log("[buscarRegistro] Datos devueltos por el servidor:", data);
-
       if (res.ok) {
         setFormData(data.datos || data);
         setEncontrado(true);
@@ -358,20 +355,12 @@ export const FormularioACME = ({ categoria, accion }: Props) => {
         <Text style={[styles.label, { color: colors.textMuted }]}>BUSCAR {categoria.toUpperCase()}</Text>
         <TextInput 
           style={[styles.input, { backgroundColor: colors.inputBg, color: colors.text, borderColor: colors.inputBorder, marginBottom: 15 }]} 
-          value={busqueda} 
-          onChangeText={(texto) => {
-            console.log("[TextInput] Cambiando texto a:", texto);
-            setBusqueda(texto);
-          }} 
+          value={busqueda}
           placeholder="Ingresa el ID o código..." 
           placeholderTextColor={colors.textMuted} 
         />
         <TouchableOpacity 
           style={[styles.submitBtn, { backgroundColor: colors.accent }]} 
-          onPress={() => {
-            console.log("[TouchableOpacity] Click detectado en el botón BUSCAR.");
-            buscarRegistro();
-          }}
         >
            {cargando ? <ActivityIndicator color="#fff" /> : <Text style={styles.submitBtnText}>BUSCAR REGISTRO</Text>}
         </TouchableOpacity>

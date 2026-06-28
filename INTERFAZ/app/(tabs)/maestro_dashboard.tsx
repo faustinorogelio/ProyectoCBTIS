@@ -88,10 +88,17 @@ export default function DashboardMaestro() {
   const rawNombre = params.nombre ?? '';
   const n = Array.isArray(rawNombre) ? rawNombre[0] : String(rawNombre);
 
-  const apPaterno = String(params.apellido_paterno ?? params.ap_paterno ?? params.apellidoPaterno ?? '');
-  const apMaterno = String(params.apellido_materno ?? params.ap_materno ?? params.apellidoMaterno ?? '');
-  const ap = `${apPaterno} ${apMaterno}`.trim();
+  const apPaterno = (Array.isArray(params.apellido_paterno) ? params.apellido_paterno[0] : params.apellido_paterno) 
+                 || (Array.isArray(params.ap_paterno) ? params.ap_paterno[0] : params.ap_paterno) 
+                 || (Array.isArray(params.ap_pat) ? params.ap_pat[0] : params.ap_pat) 
+                 || '';
 
+  const apMaterno = (Array.isArray(params.apellido_materno) ? params.apellido_materno[0] : params.apellido_materno) 
+                 || (Array.isArray(params.ap_materno) ? params.ap_materno[0] : params.ap_materno) 
+                 || (Array.isArray(params.ap_mat) ? params.ap_mat[0] : params.ap_mat) 
+                 || '';
+
+  const nombreCompletoMaestro = `${n} ${apPaterno} ${apMaterno}`.trim();
   const rawMateria = params.materia ?? '';
   const materia = Array.isArray(rawMateria) ? rawMateria[0] : String(rawMateria) || undefined;
 
@@ -110,7 +117,7 @@ export default function DashboardMaestro() {
   return (
     <HamburgerMaestro
       n={n}
-      ap={ap}
+      ap={nombreCompletoMaestro}
       numEmpleado={numEmpleado}
       materia={materia}
       params={flatParams}
@@ -136,7 +143,7 @@ export default function DashboardMaestro() {
             {esAdmin ? '🛡️ Administrador' : '👨‍🏫 Personal Docente'}
           </Text>
 
-          <Text style={[styles.heroName, { color: C.text }]}>{n} {ap}</Text>
+          <Text style={[styles.heroName, { color: C.text }]}>{nombreCompletoMaestro}</Text>
 
           <View style={styles.pillsRow}>
             <View style={[styles.pillEmp, { backgroundColor: C.pillEmpBg, borderColor: C.pillEmpBorder }]}>

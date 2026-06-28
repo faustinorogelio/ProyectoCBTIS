@@ -89,7 +89,7 @@ export default function VerGrupo() {
     };
     if (numEmpleado) cargarClasesYAlumnos();
   }, [numEmpleado]);
-  
+
   const obtenerNombreFuerzaBruta = (alumno: any): string => {
     if (!alumno) return 'Sin nombre';
     const verificar = (val: any) => {
@@ -273,11 +273,7 @@ export default function VerGrupo() {
                         <Text style={[styles.claseIdTag, { color: C.textMuted }]}>ID: #{item.clase_id}</Text>
                       </View>
                       <Text style={[styles.groupDetail, { color: C.text, fontWeight: '700' }]}>Grupo: {item.grupo_nombre}</Text>
-                      
-                      {/* 🌟 MUESTRA DÍAS Y HORAS PARSEADOS CORRECTAMENTE */}
-                      <Text style={[styles.groupDetail, { color: C.textMuted }]}>
-                        📅 {infoHorario.dias} — 🕒 {infoHorario.horas}
-                      </Text>
+
                     </View>
                     <Text style={{ fontSize: 18, color: C.textMuted, marginLeft: 8 }}>➔</Text>
                   </TouchableOpacity>

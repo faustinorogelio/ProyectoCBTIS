@@ -88,12 +88,8 @@ export default function DashboardMaestro() {
   const rawNombre = params.nombre ?? '';
   const n = Array.isArray(rawNombre) ? rawNombre[0] : String(rawNombre);
 
-  const rawApPat = params.apellido_paterno ?? '';
-  const apPaterno = Array.isArray(rawApPat) ? rawApPat[0] : String(rawApPat);
-
-  const rawApMat = params.apellido_materno ?? '';
-  const apMaterno = Array.isArray(rawApMat) ? rawApMat[0] : String(rawApMat);
-
+  const apPaterno = String(params.apellido_paterno ?? params.ap_paterno ?? params.apellidoPaterno ?? '');
+  const apMaterno = String(params.apellido_materno ?? params.ap_materno ?? params.apellidoMaterno ?? '');
   const ap = `${apPaterno} ${apMaterno}`.trim();
 
   const rawMateria = params.materia ?? '';
@@ -140,9 +136,7 @@ export default function DashboardMaestro() {
             {esAdmin ? '🛡️ Administrador' : '👨‍🏫 Personal Docente'}
           </Text>
 
-          <Text style={[styles.heroName, { color: C.text }]}>
-    {n}{" "}{ap}
-  </Text>
+          <Text style={[styles.heroName, { color: C.text }]}>{n} {ap}</Text>
 
           <View style={styles.pillsRow}>
             <View style={[styles.pillEmp, { backgroundColor: C.pillEmpBg, borderColor: C.pillEmpBorder }]}>

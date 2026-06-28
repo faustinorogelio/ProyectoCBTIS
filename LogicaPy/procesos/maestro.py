@@ -111,7 +111,7 @@ def obtener_grupos_maestro(maestro_id):
             for r in filas:
                 clase_id      = r[0]
                 materia       = r[1] or "Sin materia"
-                horario       = r[2]
+                horario_raw   = r[2] or "--"
                 id_grupo      = r[3]
                 grupo_nombre  = r[4]
                 aula          = r[5]
@@ -127,10 +127,31 @@ def obtener_grupos_maestro(maestro_id):
                 estudiante_id = r[15]
 
                 if clase_id not in clases_dict:
+                    # 🌟 EXTRAER DÍAS Y HORAS DE FORMA INTELIGENTE:
+                    # Ejemplo entrada: "Lun 07:00-08:50 | Mar 07:00-08:50"
+                    lista_dias = []
+                    lista_horas = []
+                    
+                    if horario_raw != '--':
+                        bloques = horario_raw.split(' | ')
+                        for b in bloques:
+                            partes = b.strip().split(' ')
+                            if len(partes) >= 2:
+                                dia_semana = partes[0]
+                                rango_hora = partes[1]
+                                if dia_semana not in lista_dias:
+                                    lista_dias.append(dia_semana)
+                                if rango_hora not in lista_horas:
+                                    lista_horas.append(rango_hora)
+                    
+                    dias_finales = ", ".join(lista_dias) if lista_dias else "--"
+                    horas_finales = " | ".join(lista_horas) if lista_horas else horario_raw
+
                     clases_dict[clase_id] = {
                         "clase_id":     clase_id,
                         "materia":      materia,
-                        "horario":      horario,
+                        "horario":      horas_finales,  # 🕒 Esto mandará el string "07:00-08:50"
+                        "dias":         dias_finales,   # 📅 Esto mandará el string "Lun, Mar"
                         "grupo_id":     id_grupo,
                         "grupo_nombre": grupo_nombre,
                         "aula":         aula,
@@ -156,7 +177,6 @@ def obtener_grupos_maestro(maestro_id):
         return jsonify({"status": "error", "mensaje": str(e)}), 500
     finally:
         conexion.close()
-
 
 # ============================================================
 # LOGIN MAESTRO

@@ -117,6 +117,7 @@ export default function VerGrupo() {
 
     return completo;
   };
+  
 
   const descargarExcel = (grupoNombre: string, materiaNombre: string, horario: string, listaAlumnos: any[]) => {
     if (!listaAlumnos || listaAlumnos.length === 0) {
@@ -203,33 +204,33 @@ export default function VerGrupo() {
             >
               <Text style={styles.actionExcelBtnText}>EXPORTAR LISTA A EXCEL 📥</Text>
             </TouchableOpacity>
+          <View style={styles.tableWrapper}></View>
+          <ScrollView horizontal={true} showsHorizontalScrollIndicator={true}>
+    <View style={[styles.table, { borderColor: C.cardBorder, width: '100%', minWidth: 540 }]}>
+      <View style={[styles.tableRow, { backgroundColor: C.accent }]}>
+        <Text style={[styles.tableCell, styles.tableHeaderText, { flex: 1.5, textAlign: 'left' }]}>No. Control</Text>
+        <Text style={[styles.tableCell, styles.tableHeaderText, { flex: 4.5, textAlign: 'left' }]}>Nombre del Alumno</Text>
+      </View>
 
-            <ScrollView horizontal={true} showsHorizontalScrollIndicator={true}>
-              <View style={[styles.table, { borderColor: C.cardBorder, width: '100%', minWidth: 540 }]}>
-                <View style={[styles.tableRow, { backgroundColor: C.accent }]}>
-                  <Text style={[styles.tableCell, styles.tableHeaderText, { flex: 1.5, textAlign: 'left' }]}>No. Control</Text>
-                  <Text style={[styles.tableCell, styles.tableHeaderText, { flex: 4.5, textAlign: 'left' }]}>Nombre del Alumno</Text>
-                </View>
-
-                {claseSeleccionada.alumnos.length === 0 ? (
-                  <View style={{ padding: 20, width: '100%' }}>
-                    <Text style={{ color: C.textMuted, textAlign: 'center', fontStyle: 'italic' }}>Sin alumnos inscritos en esta clase.</Text>
-                  </View>
-                ) : (
-                  claseSeleccionada.alumnos.map((alumno: any, i: number) => (
-                    <View key={i} style={[styles.tableRow, { backgroundColor: i % 2 === 0 ? C.bg : C.rowAlt }]}>
-                      <Text style={[styles.tableCell, { flex: 1.5, color: C.textMuted, fontSize: 12, fontWeight: '600' }]}>
-                        {alumno.no_control}
-                      </Text>
-                      <Text style={[styles.tableCell, { flex: 4.5, color: C.text, fontSize: 12, fontWeight: '500' }]}>
-                        {obtenerNombreFuerzaBruta(alumno)}
-                      </Text>
-                    </View>
-                  ))
-                )}
-              </View>
-            </ScrollView>
+      {claseSeleccionada.alumnos.length === 0 ? (
+        <View style={{ padding: 20, width: '100%' }}>
+          <Text style={{ color: C.textMuted, textAlign: 'center', fontStyle: 'italic' }}>Sin alumnos inscritos en esta clase.</Text>
+        </View>
+      ) : (
+        claseSeleccionada.alumnos.map((alumno: any, i: number) => (
+          <View key={i} style={[styles.tableRow, { backgroundColor: i % 2 === 0 ? C.bg : C.rowAlt }]}>
+            <Text style={[styles.tableCell, { flex: 1.5, color: C.textMuted, fontSize: 12, fontWeight: '600' }]}>
+              {alumno.no_control}
+            </Text>
+            <Text style={[styles.tableCell, { flex: 4.5, color: C.text, fontSize: 12, fontWeight: '500' }]}>
+              {obtenerNombreFuerzaBruta(alumno)}
+            </Text>
           </View>
+        ))
+      )}
+    </View>
+  </ScrollView>
+</View>
         ) : (
           <View>
             <View style={styles.headerRow}>
@@ -297,4 +298,11 @@ const styles = StyleSheet.create({
   tableRow: { flexDirection: 'row', paddingVertical: 12, paddingHorizontal: 14, alignItems: 'center' },
   tableCell: { flex: 1 },
   note: { fontSize: 11, marginTop: 30, textAlign: 'center', fontStyle: 'italic' },
+  tableWrapper: {
+    width: '100%',
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginTop: 5,
+    marginBottom: 10,
+  },
 });

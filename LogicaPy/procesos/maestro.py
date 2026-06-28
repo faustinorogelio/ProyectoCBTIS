@@ -136,21 +136,28 @@ def obtener_grupos_maestro(maestro_id):
                     lista_dias = []
                     lista_horas = []
                     
-                    bloques = horario_raw.split(' | ')
+                    # Separamos por bloques si hay más de una sesión (" | ")
+                    bloques = horario_raw.split(' | ') if horario_raw else []
+                    
                     for b in bloques:
+                        # Limpiamos espacios y separamos el día del rango de horas
                         partes = b.strip().split(' ')
                         if len(partes) >= 2:
                             dia_semana = partes[0]
                             rango_hora = partes[1]
+                            
                             if dia_semana not in lista_dias:
                                 lista_dias.append(dia_semana)
                             if rango_hora not in lista_horas:
                                 lista_horas.append(rango_hora)
                     
-                    if "SinHorario" in lista_dias or not lista_dias:
+                    # Si la clase no tiene sesiones asignadas o falló el formato
+                    if not lista_dias or "SinHorario" in lista_dias:
                         dias_finales = "Pendiente"
                         horas_finales = "Horario no asignado"
                     else:
+                        # Si es un solo día (Clase 1), quedará "Lun" y "07:00-08:00"
+                        # Si son varios días, se unen limpiamente con comas y barras
                         dias_finales = ", ".join(lista_dias)
                         horas_finales = " | ".join(lista_horas)
 

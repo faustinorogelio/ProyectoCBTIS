@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { 
   View, Text, TextInput, TouchableOpacity, ActivityIndicator, 
   Alert, StyleSheet, ScrollView, useColorScheme, Image, Switch, 
+  Modal, FlatList // 👈 Añadimos Modal y FlatList para el selector
 } from 'react-native';
 import { Categoria, Accion } from './types';
 import * as ImagePicker from 'expo-image-picker'; 
@@ -11,28 +12,28 @@ const API_BASE = 'https://proyectocbtis-production.up.railway.app';
 // --- CONFIGURACIÓN DE TEMAS ---
 const themes = {
   light: {
-    bg:              '#FDFCFB',
-    card:            '#FFFFFF',
-    cardBorder:      '#E8E4E0',
-    accent:          '#69152B', // Color vino de tu paleta
-    text:            '#2D2D2D',
-    textMuted:       '#6B6B6B',
-    inputBg:         '#F9F7F5',
-    inputBorder:     '#E8E4E0',
-    inputText:       '#2D2D2D',
-    readOnlyBg:      '#F0EDEB',
+    bg:               '#FDFCFB',
+    card:             '#FFFFFF',
+    cardBorder:       '#E8E4E0',
+    accent:           '#69152B', // Color vino de tu paleta
+    text:             '#2D2D2D',
+    textMuted:        '#6B6B6B',
+    inputBg:          '#F9F7F5',
+    inputBorder:      '#E8E4E0',
+    inputText:        '#2D2D2D',
+    readOnlyBg:       '#F0EDEB',
   },
   dark: {
-    bg:              '#000000',
-    card:            '#0a0a0a',
-    cardBorder:      '#111',
-    accent:          '#9e2323', // Rojo original
-    text:            '#ffffff',
-    textMuted:       '#888',
-    inputBg:         '#000',
-    inputBorder:     '#222',
-    inputText:       '#fff',
-    readOnlyBg:      '#151515',
+    bg:               '#000000',
+    card:             '#0a0a0a',
+    cardBorder:       '#111',
+    accent:           '#9e2323', // Rojo original
+    text:             '#ffffff',
+    textMuted:        '#888',
+    inputBg:          '#000',
+    inputBorder:      '#222',
+    inputText:        '#fff',
+    readOnlyBg:       '#151515',
   }
 };
 
@@ -51,12 +52,32 @@ export const FormularioACME = ({ categoria, accion }: Props) => {
   const [formData, setFormData] = useState<any>({});
   const [fotoUri, setFotoUri] = useState<string | null>(null);
 
+  // 🏷️ ESTADOS PARA EL SELECTOR DE GRUPOS
+  const [grupos, setGrupos] = useState<{ id_grupo: number; grupo: string }[]>([]);
+  const [modalGruposVisible, setModalGruposVisible] = useState(false);
+
   useEffect(() => {
     setEncontrado(accion === 'A');
     setFormData({});
     setBusqueda('');
     setFotoUri(null);
   }, [categoria, accion]);
+
+  // 🔄 CARGAR GRUPOS DESDE EL ENDPOINT HÍBRIDO CON UN GET
+  useEffect(() => {
+    const cargarGrupos = async () => {
+      try {
+        const resp = await fetch(`${API_BASE}/api/admin/alumnos`, { method: 'GET' });
+        const data = await resp.json();
+        if (Array.isArray(data)) {
+          setGrupos(data);
+        }
+      } catch (e) {
+        console.log("Error al cargar grupos:", e);
+      }
+    };
+    cargarGrupos();
+  }, []);
 
   const seleccionarFoto = async () => {
     const { granted } = await ImagePicker.requestMediaLibraryPermissionsAsync();
@@ -154,9 +175,12 @@ export const FormularioACME = ({ categoria, accion }: Props) => {
 
   const renderCampos = () => {
     const updateField = (key: string, val: any) => setFormData({ ...formData, [key]: val });
-    const isReadOnly = accion === 'C' || accion === 'E';
+    const isReadOnly = accion === 'E';
 
     if (categoria.toLowerCase() === 'alumnos') {
+      // Obtenemos el objeto del grupo actual para pintar su string legible
+      const grupoSeleccionado = grupos.find(g => g.id_grupo === formData.id_grupo);
+
       return (
         <View>
           <View style={styles.fotoContainer}>
@@ -180,7 +204,61 @@ export const FormularioACME = ({ categoria, accion }: Props) => {
           <InputField colors={colors} label="NOMBRE" value={formData.nombre} onChange={(v: string) => updateField('nombre', v)} editable={!isReadOnly} />
           <InputField colors={colors} label="APELLIDO PATERNO" value={formData.ap_paterno} onChange={(v: string) => updateField('ap_paterno', v)} editable={!isReadOnly} />
           <InputField colors={colors} label="APELLIDO MATERNO" value={formData.ap_materno} onChange={(v: string) => updateField('ap_materno', v)} editable={!isReadOnly} />
-          <InputField colors={colors} label="ID GRUPO" value={formData.id_grupo?.toString()} onChange={(v: string) => updateField('id_grupo', v)} keyboardType="numeric" editable={!isReadOnly} />
+          
+          {/* 🏷️ BOTÓN REEMPLAZO DEL INPUT VIEJO */}
+          <View style={{ marginBottom: 15 }}>
+            <Text style={[styles.label, { color: colors.textMuted }]}>GRUPO</Text>
+            <TouchableOpacity
+              style={[
+                styles.input,
+                { 
+                  backgroundColor: isReadOnly ? colors.readOnlyBg : colors.inputBg,
+                  borderColor: colors.inputBorder,
+                  justifyContent: 'center',
+                  minHeight: 48
+                }
+              ]}
+              onPress={() => setModalGruposVisible(true)}
+              disabled={isReadOnly}
+            >
+              <Text style={{ color: grupoSeleccionado ? colors.text : colors.textMuted }}>
+                {grupoSeleccionado ? grupoSeleccionado.grupo : "SELECCIONA UN GRUPO..."}
+              </Text>
+            </TouchableOpacity>
+          </View>
+
+          {/* 🪟 MODAL INTEGRADO DE SELECCIÓN */}
+          <Modal visible={modalGruposVisible} animationType="fade" transparent={true}>
+            <View style={styles.modalOverlay}>
+              <View style={[styles.modalContent, { backgroundColor: colors.card, borderColor: colors.cardBorder }]}>
+                <Text style={[styles.modalTitle, { color: colors.text }]}>SELECCIONA EL GRUPO</Text>
+                
+                <FlatList
+                  data={grupos}
+                  keyExtractor={(item) => item.id_grupo.toString()}
+                  renderItem={({ item }) => (
+                    <TouchableOpacity
+                      style={[styles.modalItem, { borderBottomColor: colors.inputBorder }]}
+                      onPress={() => {
+                        updateField('id_grupo', item.id_grupo); // Inyecta el ID numérico intacto
+                        setModalGruposVisible(false);
+                      }}
+                    >
+                      <Text style={{ color: colors.text, fontWeight: '600' }}>{item.grupo}</Text>
+                    </TouchableOpacity>
+                  )}
+                />
+
+                <TouchableOpacity 
+                  style={[styles.submitBtn, { marginTop: 15, backgroundColor: colors.accent }]}
+                  onPress={() => setModalGruposVisible(false)}
+                >
+                  <Text style={styles.submitBtnText}>CANCELAR</Text>
+                </TouchableOpacity>
+              </View>
+            </View>
+          </Modal>
+
         </View>
       );
     }
@@ -300,5 +378,11 @@ const styles = StyleSheet.create({
   fotoContainer: { alignItems: 'center', marginBottom: 20 },
   fotoCircle: { width: 100, height: 100, borderRadius: 50, borderWidth: 2, justifyContent: 'center', alignItems: 'center', overflow: 'hidden' },
   fotoImage: { width: '100%', height: '100%' },
-  fotoText: { fontSize: 10, textAlign: 'center', fontWeight: 'bold' }
+  fotoText: { fontSize: 10, textAlign: 'center', fontWeight: 'bold' },
+  
+  // 🎨 ESTILOS EXTRAS PARA EL SELECTOR MODAL
+  modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.6)', justifyContent: 'center', alignItems: 'center' },
+  modalContent: { width: '85%', maxHeight: '60%', borderRadius: 12, borderWidth: 1, padding: 20 },
+  modalTitle: { fontSize: 12, fontWeight: '900', letterSpacing: 1, marginBottom: 15, textAlign: 'center' },
+  modalItem: { paddingVertical: 14, alignItems: 'center', borderBottomWidth: 1 }
 });

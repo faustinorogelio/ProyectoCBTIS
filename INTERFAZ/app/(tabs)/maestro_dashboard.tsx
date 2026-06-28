@@ -140,7 +140,7 @@ export default function DashboardMaestro() {
             {esAdmin ? '🛡️ Administrador' : '👨‍🏫 Personal Docente'}
           </Text>
 
-          <Text style={[styles.heroName, { color: C.text }]}>{n}{'\n'}{ap}</Text>
+          <Text style={[styles.heroName, { color: C.text }]}>{n}{ap}</Text>
 
           <View style={styles.pillsRow}>
             <View style={[styles.pillEmp, { backgroundColor: C.pillEmpBg, borderColor: C.pillEmpBorder }]}>
@@ -155,31 +155,6 @@ export default function DashboardMaestro() {
           </View>
         </View>
       </View>
-
-       {/* ---- Grid 2x2 de estadísticas ---- */}
-       {/*
-       <View style={styles.statsGrid}>
-          <View style={[styles.statCard, { backgroundColor: C.statBg, borderColor: C.statBorder, borderTopColor: C.statRed }]}>
-            <Text style={styles.statIcon}>👥</Text>
-            <Text style={[styles.statNum, { color: C.text }]}>5</Text>
-            <Text style={[styles.statLabel, { color: C.textMuted }]}>Grupos</Text>
-          </View>
-          <View style={[styles.statCard, { backgroundColor: C.statBg, borderColor: C.statBorder, borderTopColor: C.statBlue }]}>
-            <Text style={styles.statIcon}>🎓</Text>
-            <Text style={[styles.statNum, { color: C.text }]}>142</Text>
-            <Text style={[styles.statLabel, { color: C.textMuted }]}>Alumnos</Text>
-          </View>
-          <View style={[styles.statCard, { backgroundColor: C.statBg, borderColor: C.statBorder, borderTopColor: C.statGreen }]}>
-            <Text style={styles.statIcon}>📅</Text>
-            <Text style={[styles.statNum, { color: C.text }]}>87%</Text>
-            <Text style={[styles.statLabel, { color: C.textMuted }]}>Asistencia hoy</Text>
-          </View>
-          <View style={[styles.statCard, { backgroundColor: C.statBg, borderColor: C.statBorder, borderTopColor: C.statGold }]}>
-            <Text style={styles.statIcon}>📊</Text>
-            <Text style={[styles.statNum, { color: C.text }]}>8.4</Text>
-            <Text style={[styles.statLabel, { color: C.textMuted }]}>Promedio gral.</Text>
-          </View>
-        </View>  */}
         {/* ---- BOTÓN PARA IR AL CÓDIGO DINÁMICO (Sin restricción de Admin) ---- */}
         <TouchableOpacity
           style={[

@@ -60,8 +60,7 @@ export default function AdminProtocoloACME() {
             <View style={styles.acmeGrid}>
               {[
                 { id: 'A', label: 'AGREGAR', color: '#4caf7d' },
-                { id: 'C', label: 'CONSULTAR', color: '#3498db' },
-                { id: 'M', label: 'MODIFICAR', color: '#f0b429' },
+                { id: 'M', label: 'CONSULTAR / MODIFICAR', color: '#f0b429' }, // 👈 Unificado con ID 'M'
                 { id: 'E', label: 'ELIMINAR', color: '#e05555' },
               ].map((btn) => (
                 <TouchableOpacity 
@@ -87,7 +86,7 @@ export default function AdminProtocoloACME() {
             </TouchableOpacity>
             
             <Text style={[styles.formTitle, { color: C.text }]}>
-              {accion === 'A' ? 'NUEVO' : accion === 'C' ? 'BUSCAR' : accion === 'M' ? 'EDITAR' : 'BORRAR'} {categoria.toUpperCase()}
+              {accion === 'A' ? 'NUEVO' : accion === 'M' ? 'CONSULTAR O EDITAR' : 'BORRAR'} {categoria.toUpperCase()}
             </Text>
             
             <FormularioACME categoria={categoria} accion={accion} />
@@ -121,20 +120,22 @@ const styles = StyleSheet.create({
   acmeBtn: { 
     width: '47%', 
     paddingVertical: 30, 
-    borderWidth: 1.5, // Un poco más grueso para que destaque en fondo claro
+    borderWidth: 1.5, 
     borderRadius: 12, 
     alignItems: 'center',
-    // Sombra ligera para modo claro
     shadowColor: "#000",
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.05,
     shadowRadius: 3,
     elevation: 2,
+    justifyContent: 'center'
   },
   acmeBtnText: { 
     fontWeight: '900', 
-    fontSize: 12, 
-    letterSpacing: 1 
+    fontSize: 11, // Reducido un punto para evitar que se desborde el texto largo unificado
+    letterSpacing: 0.5,
+    textAlign: 'center',
+    paddingHorizontal: 4
   },
   formTitle: { 
     fontSize: 20, 

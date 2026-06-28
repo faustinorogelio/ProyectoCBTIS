@@ -50,35 +50,48 @@ def upload_foto(no_control):
 
 
 # ============================================================
-# ACME: ALUMNOS
+# ACME: ALUMNOS (ENDPOINT ÚNICO PARA LISTAR Y AGREGAR)
 # ============================================================
-
-#Agregar alumno
-@api_bp.route('/api/admin/alumnos', methods=['POST'])
-def agregar_alumno():
-    datos = request.json
+@api_bp.route('/api/admin/alumnos', methods=['GET', 'POST'])
+def gestionar_alumnos():
     conexion = obtener_conexion()
+    if not conexion:
+        return jsonify({"status": "error", "mensaje": "Error de conexión a BD"}), 500
+        
     try:
         with conexion.cursor() as cursor:
-            # Insertamos los datos básicos. La base de datos genera el ID autoincremental.
-            sql = """INSERT INTO estudiante (no_control, nombre, ap_paterno, ap_materno, id_grupo, contrasena) 
-                     VALUES (%s, %s, %s, %s, %s, %s)"""
-            cursor.execute(sql, (
-                datos.get('no_control'),
-                datos.get('nombre'),
-                datos.get('ap_paterno'),
-                datos.get('ap_materno'),
-                datos.get('id_grupo'),
-                '12345'  # Contraseña temporal inicial
-            ))
-            nuevo_id = cursor.lastrowid # Obtenemos el ID que acaba de generar la BD
-            conexion.commit()
-            
-            return jsonify({
-                "status": "ok", 
-                "id_para_huella": nuevo_id, # Este es el número que usarás en C#
-                "mensaje": f"Alumno registrado con ID de huella: {nuevo_id}"
-            }), 201
+            # --- SI EL FRONTEND PIDE LOS GRUPOS PARA EL SELECTOR ---
+            if request.method == 'GET':
+                cursor.execute("SELECT id_grupo, grupo FROM grupo ORDER BY grupo ASC")
+                filas = cursor.fetchall()
+                resultado = [{"id_grupo": f[0], "grupo": f[1]} for f in filas]
+                return jsonify(resultado), 200
+
+            # --- SI EL FRONTEND ENVÍA EL FORMULARIO PARA REGISTRAR ---
+            elif request.method == 'POST':
+                datos = request.json
+                sql = """INSERT INTO estudiante (no_control, nombre, ap_paterno, ap_materno, id_grupo, contrasena) 
+                         VALUES (%s, %s, %s, %s, %s, %s)"""
+                cursor.execute(sql, (
+                    datos.get('no_control'),
+                    datos.get('nombre'),
+                    datos.get('ap_paterno'),
+                    datos.get('ap_materno'),
+                    datos.get('id_grupo'),
+                    '12345'  # Contraseña temporal inicial
+                ))
+                nuevo_id = cursor.lastrowid
+                conexion.commit()
+                
+                return jsonify({
+                    "status": "ok", 
+                    "id_para_huella": nuevo_id,
+                    "mensaje": f"Alumno registrado con ID de huella: {nuevo_id}"
+                }), 201
+                
+    except Exception as e:
+        print(f"Error en /api/admin/alumnos: {e}")
+        return jsonify({"status": "error", "mensaje": str(e)}), 500
     finally:
         conexion.close()
 

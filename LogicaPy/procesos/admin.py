@@ -258,6 +258,64 @@ def agregar_maestro():
     finally:
         conexion.close()
 
+
+# 🔍 OBTENER ALUMNO (GET) - Requerido para la búsqueda antes de modificar
+@api_bp.route('/api/admin/alumnos/<no_control>', methods=['GET'])
+def obtener_alumno(no_control):
+    conexion = obtener_conexion()
+    try:
+        with conexion.cursor() as cursor:
+            # Usamos la tabla 'estudiante' tal como la tienes en el PUT
+            sql = "SELECT no_control, nombre, ap_paterno, ap_materno, id_grupo FROM estudiante WHERE no_control = %s"
+            cursor.execute(sql, (no_control,))
+            resultado = cursor.fetchone()
+            
+            if resultado:
+                datos_alumno = {
+                    "no_control": resultado[0],
+                    "nombre": resultado[1],
+                    "ap_paterno": resultado[2],
+                    "ap_materno": resultado[3],
+                    "id_grupo": resultado[4]
+                }
+                return jsonify({"status": "ok", "datos": datos_alumno}), 200
+            else:
+                return jsonify({"status": "error", "mensaje": "Alumno no encontrado"}), 404
+    except Exception as e:
+        return jsonify({"status": "error", "mensaje": str(e)}), 500
+    finally:
+        conexion.close()
+
+
+
+# 🔍 OBTENER MAESTRO (GET) - Requerido para la búsqueda antes de modificar
+@api_bp.route('/api/admin/maestros/<no_maestro>', methods=['GET'])
+def obtener_maestro(no_maestro):
+    conexion = obtener_conexion()
+    try:
+        with conexion.cursor() as cursor:
+            # Usamos la tabla 'maestros' tal como la tienes en el PUT
+            sql = "SELECT no_maestro, nombre, ap_paterno, ap_materno, esAdmin FROM maestros WHERE no_maestro = %s"
+            cursor.execute(sql, (no_maestro,))
+            resultado = cursor.fetchone()
+            
+            if resultado:
+                datos_maestro = {
+                    "no_maestro": resultado[0],
+                    "nombre": resultado[1],
+                    "ap_paterno": resultado[2],
+                    "ap_materno": resultado[3],
+                    "esAdmin": resultado[4]
+                }
+                return jsonify({"status": "ok", "datos": datos_maestro}), 200
+            else:
+                return jsonify({"status": "error", "mensaje": "Docente no encontrado"}), 404
+    except Exception as e:
+        return jsonify({"status": "error", "mensaje": str(e)}), 500
+    finally:
+        conexion.close()
+
+
 # MODIFICAR MAESTRO (M) 
 @api_bp.route('/api/admin/maestros/<no_maestro>', methods=['PUT'])
 def modificar_maestro(no_maestro):

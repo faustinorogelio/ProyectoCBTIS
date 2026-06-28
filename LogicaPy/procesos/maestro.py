@@ -63,6 +63,9 @@ _scheduler.start()
 # ============================================================
 # GRUPOS + CALIFICACIONES — MAESTRO
 # ============================================================
+# ============================================================
+# GRUPOS + CALIFICACIONES — MAESTRO (CON PUENTE CORRECTO)
+# ============================================================
 @api_bp.route('/api/maestro/grupos/<int:maestro_id>', methods=['GET'])
 def obtener_grupos_maestro(maestro_id):
     conexion = obtener_conexion()
@@ -71,6 +74,7 @@ def obtener_grupos_maestro(maestro_id):
 
     try:
         with conexion.cursor() as cursor:
+            # Hacemos el puente uniendo clases con maestros a través de no_maestro o maestro_id
             sql = """
                 SELECT
                     c.clase_id,
@@ -96,16 +100,16 @@ def obtener_grupos_maestro(maestro_id):
                     cal.calificaciones_id,
                     e.estudiante_id
                 FROM clases c
-                INNER JOIN maestros m ON c.maestro_id = m.no_maestro OR c.maestro_id = m.id  -- 🌟 Blindaje de ID cruzado
+                INNER JOIN maestros m ON c.maestro_id = m.no_maestro OR c.maestro_id = m.maestro_id
                 INNER JOIN grupo g ON c.id_grupo = g.id_grupo
                 INNER JOIN estudiante e ON e.id_grupo = g.id_grupo
                 LEFT JOIN calificaciones cal
                     ON cal.estudiante_id = e.estudiante_id
                     AND cal.clase_id = c.clase_id
-                WHERE m.no_maestro = %s OR m.id = %s
+                WHERE m.no_maestro = %s OR m.maestro_id = %s
                 ORDER BY c.clase_id ASC, e.ap_paterno ASC, e.ap_materno ASC
             """
-            # Y al ejecutar pasas ambos parámetros por seguridad:
+            # Pasamos el parámetro dos veces para cubrir ambas condiciones del WHERE
             cursor.execute(sql, (maestro_id, maestro_id))
             filas = cursor.fetchall()
 
@@ -113,7 +117,7 @@ def obtener_grupos_maestro(maestro_id):
             for r in filas:
                 clase_id      = r[0]
                 materia       = r[1] or "Sin materia"
-                horario_raw   = r[2] or "--"
+                horario_raw   = r[2] or "SinHorario 00:00-00:00"
                 id_grupo      = r[3]
                 grupo_nombre  = r[4]
                 aula          = r[5]
@@ -129,31 +133,32 @@ def obtener_grupos_maestro(maestro_id):
                 estudiante_id = r[15]
 
                 if clase_id not in clases_dict:
-                    # 🌟 EXTRAER DÍAS Y HORAS DE FORMA INTELIGENTE:
-                    # Ejemplo entrada: "Lun 07:00-08:50 | Mar 07:00-08:50"
                     lista_dias = []
                     lista_horas = []
                     
-                    if horario_raw != '--':
-                        bloques = horario_raw.split(' | ')
-                        for b in bloques:
-                            partes = b.strip().split(' ')
-                            if len(partes) >= 2:
-                                dia_semana = partes[0]
-                                rango_hora = partes[1]
-                                if dia_semana not in lista_dias:
-                                    lista_dias.append(dia_semana)
-                                if rango_hora not in lista_horas:
-                                    lista_horas.append(rango_hora)
+                    bloques = horario_raw.split(' | ')
+                    for b in bloques:
+                        partes = b.strip().split(' ')
+                        if len(partes) >= 2:
+                            dia_semana = partes[0]
+                            rango_hora = partes[1]
+                            if dia_semana not in lista_dias:
+                                lista_dias.append(dia_semana)
+                            if rango_hora not in lista_horas:
+                                lista_horas.append(rango_hora)
                     
-                    dias_finales = ", ".join(lista_dias) if lista_dias else "--"
-                    horas_finales = " | ".join(lista_horas) if lista_horas else horario_raw
+                    if "SinHorario" in lista_dias or not lista_dias:
+                        dias_finales = "Pendiente"
+                        horas_finales = "Horario no asignado"
+                    else:
+                        dias_finales = ", ".join(lista_dias)
+                        horas_finales = " | ".join(lista_horas)
 
                     clases_dict[clase_id] = {
                         "clase_id":     clase_id,
                         "materia":      materia,
-                        "horario":      horas_finales,  # 🕒 Esto mandará el string "07:00-08:50"
-                        "dias":         dias_finales,   # 📅 Esto mandará el string "Lun, Mar"
+                        "horario":      horas_finales,
+                        "dias":         dias_finales,
                         "grupo_id":     id_grupo,
                         "grupo_nombre": grupo_nombre,
                         "aula":         aula,
@@ -179,7 +184,6 @@ def obtener_grupos_maestro(maestro_id):
         return jsonify({"status": "error", "mensaje": str(e)}), 500
     finally:
         conexion.close()
-
 # ============================================================
 # LOGIN MAESTRO
 # ============================================================

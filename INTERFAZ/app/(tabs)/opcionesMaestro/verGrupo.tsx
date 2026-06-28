@@ -1,16 +1,17 @@
 // ============================================================
-// opcionesMaestro/verGrupo.tsx — MODO DUAL (DIAGNÓSTICO Y LIMPIEZA)
+// opcionesMaestro/verGrupo.tsx — MODIFICADO Y CORREGIDO
 // ============================================================
 
 import React, { useState, useEffect } from 'react';
 import { 
-  View, Text, StyleSheet, ScrollView, 
+  View, Text, StyleSheet, ScrollView, Dimensions,
   TouchableOpacity, ActivityIndicator, Alert, useColorScheme 
 } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
 import HamburgerMaestro from '../../../components/HamburgerMaestro';
 
 const API_URL = "https://proyectocbtis-production.up.railway.app";
+const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
 const light = {
   bg:              '#FDFCFB',
@@ -65,11 +66,6 @@ export default function VerGrupo() {
         
         if (Array.isArray(data)) {
           setClases(data);
-          // DIAGNÓSTICO: Esto imprimirá el primer alumno en tu terminal de VS Code para ver sus llaves reales
-          if (data[0] && data[0].alumnos && data[0].alumnos[0]) {
-            console.log("=== ESTRUCTURA REAL DEL ALUMNO DESDE LA API ===");
-            console.log(JSON.stringify(data[0].alumnos[0], null, 2));
-          }
         } else {
           setClases([]);
         }
@@ -82,12 +78,8 @@ export default function VerGrupo() {
     if (numEmpleado) cargarClasesYAlumnos();
   }, [numEmpleado]);
 
-  // Filtro de fuerza bruta: extrae TODOS los strings del objeto y quita los "undefined"
-  // Filtro de fuerza bruta optimizado y corregido
   const obtenerNombreFuerzaBruta = (alumno: any): string => {
     if (!alumno) return 'Sin nombre';
-
-    // 1. Extraemos los valores limpiando cualquier falsy o string con la palabra "undefined"
     const verificar = (val: any) => {
       if (!val || String(val).toLowerCase().trim() === 'undefined' || String(val).toLowerCase().trim() === 'null') {
         return '';
@@ -95,29 +87,19 @@ export default function VerGrupo() {
       return String(val).trim();
     };
 
-    // Evaluamos todas las llaves posibles que pueda traer tu JSON de la BD
     const p   = verificar(alumno.ap_paterno || alumno.apellido_paterno || alumno.apellidoPaterno);
     const m   = verificar(alumno.ap_materno || alumno.apellido_materno || alumno.apellidoMaterno);
     const nom = verificar(alumno.nombre || alumno.name || alumno.nombres);
 
-    // 2. Juntamos solo lo que sí tenga contenido válido
     let completo = `${p} ${m} ${nom}`.replace(/\s+/g, ' ').trim();
 
-    // 3. Si por alguna razón sigue vacío (ej. la BD mandó llaves raras), usamos el plan de respaldo indexado
     if (!completo) {
-      const valores = Object.values(alumno)
-        .map(v => verificar(v))
-        .filter(v => v.length > 0 && !v.includes('233160')); // Excluimos lo que huela a No. de Control
-      
-      if (valores.length > 0) {
-        return valores.join(' ');
-      }
+      const valores = Object.values(alumno).map(v => verificar(v)).filter(v => v.length > 0 && !v.includes('233160'));
+      if (valores.length > 0) return valores.join(' ');
       return 'Sin nombre';
     }
-
     return completo;
   };
-  
 
   const descargarExcel = (grupoNombre: string, materiaNombre: string, horario: string, listaAlumnos: any[]) => {
     if (!listaAlumnos || listaAlumnos.length === 0) {
@@ -167,6 +149,18 @@ export default function VerGrupo() {
     }
   };
 
+  // Helper para pintar el horario de manera segura sin importar cómo responda la API
+  const resolverHorarioTexto = (item: any) => {
+    if (item.dias && item.horario) {
+      return { dias: item.dias, horas: item.horario };
+    }
+    const bruto = item.horario_completo || item.horario || '';
+    if (bruto && bruto !== '--') {
+      return { dias: 'Horario', horas: bruto };
+    }
+    return { dias: '--', horas: '--' };
+  };
+
   if (!hasMounted || loading) return (
     <View style={{ flex: 1, backgroundColor: C.bg, justifyContent: 'center' }}>
       <ActivityIndicator size="large" color={C.accent} />
@@ -178,103 +172,108 @@ export default function VerGrupo() {
       <ScrollView contentContainerStyle={[styles.container, { backgroundColor: C.bg }]}>
         
         {claseSeleccionada ? (
-  <View style={{ width: '100%' }}>
-    <TouchableOpacity style={styles.backBtn} onPress={() => setClaseSeleccionada(null)}>
-      <Text style={[styles.backBtnText, { color: C.accent }]}>⬅️ Volver a Clases</Text>
-    </TouchableOpacity>
+          <View style={styles.fullWidthWrapper}>
+            <TouchableOpacity style={styles.backBtn} onPress={() => setClaseSeleccionada(null)}>
+              <Text style={[styles.backBtnText, { color: C.accent }]}>⬅️ Volver a Clases</Text>
+            </TouchableOpacity>
 
-    <View style={styles.headerRow}>
-      <Text style={[styles.title, { color: C.text }]}>👥 Grupo: {claseSeleccionada.grupo_nombre}</Text>
-      <View style={styles.pillsContainer}>
-        <View style={[styles.pillMateria, { backgroundColor: C.pillMateriaBg, borderColor: C.accent }]}>
-          <Text style={[styles.pillMateriaText, { color: C.pillMateriaTxt }]}>📖 {claseSeleccionada.materia}</Text>
-        </View>
-        <View style={[styles.pillHorario, { backgroundColor: C.pillHorarioBg }]}>
-          <Text style={[styles.pillHorarioText, { color: C.pillHorarioTxt }]}>
-            🕒 {claseSeleccionada.dias || '--'} — {claseSeleccionada.horario || claseSeleccionada.horario_completo || '--'}
-          </Text>
-        </View>
-      </View>
-      <Text style={[styles.subtitle, { color: C.textMuted }]}>
-        Aula: {claseSeleccionada.aula || 'N/A'} | {claseSeleccionada.alumnos.length} Alumnos Inscritos
-      </Text>
-    </View>
+            <View style={styles.headerRow}>
+              <Text style={[styles.title, { color: C.text }]}>👥 Grupo: {claseSeleccionada.grupo_nombre}</Text>
+              <View style={styles.pillsContainer}>
+                <View style={[styles.pillMateria, { backgroundColor: C.pillMateriaBg, borderColor: C.accent }]}>
+                  <Text style={[styles.pillMateriaText, { color: C.pillMateriaTxt }]}>📖 {claseSeleccionada.materia}</Text>
+                </View>
+                <View style={[styles.pillHorario, { backgroundColor: C.pillHorarioBg }]}>
+                  <Text style={[styles.pillHorarioText, { color: C.pillHorarioTxt }]}>
+                    🕒 {resolverHorarioTexto(claseSeleccionada).dias} — {resolverHorarioTexto(claseSeleccionada).horas}
+                  </Text>
+                </View>
+              </View>
+              <Text style={[styles.subtitle, { color: C.textMuted }]}>
+                Aula: {claseSeleccionada.aula || 'N/A'} | {claseSeleccionada.alumnos.length} Alumnos Inscritos
+              </Text>
+            </View>
 
-    <TouchableOpacity 
-      style={[styles.actionExcelBtn, { backgroundColor: C.accent }]} 
-      onPress={() => descargarExcel(claseSeleccionada.grupo_nombre, claseSeleccionada.materia, claseSeleccionada.horario, claseSeleccionada.alumnos)}
-    >
-      <Text style={styles.actionExcelBtnText}>EXPORTAR LISTA A EXCEL 📥</Text>
-    </TouchableOpacity>
+            <TouchableOpacity 
+              style={[styles.actionExcelBtn, { backgroundColor: C.accent }]} 
+              onPress={() => descargarExcel(claseSeleccionada.grupo_nombre, claseSeleccionada.materia, claseSeleccionada.horario, claseSeleccionada.alumnos)}
+            >
+              <Text style={styles.actionExcelBtnText}>EXPORTAR LISTA A EXCEL 📥</Text>
+            </TouchableOpacity>
 
-    {/* 🌟 TABLA DEFINITIVAMENTE CENTRADA CON CONTENTCONTAINERSTYLE */}
-    <ScrollView 
-      horizontal={true} 
-      showsHorizontalScrollIndicator={true}
-      contentContainerStyle={styles.centerScrollContent}
-    >
-      <View style={[styles.table, { borderColor: C.cardBorder, width: 540 }]}>
-        <View style={[styles.tableRow, { backgroundColor: C.accent }]}>
-          <Text style={[styles.tableCell, styles.tableHeaderText, { flex: 1.5, textAlign: 'left' }]}>No. Control</Text>
-          <Text style={[styles.tableCell, styles.tableHeaderText, { flex: 4.5, textAlign: 'left' }]}>Nombre del Alumno</Text>
-        </View>
+            {/* 🌟 SCROLL HORIZONTAL DE ANCHO FIJO PARA CENTRADO ABSOLUTO */}
+            <View style={styles.tableContainerContainer}>
+              <ScrollView 
+                horizontal={true} 
+                showsHorizontalScrollIndicator={true}
+                contentContainerStyle={styles.centerScrollContent}
+              >
+                <View style={[styles.table, { borderColor: C.cardBorder, width: 540 }]}>
+                  <View style={[styles.tableRow, { backgroundColor: C.accent }]}>
+                    <Text style={[styles.tableCell, styles.tableHeaderText, { flex: 1.5, textAlign: 'left' }]}>No. Control</Text>
+                    <Text style={[styles.tableCell, styles.tableHeaderText, { flex: 4.5, textAlign: 'left' }]}>Nombre del Alumno</Text>
+                  </View>
 
-        {claseSeleccionada.alumnos.length === 0 ? (
-          <View style={{ padding: 20, width: '100%' }}>
-            <Text style={{ color: C.textMuted, textAlign: 'center', fontStyle: 'italic' }}>Sin alumnos inscritos en esta clase.</Text>
+                  {claseSeleccionada.alumnos.length === 0 ? (
+                    <View style={{ padding: 20, width: '100%' }}>
+                      <Text style={{ color: C.textMuted, textAlign: 'center', fontStyle: 'italic' }}>Sin alumnos inscritos en esta clase.</Text>
+                    </View>
+                  ) : (
+                    claseSeleccionada.alumnos.map((alumno: any, i: number) => (
+                      <View key={i} style={[styles.tableRow, { backgroundColor: i % 2 === 0 ? C.bg : C.rowAlt }]}>
+                        <Text style={[styles.tableCell, { flex: 1.5, color: C.textMuted, fontSize: 12, fontWeight: '600' }]}>
+                          {alumno.no_control}
+                        </Text>
+                        <Text style={[styles.tableCell, { flex: 4.5, color: C.text, fontSize: 12, fontWeight: '500' }]}>
+                          {obtenerNombreFuerzaBruta(alumno)}
+                        </Text>
+                      </View>
+                    ))
+                  )}
+                </View>
+              </ScrollView>
+            </View>
           </View>
         ) : (
-          claseSeleccionada.alumnos.map((alumno: any, i: number) => (
-            <View key={i} style={[styles.tableRow, { backgroundColor: i % 2 === 0 ? C.bg : C.rowAlt }]}>
-              <Text style={[styles.tableCell, { flex: 1.5, color: C.textMuted, fontSize: 12, fontWeight: '600' }]}>
-                {alumno.no_control}
-              </Text>
-              <Text style={[styles.tableCell, { flex: 4.5, color: C.text, fontSize: 12, fontWeight: '500' }]}>
-                {obtenerNombreFuerzaBruta(alumno)}
-              </Text>
+          <View style={styles.fullWidthWrapper}>
+            <View style={styles.headerRow}>
+              <Text style={[styles.title, { color: C.text }]}>Grupos</Text>
+              <Text style={[styles.subtitle, { color: C.textMuted }]}>Selecciona una clase para ver sus estudiantes.</Text>
             </View>
-          ))
-        )}
-      </View>
-    </ScrollView>
-  </View>
-) : (
-  <View style={{ width: '100%' }}>
-    <View style={styles.headerRow}>
-      <Text style={[styles.title, { color: C.text }]}>Grupos</Text>
-      <Text style={[styles.subtitle, { color: C.textMuted }]}>Selecciona una clase para ver sus estudiantes.</Text>
-    </View>
 
-    {clases.length === 0 ? (
-      <View style={styles.emptyContainer}>
-        <Text style={[styles.emptyText, { color: C.textMuted }]}>No tienes clases asignadas actualmente.</Text>
-      </View>
-    ) : (
-      clases.map((item, index) => (
-        <TouchableOpacity 
-          key={item.clase_id || index} 
-          style={[styles.groupCard, { backgroundColor: C.card, borderColor: C.cardBorder }]}
-          onPress={() => setClaseSeleccionada(item)}
-          activeOpacity={0.7}
-        >
-          <View style={styles.groupInfo}>
-            <View style={styles.rowInline}>
-              <Text style={[styles.groupTitle, { color: C.accent }]}>{item.materia}</Text>
-              <Text style={[styles.claseIdTag, { color: C.textMuted }]}>ID: #{item.clase_id}</Text>
-            </View>
-            <Text style={[styles.groupDetail, { color: C.text, fontWeight: '700' }]}>Grupo: {item.grupo_nombre}</Text>
-            
-            {/* 🌟 RESPALDO MANUAL: Si la API de Railway aún no se ha actualizado o guardó caché, extraemos la hora aquí mismo */}
-            <Text style={[styles.groupDetail, { color: C.textMuted }]}>
-              📅 {item.dias || item.horario?.split(' ')[0] || 'Horario'} — 🕒 {item.horario || item.horario_completo || 'No definido'}
-            </Text>
+            {clases.length === 0 ? (
+              <View style={styles.emptyContainer}>
+                <Text style={[styles.emptyText, { color: C.textMuted }]}>No tienes clases asignadas actualmente.</Text>
+              </View>
+            ) : (
+              clases.map((item, index) => {
+                const infoHorario = resolverHorarioTexto(item);
+                return (
+                  <TouchableOpacity 
+                    key={item.clase_id || index} 
+                    style={[styles.groupCard, { backgroundColor: C.card, borderColor: C.cardBorder }]}
+                    onPress={() => setClaseSeleccionada(item)}
+                    activeOpacity={0.7}
+                  >
+                    <View style={styles.groupInfo}>
+                      <View style={styles.rowInline}>
+                        <Text style={[styles.groupTitle, { color: C.accent }]}>{item.materia}</Text>
+                        <Text style={[styles.claseIdTag, { color: C.textMuted }]}>ID: #{item.clase_id}</Text>
+                      </View>
+                      <Text style={[styles.groupDetail, { color: C.text, fontWeight: '700' }]}>Grupo: {item.grupo_nombre}</Text>
+                      
+                      {/* 🌟 MUESTRA DÍAS Y HORAS PARSEADOS CORRECTAMENTE */}
+                      <Text style={[styles.groupDetail, { color: C.textMuted }]}>
+                        📅 {infoHorario.dias} — 🕒 {infoHorario.horas}
+                      </Text>
+                    </View>
+                    <Text style={{ fontSize: 18, color: C.textMuted, marginLeft: 8 }}>➔</Text>
+                  </TouchableOpacity>
+                );
+              })
+            )}
           </View>
-          <Text style={{ fontSize: 18, color: C.textMuted, marginLeft: 8 }}>➔</Text>
-        </TouchableOpacity>
-      ))
-    )}
-  </View>
-)}
+        )}
 
         <Text style={[styles.note, { color: C.textMuted }]}>Sistema de Control Escolar CBTis 149.</Text>
       </ScrollView>
@@ -283,7 +282,8 @@ export default function VerGrupo() {
 }
 
 const styles = StyleSheet.create({
-  container: { flexGrow: 1, padding: 20, paddingBottom: 60, alignItems: 'center' }, // Forzamos alineación central general
+  container: { flexGrow: 1, padding: 20, paddingBottom: 60, alignItems: 'center' },
+  fullWidthWrapper: { width: '100%', alignItems: 'center' },
   headerRow: { marginBottom: 20, gap: 4, width: '100%' },
   title: { fontSize: 22, fontWeight: '800' },
   subtitle: { fontSize: 12, marginTop: 2, fontWeight: '500' },
@@ -305,14 +305,18 @@ const styles = StyleSheet.create({
   actionExcelBtn: { width: '100%', paddingVertical: 12, borderRadius: 8, alignItems: 'center', marginBottom: 20 },
   actionExcelBtnText: { color: '#FFFFFF', fontSize: 12, fontWeight: '900', letterSpacing: 0.5 },
   
-  // 🌟 ESTA ES LA PROPIEDAD CLAVE PARA EL CENTRADO DE CONTENIDO EN EL SCROLL HORIZONTAL
+  // Contenedor rígido para centrar la caja de scroll horizontal en la pantalla
+  tableContainerContainer: {
+    width: SCREEN_WIDTH - 40,
+    overflow: 'hidden',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   centerScrollContent: {
     flexGrow: 1,
     justifyContent: 'center',
     alignItems: 'center',
-    paddingHorizontal: 10,
   },
-  
   table: { borderRadius: 10, overflow: 'hidden', borderWidth: 1 },
   tableHeaderText: { color: '#fff', fontWeight: '800', fontSize: 12 },
   tableRow: { flexDirection: 'row', paddingVertical: 12, paddingHorizontal: 14, alignItems: 'center' },

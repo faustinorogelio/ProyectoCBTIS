@@ -103,14 +103,14 @@ export default function VerGrupo() {
       `;
 
       listaAlumnos.forEach((alumno) => {
-        const nombreCompleto = [
+        const rawNombre = [
           alumno.ap_paterno || alumno.apellido_paterno || '',
           alumno.ap_materno || alumno.apellido_materno || '',
           alumno.nombre || alumno.name || ''
-        ]
-          .map(val => String(val).trim())
-          .filter(val => val && val.toLowerCase() !== 'undefined')
-          .join(' ') || 'Sin nombre';
+        ].join(' ');
+        
+        // Limpieza absoluta de cualquier texto "undefined" heredado de la BD
+        const nombreCompleto = rawNombre.replace(/undefined/gi, '').replace(/\s+/g, ' ').trim() || 'Sin nombre';
 
         excelTemplate += `
           <tr>
@@ -194,10 +194,10 @@ export default function VerGrupo() {
 
             {/* TABLA DE ALUMNOS EN PANTALLA CON SOPORTE PARA DESLIZAR (SCROLL) HORIZONTAL */}
             <ScrollView horizontal={true} showsHorizontalScrollIndicator={true}>
-              <View style={[styles.table, { borderColor: C.cardBorder, width: 450 }]}>
+              <View style={[styles.table, { borderColor: C.cardBorder, width: '100%', minWidth: 500 }]}>
                 <View style={[styles.tableRow, { backgroundColor: C.accent }]}>
                   <Text style={[styles.tableCell, styles.tableHeaderText, { flex: 1.5, textAlign: 'left' }]}>No. Control</Text>
-                  <Text style={[styles.tableCell, styles.tableHeaderText, { flex: 2.5, textAlign: 'left' }]}>Nombre del Alumno</Text>
+                  <Text style={[styles.tableCell, styles.tableHeaderText, { flex: 4.0, textAlign: 'left' }]}>Nombre del Alumno</Text>
                 </View>
 
                 {claseSeleccionada.alumnos.length === 0 ? (
@@ -205,23 +205,28 @@ export default function VerGrupo() {
                     <Text style={{ color: C.textMuted, textAlign: 'center', fontStyle: 'italic' }}>Sin alumnos inscritos en esta clase.</Text>
                   </View>
                 ) : (
-                  claseSeleccionada.alumnos.map((alumno: any, i: number) => (
-                    <View key={i} style={[styles.tableRow, { backgroundColor: i % 2 === 0 ? C.bg : C.rowAlt }]}>
-                      <Text style={[styles.tableCell, { flex: 1.5, color: C.textMuted, fontSize: 12, fontWeight: '600' }]}>
-                        {alumno.no_control}
-                      </Text>
-                      <Text style={[styles.tableCell, { flex: 2.5, color: C.text, fontSize: 12, fontWeight: '500' }]} numberOfLines={1}>
-                        {[
-                          alumno.ap_paterno || alumno.apellido_paterno || '',
-                          alumno.ap_materno || alumno.apellido_materno || '',
-                          alumno.nombre || alumno.name || ''
-                        ]
-                          .map(val => String(val).trim())
-                          .filter(val => val && val.toLowerCase() !== 'undefined')
-                          .join(' ') || 'Sin nombre'}
-                      </Text>
-                    </View>
-                  ))
+                  claseSeleccionada.alumnos.map((alumno: any, i: number) => {
+                    // Concatenamos el nombre completo de forma segura
+                    const rawNombre = [
+                      alumno.ap_paterno || alumno.apellido_paterno || '',
+                      alumno.ap_materno || alumno.apellido_materno || '',
+                      alumno.nombre || alumno.name || ''
+                    ].join(' ');
+
+                    // Eliminamos explícitamente cualquier residuo de texto que diga "undefined"
+                    const nombreLimpio = rawNombre.replace(/undefined/gi, '').replace(/\s+/g, ' ').trim() || 'Sin nombre';
+
+                    return (
+                      <View key={i} style={[styles.tableRow, { backgroundColor: i % 2 === 0 ? C.bg : C.rowAlt }]}>
+                        <Text style={[styles.tableCell, { flex: 1.5, color: C.textMuted, fontSize: 12, fontWeight: '600' }]}>
+                          {alumno.no_control}
+                        </Text>
+                        <Text style={[styles.tableCell, { flex: 4.0, color: C.text, fontSize: 12, fontWeight: '500' }]} numberOfLines={1}>
+                          {nombreLimpio}
+                        </Text>
+                      </View>
+                    );
+                  })
                 )}
               </View>
             </ScrollView>
@@ -307,7 +312,6 @@ const styles = StyleSheet.create({
   claseIdTag: { fontSize: 11, fontStyle: 'italic' },
   groupDetail: { fontSize: 13 },
   
-  // Contenedores de las píldoras de datos (Materia y horarios)
   pillsContainer: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginVertical: 6 },
   pillMateria: {
     paddingHorizontal: 12,

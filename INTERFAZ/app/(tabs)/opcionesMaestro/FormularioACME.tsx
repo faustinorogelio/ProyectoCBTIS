@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { 
   View, Text, TextInput, TouchableOpacity, ActivityIndicator, 
   Alert, StyleSheet, ScrollView, useColorScheme, Image, Switch, 
-  Modal, FlatList // 👈 Añadimos Modal y FlatList para el selector
+  Modal, FlatList 
 } from 'react-native';
 import { Categoria, Accion } from './types';
 import * as ImagePicker from 'expo-image-picker'; 
@@ -177,8 +177,10 @@ export const FormularioACME = ({ categoria, accion }: Props) => {
     const updateField = (key: string, val: any) => setFormData({ ...formData, [key]: val });
     const isReadOnly = accion === 'E';
 
+    // ────────────────────────────────────────────────────────
+    // SECCIÓN: ALUMNOS
+    // ────────────────────────────────────────────────────────
     if (categoria.toLowerCase() === 'alumnos') {
-      // Obtenemos el objeto del grupo actual para pintar su string legible
       const grupoSeleccionado = grupos.find(g => g.id_grupo === formData.id_grupo);
 
       return (
@@ -205,7 +207,7 @@ export const FormularioACME = ({ categoria, accion }: Props) => {
           <InputField colors={colors} label="APELLIDO PATERNO" value={formData.ap_paterno} onChange={(v: string) => updateField('ap_paterno', v)} editable={!isReadOnly} />
           <InputField colors={colors} label="APELLIDO MATERNO" value={formData.ap_materno} onChange={(v: string) => updateField('ap_materno', v)} editable={!isReadOnly} />
           
-          {/* 🏷️ BOTÓN REEMPLAZO DEL INPUT VIEJO */}
+          {/* 🏷️ BOTÓN SELECTOR DE GRUPOS */}
           <View style={{ marginBottom: 15 }}>
             <Text style={[styles.label, { color: colors.textMuted }]}>GRUPO</Text>
             <TouchableOpacity
@@ -227,7 +229,7 @@ export const FormularioACME = ({ categoria, accion }: Props) => {
             </TouchableOpacity>
           </View>
 
-          {/* 🪟 MODAL INTEGRADO DE SELECCIÓN */}
+          {/* 🪟 MODAL DE SELECCIÓN PARA ALUMNOS */}
           <Modal visible={modalGruposVisible} animationType="fade" transparent={true}>
             <View style={styles.modalOverlay}>
               <View style={[styles.modalContent, { backgroundColor: colors.card, borderColor: colors.cardBorder }]}>
@@ -240,7 +242,7 @@ export const FormularioACME = ({ categoria, accion }: Props) => {
                     <TouchableOpacity
                       style={[styles.modalItem, { borderBottomColor: colors.inputBorder }]}
                       onPress={() => {
-                        updateField('id_grupo', item.id_grupo); // Inyecta el ID numérico intacto
+                        updateField('id_grupo', item.id_grupo);
                         setModalGruposVisible(false);
                       }}
                     >
@@ -258,18 +260,20 @@ export const FormularioACME = ({ categoria, accion }: Props) => {
               </View>
             </View>
           </Modal>
-
         </View>
       );
     }
 
+    // ────────────────────────────────────────────────────────
+    // SECCIÓN: MAESTROS (CON AP_MATERNO Y SIN CONTRASEÑA)
+    // ────────────────────────────────────────────────────────
     if (categoria.toLowerCase() === 'maestros') {
       return (
         <View>
           <InputField colors={colors} label="NÚMERO DE MAESTRO" value={formData.no_maestro} onChange={(v: string) => updateField('no_maestro', v)} editable={!isReadOnly} />
           <InputField colors={colors} label="NOMBRE" value={formData.nombre} onChange={(v: string) => updateField('nombre', v)} editable={!isReadOnly} />
           <InputField colors={colors} label="APELLIDO PATERNO" value={formData.ap_paterno} onChange={(v: string) => updateField('ap_paterno', v)} editable={!isReadOnly} />
-          <InputField colors={colors} label="CONTRASEÑA" value={formData.contrasena} onChange={(v: string) => updateField('contrasena', v)} secureTextEntry={true} editable={!isReadOnly} />
+          <InputField colors={colors} label="APELLIDO MATERNO" value={formData.ap_materno} onChange={(v: string) => updateField('ap_materno', v)} editable={!isReadOnly} />
           
           <View style={[styles.checkboxContainer, { backgroundColor: colors.inputBg, borderColor: colors.inputBorder }]}>
             <View>
@@ -288,7 +292,90 @@ export const FormularioACME = ({ categoria, accion }: Props) => {
       );
     }
 
+    // ────────────────────────────────────────────────────────
+    // SECCIÓN: GRUPOS (CON MULTI-SELECTOR DINÁMICO EN MODIFICAR)
+    // ────────────────────────────────────────────────────────
     if (categoria.toLowerCase() === 'grupos') {
+      // Si estamos modificando (accion === 'M'), usamos el selector en lugar del input directo
+      if (accion === 'M') {
+        const grupoSeleccionado = grupos.find(g => g.id_grupo === formData.id_grupo);
+
+        return (
+          <View>
+            <View style={{ marginBottom: 15 }}>
+              <Text style={[styles.label, { color: colors.textMuted }]}>SELECCIONA EL GRUPO A MODIFICAR</Text>
+              <TouchableOpacity
+                style={[
+                  styles.input,
+                  { 
+                    backgroundColor: colors.inputBg,
+                    borderColor: colors.inputBorder,
+                    justifyContent: 'center',
+                    minHeight: 48
+                  }
+                ]}
+                onPress={() => setModalGruposVisible(true)}
+              >
+                <Text style={{ color: grupoSeleccionado ? colors.text : colors.textMuted }}>
+                  {grupoSeleccionado ? grupoSeleccionado.grupo : "ELIGE UN GRUPO..."}
+                </Text>
+              </TouchableOpacity>
+            </View>
+
+            <InputField colors={colors} label="NOMBRE DEL GRUPO" value={formData.grupo} onChange={(v: string) => updateField('grupo', v)} editable={!isReadOnly} />
+            <InputField colors={colors} label="AULA" value={formData.aula} onChange={(v: string) => updateField('aula', v)} editable={!isReadOnly} />
+            <InputField colors={colors} label="ESPECIALIDAD" value={formData.especialidad} onChange={(v: string) => updateField('especialidad', v)} editable={!isReadOnly} />
+
+            {/* 🪟 MODAL REUTILIZADO PARA GRUPOS */}
+            <Modal visible={modalGruposVisible} animationType="fade" transparent={true}>
+              <View style={styles.modalOverlay}>
+                <View style={[styles.modalContent, { backgroundColor: colors.card, borderColor: colors.cardBorder }]}>
+                  <Text style={[styles.modalTitle, { color: colors.text }]}>SELECCIONA EL GRUPO</Text>
+                  
+                  <FlatList
+                    data={grupos}
+                    keyExtractor={(item) => item.id_grupo.toString()}
+                    renderItem={({ item }) => (
+                      <TouchableOpacity
+                        style={[styles.modalItem, { borderBottomColor: colors.inputBorder }]}
+                        onPress={async () => {
+                          setModalGruposVisible(false);
+                          setCargando(true);
+                          try {
+                            // Al seleccionar del modal, mandamos traer de forma transparente los datos de ese grupo específico
+                            const res = await fetch(`${API_BASE}/api/admin/grupos/${item.id_grupo}`);
+                            const data = await res.json();
+                            if (res.ok) {
+                              setFormData(data.datos || data);
+                            } else {
+                              Alert.alert('Error', data.mensaje);
+                            }
+                          } catch (e) {
+                            Alert.alert('Error', 'Fallo de red al obtener detalles del grupo');
+                          } finally {
+                            setCargando(false);
+                          }
+                        }}
+                      >
+                        <Text style={{ color: colors.text, fontWeight: '600' }}>{item.grupo}</Text>
+                      </TouchableOpacity>
+                    )}
+                  />
+
+                  <TouchableOpacity 
+                    style={[styles.submitBtn, { marginTop: 15, backgroundColor: colors.accent }]}
+                    onPress={() => setModalGruposVisible(false)}
+                  >
+                    <Text style={styles.submitBtnText}>CANCELAR</Text>
+                  </TouchableOpacity>
+                </View>
+              </View>
+            </Modal>
+          </View>
+        );
+      }
+
+      // Vista por defecto para Agregar ('A') o Eliminar ('E') grupos
       return (
         <View>
           <InputField colors={colors} label="NOMBRE DEL GRUPO" value={formData.grupo} onChange={(v: string) => updateField('grupo', v)} editable={!isReadOnly} />
@@ -380,7 +467,6 @@ const styles = StyleSheet.create({
   fotoImage: { width: '100%', height: '100%' },
   fotoText: { fontSize: 10, textAlign: 'center', fontWeight: 'bold' },
   
-  // 🎨 ESTILOS EXTRAS PARA EL SELECTOR MODAL
   modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.6)', justifyContent: 'center', alignItems: 'center' },
   modalContent: { width: '85%', maxHeight: '60%', borderRadius: 12, borderWidth: 1, padding: 20 },
   modalTitle: { fontSize: 12, fontWeight: '900', letterSpacing: 1, marginBottom: 15, textAlign: 'center' },

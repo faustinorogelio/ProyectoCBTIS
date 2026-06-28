@@ -96,31 +96,6 @@ def gestionar_alumnos():
         conexion.close()
 
 
-#Consultar alumno
-
-@api_bp.route('/api/admin/alumnos/<no_control>', methods=['GET'])
-def consultar_alumno(no_control):
-    conexion = obtener_conexion()
-    try:
-        # Usar DictCursor si es posible, o mapear manualmente:
-        with conexion.cursor() as cursor:
-            cursor.execute("SELECT no_control, nombre, ap_paterno, ap_materno, id_grupo FROM estudiante WHERE no_control = %s", (no_control,))
-            alumno = cursor.fetchone()
-            if alumno:
-                # Mapeo manual para que la App reciba nombres de campos, no solo valores
-                datos = {
-                    "no_control": alumno[0],
-                    "nombre": alumno[1],
-                    "ap_paterno": alumno[2],
-                    "ap_materno": alumno[3],
-                    "id_grupo": alumno[4]
-                }
-                return jsonify({"status": "ok", "datos": datos}), 200
-            return jsonify({"status": "error", "mensaje": "No encontrado"}), 404
-    finally:
-        conexion.close()
-
-
 # MODIFICAR ALUMNO
 
 @api_bp.route('/api/admin/alumnos/<no_control>', methods=['PUT'])
@@ -176,27 +151,35 @@ def agregar_grupo():
     finally:
         conexion.close()
 
-# 2. CONSULTAR grupo
+# 3. MODIFICAR grupo
 
 @api_bp.route('/api/admin/grupos/<int:id_grupo>', methods=['GET'])
-def consultar_grupo(id_grupo):
+def obtener_grupo(id_grupo):
     conexion = obtener_conexion()
     try:
         with conexion.cursor() as cursor:
-            cursor.execute("SELECT id_grupo, grupo, aula, especialidad FROM grupo WHERE id_grupo = %s", (id_grupo,))
-            fila = cursor.fetchone()
-            if fila:
-                return jsonify({
-                    "id_grupo": fila[0],
-                    "grupo": fila[1],
-                    "aula": fila[2],
-                    "especialidad": fila[3]
-                }), 200
-            return jsonify({"status": "error", "mensaje": "Grupo no encontrado"}), 404
+            # Consultamos los detalles del grupo específico
+            sql = "SELECT id_grupo, grupo, aula, especialidad FROM grupo WHERE id_grupo = %s"
+            cursor.execute(sql, (id_grupo,))
+            resultado = cursor.fetchone()
+            
+            if resultado:
+                # Mapeamos a un diccionario para que React Native reciba las llaves correctas
+                datos_grupo = {
+                    "id_grupo": resultado[0],
+                    "grupo": resultado[1],
+                    "aula": resultado[2],
+                    "especialidad": resultado[3]
+                }
+                # Tu frontend maneja "data.datos || data", así que envolverlo en "datos" es ideal y seguro
+                return jsonify({"status": "ok", "datos": datos_grupo}), 200
+            else:
+                return jsonify({"status": "error", "mensaje": "Grupo no encontrado"}), 404
+                
+    except Exception as e:
+        return jsonify({"status": "error", "mensaje": str(e)}), 500
     finally:
         conexion.close()
-
-# 3. MODIFICAR grupo
 
 @api_bp.route('/api/admin/grupos/<int:id_grupo>', methods=['PUT'])
 def modificar_grupo(id_grupo):
@@ -264,7 +247,7 @@ def agregar_maestro():
                 datos.get('nombre'),
                 datos.get('ap_paterno'),
                 datos.get('ap_materno'),
-                datos.get('contrasena', 'MAESTRO123'), # Contraseña por defecto si no se envía
+                "12345",
                 datos.get('no_maestro'),
                 datos.get('esAdmin', 0) # 0 por defecto (no admin)
             ))
@@ -272,29 +255,6 @@ def agregar_maestro():
             return jsonify({"status": "ok", "mensaje": "Maestro registrado correctamente"}), 201
     except Exception as e:
         return jsonify({"status": "error", "mensaje": str(e)}), 500
-    finally:
-        conexion.close()
-
-# 2. CONSULTAR (C) maestro
-@api_bp.route('/api/admin/maestros/<no_maestro>', methods=['GET'])
-def consultar_maestro(no_maestro):
-    conexion = obtener_conexion()
-    try:
-        with conexion.cursor() as cursor:
-            sql = """SELECT maestro_id, nombre, ap_paterno, ap_materno, no_maestro, esAdmin 
-                     FROM maestros WHERE no_maestro = %s"""
-            cursor.execute(sql, (no_maestro,))
-            maestro = cursor.fetchone()
-            if maestro:
-                return jsonify({
-                    "maestro_id": maestro[0],
-                    "nombre": maestro[1],
-                    "ap_paterno": maestro[2],
-                    "ap_materno": maestro[3],
-                    "no_maestro": maestro[4],
-                    "esAdmin": maestro[5]
-                }), 200
-            return jsonify({"status": "error", "mensaje": "Maestro no encontrado"}), 404
     finally:
         conexion.close()
 

@@ -140,7 +140,9 @@ export default function DashboardMaestro() {
             {esAdmin ? '🛡️ Administrador' : '👨‍🏫 Personal Docente'}
           </Text>
 
-          <Text style={[styles.heroName, { color: C.text }]}>{n}{ap}</Text>
+          <Text style={[styles.heroName, { color: C.text }]}>
+    {n}{" "}{ap}
+  </Text>
 
           <View style={styles.pillsRow}>
             <View style={[styles.pillEmp, { backgroundColor: C.pillEmpBg, borderColor: C.pillEmpBorder }]}>

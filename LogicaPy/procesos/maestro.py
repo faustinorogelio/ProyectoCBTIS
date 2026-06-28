@@ -81,7 +81,7 @@ def obtener_grupos_maestro(maestro_id):
                             SEPARATOR ' | '
                         )
                         FROM clase_sesion cs WHERE cs.clase_id = c.clase_id
-                    ), '--') AS horario_completo,
+                    ), 'SinHorario 00:00-00:00') AS horario_completo,
                     g.id_grupo,
                     g.grupo AS grupo_nombre,
                     g.aula,
@@ -96,15 +96,17 @@ def obtener_grupos_maestro(maestro_id):
                     cal.calificaciones_id,
                     e.estudiante_id
                 FROM clases c
+                INNER JOIN maestros m ON c.maestro_id = m.no_maestro OR c.maestro_id = m.id  -- 🌟 Blindaje de ID cruzado
                 INNER JOIN grupo g ON c.id_grupo = g.id_grupo
                 INNER JOIN estudiante e ON e.id_grupo = g.id_grupo
                 LEFT JOIN calificaciones cal
                     ON cal.estudiante_id = e.estudiante_id
                     AND cal.clase_id = c.clase_id
-                WHERE c.maestro_id = %s
+                WHERE m.no_maestro = %s OR m.id = %s
                 ORDER BY c.clase_id ASC, e.ap_paterno ASC, e.ap_materno ASC
             """
-            cursor.execute(sql, (maestro_id,))
+            # Y al ejecutar pasas ambos parámetros por seguridad:
+            cursor.execute(sql, (maestro_id, maestro_id))
             filas = cursor.fetchall()
 
             clases_dict = {}

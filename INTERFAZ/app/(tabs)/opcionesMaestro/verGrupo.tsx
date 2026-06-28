@@ -66,8 +66,24 @@ export default function VerGrupo() {
         
         if (Array.isArray(data)) {
           setClases(data);
+          
+          // 🚨 ALERTA DE DIAGNÓSTICO TEMPORAL
+          if (data.length > 0) {
+            Alert.alert(
+              "DIAGNÓSTICO API",
+              `Llaves encontradas: ${Object.keys(data[0]).join(', ')}\n\n` +
+              `horario: ${data[0].horario}\n` +
+              `dias: ${data[0].dias}\n` +
+              `horario_completo: ${data[0].horario_completo}`,
+              [{ text: "OK" }]
+            );
+          } else {
+            Alert.alert("DIAGNÓSTICO API", "La API regresó una lista vacía [].");
+          }
+
         } else {
           setClases([]);
+          Alert.alert("DIAGNÓSTICO API", "La respuesta no es un Array: " + JSON.stringify(data));
         }
       } catch (e) {
         Alert.alert("Error", "No se pudo conectar con el servidor.");
@@ -77,7 +93,6 @@ export default function VerGrupo() {
     };
     if (numEmpleado) cargarClasesYAlumnos();
   }, [numEmpleado]);
-
   const obtenerNombreFuerzaBruta = (alumno: any): string => {
     if (!alumno) return 'Sin nombre';
     const verificar = (val: any) => {

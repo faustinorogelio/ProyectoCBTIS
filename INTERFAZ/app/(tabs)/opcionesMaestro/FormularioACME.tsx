@@ -51,17 +51,16 @@ export const FormularioACME = ({ categoria, accion }: Props) => {
   const [formData, setFormData] = useState<any>({});
   const [fotoUri, setFotoUri] = useState<string | null>(null);
 
-  // 🏷️ ESTADOS PARA EL SELECTOR DE GRUPOS
   const [grupos, setGrupos] = useState<{ id_grupo: number; grupo: string }[]>([]);
   const [modalGruposVisible, setModalGruposVisible] = useState(false);
 
-  // Controlar flujo inicial de pantallas
+  // 🔄 REINICIO DE ESTADOS AL CAMBIAR DE VISTA
   useEffect(() => {
+    console.log(`[FormularioACME] Entrando con Categoría: ${categoria}, Acción: ${accion}`);
     setFormData({});
     setBusqueda('');
     setFotoUri(null);
 
-    // 🚀 SI ES GRUPOS Y ACCIÓN 'M', IR DIRECTO AL SELECTOR SIN PASAR POR LA BÚSQUEDA MANUAL
     if (categoria.toLowerCase() === 'grupos' && accion === 'M') {
       setEncontrado(true); 
       setModalGruposVisible(true);
@@ -80,7 +79,7 @@ export const FormularioACME = ({ categoria, accion }: Props) => {
           setGrupos(data);
         }
       } catch (e) {
-        console.log("Error al cargar grupos:", e);
+        console.log("Error al cargar grupos en segundo plano:", e);
       }
     };
     cargarGrupos();
@@ -131,12 +130,25 @@ export const FormularioACME = ({ categoria, accion }: Props) => {
     }
   };
 
+  // 🔍 FUNCIÓN DE BÚSQUEDA CORREGIDA Y MONITOREADA
   const buscarRegistro = async () => {
-    if (!busqueda) return Alert.alert('Error', 'Ingresa el ID');
+    console.log("[buscarRegistro] Botón presionado. Valor actual de busqueda:", busqueda);
+    
+    if (!busqueda || busqueda.trim() === '') {
+      console.log("[buscarRegistro] Validación fallida: El campo de búsqueda está vacío.");
+      return Alert.alert('Error', 'Ingresa el ID');
+    }
+
     setCargando(true);
+    const urlDestino = `${API_BASE}/api/admin/${categoria.toLowerCase()}/${busqueda.trim()}`;
+    console.log("[buscarRegistro] Disparando FETCH a la URL:", urlDestino);
+
     try {
-      const res = await fetch(`${API_BASE}/api/admin/${categoria.toLowerCase()}/${busqueda.trim()}`);
+      const res = await fetch(urlDestino);
+      console.log("[buscarRegistro] Respuesta HTTP Status:", res.status);
+      
       const data = await res.json();
+      console.log("[buscarRegistro] Datos devueltos por el servidor:", data);
 
       if (res.ok) {
         setFormData(data.datos || data);
@@ -149,6 +161,7 @@ export const FormularioACME = ({ categoria, accion }: Props) => {
         Alert.alert('Error', data.mensaje || 'No se encontró el registro');
       }
     } catch (e) { 
+      console.error("[buscarRegistro] Excepción capturada en el bloque catch:", e);
       Alert.alert('Error', 'Error de red o servidor'); 
     } finally { 
       setCargando(false); 
@@ -160,7 +173,6 @@ export const FormularioACME = ({ categoria, accion }: Props) => {
     const esAlta = accion === 'A';
     const cat = categoria.toLowerCase();
     
-    // Obtenemos el ID correcto dinámicamente dependiendo de la entidad
     const idOriginal = cat === 'alumnos' ? formData.no_control 
                      : cat === 'maestros' ? formData.no_maestro 
                      : formData.id_grupo;
@@ -233,7 +245,6 @@ export const FormularioACME = ({ categoria, accion }: Props) => {
             </TouchableOpacity>
           </View>
 
-          {/* Modal Alumnos */}
           <Modal visible={modalGruposVisible} animationType="fade" transparent={true}>
             <View style={styles.modalOverlay}>
               <View style={[styles.modalContent, { backgroundColor: colors.card, borderColor: colors.cardBorder }]}>
@@ -293,12 +304,10 @@ export const FormularioACME = ({ categoria, accion }: Props) => {
     if (categoria.toLowerCase() === 'grupos') {
       return (
         <View>
-          {/* Se removió el campo duplicado de ID Grupo superior */}
           <InputField colors={colors} label="NOMBRE DEL GRUPO" value={formData.grupo} onChange={(v: string) => updateField('grupo', v)} editable={!isReadOnly} />
           <InputField colors={colors} label="AULA" value={formData.aula} onChange={(v: string) => updateField('aula', v)} editable={!isReadOnly} />
           <InputField colors={colors} label="ESPECIALIDAD" value={formData.especialidad} onChange={(v: string) => updateField('especialidad', v)} editable={!isReadOnly} />
 
-          {/* Modal lanzador automático para Grupos */}
           <Modal visible={modalGruposVisible} animationType="fade" transparent={true}>
             <View style={styles.modalOverlay}>
               <View style={[styles.modalContent, { backgroundColor: colors.card, borderColor: colors.cardBorder }]}>
@@ -342,7 +351,7 @@ export const FormularioACME = ({ categoria, accion }: Props) => {
     }
   };
 
-  // RENDER DE BÚSQUEDA MANUAL (Solo Alumnos, Maestros o eliminación directa)
+  // ⚠️ RENDER DE LA TARJETA DE BÚSQUEDA MANUAL
   if (!encontrado) {
     return (
       <View style={[styles.formCard, { backgroundColor: colors.card, borderColor: colors.cardBorder }]}>
@@ -350,12 +359,21 @@ export const FormularioACME = ({ categoria, accion }: Props) => {
         <TextInput 
           style={[styles.input, { backgroundColor: colors.inputBg, color: colors.text, borderColor: colors.inputBorder, marginBottom: 15 }]} 
           value={busqueda} 
-          onChangeText={setBusqueda} 
+          onChangeText={(texto) => {
+            console.log("[TextInput] Cambiando texto a:", texto);
+            setBusqueda(texto);
+          }} 
           placeholder="Ingresa el ID o código..." 
           placeholderTextColor={colors.textMuted} 
         />
-        <TouchableOpacity style={[styles.submitBtn, { backgroundColor: colors.accent }]} onPress={buscarRegistro}>
-           {cargando ? <ActivityIndicator color="#fff" /> : <Text style={styles.submitBtnText}>BUSCAR</Text>}
+        <TouchableOpacity 
+          style={[styles.submitBtn, { backgroundColor: colors.accent }]} 
+          onPress={() => {
+            console.log("[TouchableOpacity] Click detectado en el botón BUSCAR.");
+            buscarRegistro();
+          }}
+        >
+           {cargando ? <ActivityIndicator color="#fff" /> : <Text style={styles.submitBtnText}>BUSCAR REGISTRO</Text>}
         </TouchableOpacity>
       </View>
     );
@@ -369,7 +387,6 @@ export const FormularioACME = ({ categoria, accion }: Props) => {
       
       {renderCampos()}
       
-      {/* Botón inferior para abrir el modal si el usuario quiere cambiar de grupo a modificar a mitad de camino */}
       {categoria.toLowerCase() === 'grupos' && accion === 'M' && (
         <TouchableOpacity 
           style={[styles.submitBtn, { marginTop: 10, backgroundColor: 'transparent', borderWidth: 1, borderColor: colors.accent }]} 

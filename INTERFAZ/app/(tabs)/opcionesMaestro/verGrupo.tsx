@@ -103,7 +103,11 @@ export default function VerGrupo() {
       `;
 
       listaAlumnos.forEach((alumno) => {
-        const nombreCompleto = `${alumno.ap_paterno || ''} ${alumno.ap_materno || ''} ${alumno.nombre || ''}`.trim();
+       const nombreCompleto = [
+        alumno.ap_paterno || alumno.apellido_paterno || '',
+        alumno.ap_materno || alumno.apellido_materno || '',
+        alumno.nombre || alumno.name || ''
+        ].filter(Boolean).join(' ') || 'Sin nombre';
         excelTemplate += `
           <tr>
             <td style="mso-number-format:'\\@'; text-align: center;">${alumno.no_control || ''}</td>
@@ -202,7 +206,11 @@ export default function VerGrupo() {
                       {alumno.no_control}
                     </Text>
                     <Text style={[styles.tableCell, { flex: 2.5, color: C.text, fontSize: 12, fontWeight: '500' }]} numberOfLines={1}>
-                      {`${alumno.ap_paterno} ${alumno.ap_materno} ${alumno.nombre}`}
+                      {[
+                      alumno.ap_paterno || alumno.apellido_paterno || '',
+                      alumno.ap_materno || alumno.apellido_materno || '',
+                      alumno.nombre || alumno.name || ''
+                      ].filter(Boolean).join(' ') || 'Sin nombre'}
                     </Text>
                   </View>
                 ))

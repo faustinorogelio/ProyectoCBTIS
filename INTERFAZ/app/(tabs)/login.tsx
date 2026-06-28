@@ -192,8 +192,8 @@ export default function LoginScreen() {
           pathname: "./maestro_dashboard",
           params: {
             nombre: datos.nombreProfesor,
-            apellido_paterno: datos.ap_paterno,
-            apellido_materno: datos.ap_materno,
+            apellido_paterno: datos.ap_pat,
+            apellido_materno: datos.ap_mat,
             esAdmin: datos.esAdmin,
             numEmpleado: usuarioID
           }

@@ -83,27 +83,34 @@ export default function VerGrupo() {
   }, [numEmpleado]);
 
   // Filtro de fuerza bruta: extrae TODOS los strings del objeto y quita los "undefined"
+  // Filtro de fuerza bruta optimizado y corregido
   const obtenerNombreFuerzaBruta = (alumno: any): string => {
     if (!alumno) return 'Sin nombre';
 
-    // Intentar armar con las combinaciones posibles detectadas
-    const p = alumno.ap_paterno || alumno.apellido_paterno || alumno.apellidoPaterno || '';
-    const m = alumno.ap_materno || alumno.apellido_materno || alumno.apellidoMaterno || '';
-    const nom = alumno.nombre || alumno.name || alumno.nombres || '';
+    // 1. Extraemos los valores limpiando cualquier falsy o string con la palabra "undefined"
+    const verificar = (val: any) => {
+      if (!val || String(val).toLowerCase().trim() === 'undefined' || String(val).toLowerCase().trim() === 'null') {
+        return '';
+      }
+      return String(val).trim();
+    };
 
-    let completo = `${p} ${m} ${nom}`;
+    // Evaluamos todas las llaves posibles que pueda traer tu JSON de la BD
+    const p   = verificar(alumno.ap_paterno || alumno.apellido_paterno || alumno.apellidoPaterno);
+    const m   = verificar(alumno.ap_materno || alumno.apellido_materno || alumno.apellidoMaterno);
+    const nom = verificar(alumno.nombre || alumno.name || alumno.nombres);
 
-    // Si por alguna razón la estructura falló y sigue dando undefined, limpiamos el string resultante de forma agresiva
-    completo = completo.replace(/undefined/gi, '');
-    completo = completo.replace(/\s+/g, ' ').trim();
+    // 2. Juntamos solo lo que sí tenga contenido válido
+    let completo = `${p} ${m} ${nom}`.replace(/\s+/g, ' ').trim();
 
-    // Si se quedó vacío tras la limpieza, usamos una última alternativa basada en lo que venga en el objeto
+    // 3. Si por alguna razón sigue vacío (ej. la BD mandó llaves raras), usamos el plan de respaldo indexado
     if (!completo) {
-      const valores = Object.values(alumno).map(v => String(v));
-      if (valores.length > 1) {
-        // Retornamos el segundo valor largo que usualmente corresponde a los apellidos en las respuestas planas
-        const probables = valores.filter(v => v.length > 3 && !v.includes('233160') && !v.toLowerCase().includes('undefined'));
-        if (probables.length > 0) return probables.join(' ');
+      const valores = Object.values(alumno)
+        .map(v => verificar(v))
+        .filter(v => v.length > 0 && !v.includes('233160')); // Excluimos lo que huela a No. de Control
+      
+      if (valores.length > 0) {
+        return valores.join(' ');
       }
       return 'Sin nombre';
     }

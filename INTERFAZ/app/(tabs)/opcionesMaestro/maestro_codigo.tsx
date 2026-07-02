@@ -18,6 +18,8 @@ export default function MaestroCodigo() {
   const C = scheme === 'dark' ? dark : light;
   const params = useLocalSearchParams();
   const router = useRouter();
+  const [codigo2fa, setCodigo2fa] = useState('');
+  const [materia, setMateria] = useState('Cargando...');
 
   // 1. CAPTURAMOS EL MAESTRO_ID (Obligatorio para validar el horario actual en el backend)
   const maestroId = Array.isArray(params.maestro_id) 
@@ -92,7 +94,30 @@ export default function MaestroCodigo() {
 
   // Se ejecuta al montar usando el maestroId seguro
   useEffect(() => {
-    cargarCodigo(true);
+    if (!maestroId) return;
+
+    // 1. Aquí puedes activar tu estado de carga si lo necesitas
+    // setCargando(true); 
+
+    fetch(`https://proyectocbtis-production.up.railway.app/api/maestro/codigo_clase/${maestroId}`)
+      .then(res => res.json())
+      .then(data => {
+        if (data.status === "success") {
+          // 2. Guardamos los datos reales del backend en los estados del componente
+          setCodigo2fa(data.codigo_2fa);       // Guarda el código generado (ej: "4839")
+          setMateria(data.materia);           // Guarda el nombre real de la materia activa
+          setSegundos(data.segundos_restantes); // Guarda el tiempo restante del token (60s)
+        } else {
+          // Si el backend responde con un error (ej: fuera de horario)
+          console.warn(data.mensaje);
+          // Aquí podrías mostrar un Alert o un mensaje en pantalla indicando que no hay clase activa
+        }
+      })
+      .catch(err => console.error("Error al obtener código:", err))
+      .finally(() => {
+        // Desactivar estado de carga si aplica
+        // setCargando(false);
+      });
   }, [maestroId]);
 
   // CONTADOR TEMPORAL

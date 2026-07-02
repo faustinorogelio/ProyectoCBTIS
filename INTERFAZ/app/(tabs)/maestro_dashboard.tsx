@@ -97,7 +97,6 @@ export default function DashboardMaestro() {
   // Volvemos a armar el nombre completo limpio
   const nombreCompletoMaestro = `${n} ${apPaterno} ${apMaterno}`.replace(/\s+/g, ' ').trim();
 
-  console.log("${n} ${apPaterno} ${apMaterno}")
   const rawMateria = params.materia ?? '';
   const materia = Array.isArray(rawMateria) ? rawMateria[0] : String(rawMateria) || undefined;
 
@@ -166,7 +165,7 @@ export default function DashboardMaestro() {
           onPress={() => router.push({
             pathname: '/opcionesMaestro/maestro_codigo' as any,
             params: { 
-              clase_id: '1', // TODO: Reemplazar dinámicamente con el id real de la clase activa
+              maestro_id: numEmpleado,
               materia: materia ?? 'Clase'
             }
           })}

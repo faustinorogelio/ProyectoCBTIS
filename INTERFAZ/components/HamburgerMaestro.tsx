@@ -45,7 +45,8 @@ const dark = {
 
 interface HamburgerMaestroProps {
   n: string;
-  ap: string;
+  apPaterno: string;
+  apMaterno: string;
   numEmpleado: string;
   materia?: string;
   params: Record<string, any>;
@@ -54,7 +55,8 @@ interface HamburgerMaestroProps {
 
 export default function HamburgerMaestro({
   n,
-  ap,
+  apPaterno,
+  apMaterno,
   numEmpleado,
   materia,
   params,
@@ -102,7 +104,8 @@ export default function HamburgerMaestro({
   const sharedParams = {
     numEmpleado,
     nombre: n,
-    apellido: ap,
+    apPaterno: apPaterno ,
+    apMaterno: apMaterno,
     materia: materia ?? '',
     ...params,
   };
@@ -175,7 +178,7 @@ export default function HamburgerMaestro({
           ]}>
             {esAdmin ? '🛡️ Administrador' : '👨‍🏫 Maestro'}
           </Text>
-          <Text style={[styles.drawerName, { color: C.text }]}>{n} {ap}</Text>
+          <Text style={[styles.drawerName, { color: C.text }]}>{n} {apPaterno} {apMaterno}</Text>
           
           <View style={[
             styles.drawerBadge, 

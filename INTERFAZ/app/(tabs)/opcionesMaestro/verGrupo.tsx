@@ -180,7 +180,7 @@ export default function VerGrupo() {
   );
 
   return (
-    <HamburgerMaestro n={n} ap={ap} numEmpleado={numEmpleado} materia={materiaGlobal} params={params}>
+    <HamburgerMaestro n={n} apPaterno={ap} apMaterno='.' numEmpleado={numEmpleado} params={params}>
       <ScrollView contentContainerStyle={[styles.container, { backgroundColor: C.bg }]}>
         
         {claseSeleccionada ? (

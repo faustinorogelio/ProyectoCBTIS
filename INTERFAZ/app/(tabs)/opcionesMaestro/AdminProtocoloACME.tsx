@@ -40,7 +40,7 @@ export default function AdminProtocoloACME() {
   const numEmpleado = String(params.numEmpleado ?? '');
 
   return (
-    <HamburgerMaestro n={n} ap={ap} numEmpleado={numEmpleado} params={params}>
+    <HamburgerMaestro n={n} apPaterno={ap} apMaterno='.' numEmpleado={numEmpleado} params={params}>
       <ScrollView style={[styles.main, { backgroundColor: C.bg }]}>
         
         {/* NIVEL 1: Selección de Categoría */}

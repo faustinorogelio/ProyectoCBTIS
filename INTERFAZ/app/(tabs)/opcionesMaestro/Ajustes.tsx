@@ -106,7 +106,8 @@ export default function AjustesMaestro() {
   return (
     <HamburgerMaestro
       n={nombre}
-      ap={apellido}
+      apPaterno={apellido}
+      apMaterno='.'
       numEmpleado={numEmpleado}
       materia={materia}
       params={flatParams}

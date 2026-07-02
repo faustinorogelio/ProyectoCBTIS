@@ -114,8 +114,9 @@ export default function DashboardMaestro() {
 
   return (
     <HamburgerMaestro
-      n={n}
-      ap={nombreCompletoMaestro}
+      n = {n}
+      apPaterno={apPaterno}
+      apMaterno = {apMaterno}
       numEmpleado={numEmpleado}
       materia={materia}
       params={flatParams}

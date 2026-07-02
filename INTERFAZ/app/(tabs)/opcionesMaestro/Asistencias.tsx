@@ -174,7 +174,7 @@ export default function Asistencias() {
   };
 
   return (
-    <HamburgerMaestro n={n} ap={ap} numEmpleado={numEmpleado} materia={materia} params={flatParams}>
+    <HamburgerMaestro n={n} apPaterno={ap} apMaterno='.' numEmpleado={numEmpleado} params={params}>
       <ScrollView contentContainerStyle={[styles.container, { backgroundColor: C.bg }]}>
 
         <View style={styles.headerRow}>

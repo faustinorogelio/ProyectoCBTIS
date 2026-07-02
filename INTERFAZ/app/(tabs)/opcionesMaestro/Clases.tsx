@@ -155,7 +155,7 @@ export default function Clases() {
   };
 
   if (cargando) return (
-    <HamburgerMaestro n={n} ap={ap} numEmpleado={numEmpleado} materia={materiaParam} params={params}>
+    <HamburgerMaestro n={n} apPaterno={ap} apMaterno='.' numEmpleado={numEmpleado} params={params}>
       <View style={[styles.centrado, { backgroundColor: C.bg }]}>
         <ActivityIndicator size="large" color={C.accent} />
       </View>
@@ -163,7 +163,7 @@ export default function Clases() {
   );
 
   return (
-    <HamburgerMaestro n={n} ap={ap} numEmpleado={numEmpleado} materia={materiaParam} params={params}>
+    <HamburgerMaestro n={n} apPaterno={ap} apMaterno='.' numEmpleado={numEmpleado} params={params}>
       <ScrollView contentContainerStyle={[styles.container, { backgroundColor: C.bg }]}>
         <Text style={[styles.title, { color: C.accent }]}>Mis Clases</Text>
         <Text style={[styles.subtitle, { color: C.textMuted }]}>{clases.length} clases asignadas</Text>

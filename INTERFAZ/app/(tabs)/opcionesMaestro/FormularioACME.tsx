@@ -54,7 +54,7 @@ export const FormularioACME = ({ categoria, accion }: Props) => {
   const [grupos, setGrupos] = useState<{ id_grupo: number; grupo: string }[]>([]);
   const [modalGruposVisible, setModalGruposVisible] = useState(false);
 
-  // 🔄 REINICIO DE ESTADOS AL CAMBIAR DE VISTA
+  // 🔄 REINICIO DE ESTADOS AL CAMBIAR DE VISTA (Corregido)
   useEffect(() => {
     console.log(`[FormularioACME] Entrando con Categoría: ${categoria}, Acción: ${accion}`);
     setFormData({});
@@ -130,22 +130,18 @@ export const FormularioACME = ({ categoria, accion }: Props) => {
     }
   };
 
-  // 🔍 FUNCIÓN DE BÚSQUEDA CORREGIDA Y MONITOREADA
+  // 🔍 FUNCIÓN DE BÚSQUEDA
   const buscarRegistro = async () => {
-
     if (!busqueda || busqueda.trim() === '') {
-      console.log("[buscarRegistro] Validación fallida: El campo de búsqueda está vacío.");
+      console.log("[buscarRegistro] El campo de búsqueda está vacío.");
       return Alert.alert('Error', 'Ingresa el ID');
     }
 
     setCargando(true);
     const urlDestino = `${API_BASE}/api/admin/${categoria.toLowerCase()}/${busqueda.trim()}`;
 
-
     try {
       const res = await fetch(urlDestino);
-
-      
       const data = await res.json();
       if (res.ok) {
         setFormData(data.datos || data);
@@ -158,7 +154,7 @@ export const FormularioACME = ({ categoria, accion }: Props) => {
         Alert.alert('Error', data.mensaje || 'No se encontró el registro');
       }
     } catch (e) { 
-      console.error("[buscarRegistro] Excepción capturada en el bloque catch:", e);
+      console.error("[buscarRegistro] Error:", e);
       Alert.alert('Error', 'Error de red o servidor'); 
     } finally { 
       setCargando(false); 
@@ -348,7 +344,7 @@ export const FormularioACME = ({ categoria, accion }: Props) => {
     }
   };
 
-  // ⚠️ RENDER DE LA TARJETA DE BÚSQUEDA MANUAL
+  // ⚠️ TARJETA DE BÚSQUEDA MANUAL (REPARADA)
   if (!encontrado) {
     return (
       <View style={[styles.formCard, { backgroundColor: colors.card, borderColor: colors.cardBorder }]}>
@@ -356,11 +352,14 @@ export const FormularioACME = ({ categoria, accion }: Props) => {
         <TextInput 
           style={[styles.input, { backgroundColor: colors.inputBg, color: colors.text, borderColor: colors.inputBorder, marginBottom: 15 }]} 
           value={busqueda}
+          onChangeText={(texto) => setBusqueda(texto)} // ✅ Ahora guarda lo que escribes
           placeholder="Ingresa el ID o código..." 
           placeholderTextColor={colors.textMuted} 
         />
         <TouchableOpacity 
           style={[styles.submitBtn, { backgroundColor: colors.accent }]} 
+          onPress={buscarRegistro} // ✅ Ejecuta la búsqueda
+          disabled={cargando}
         >
            {cargando ? <ActivityIndicator color="#fff" /> : <Text style={styles.submitBtnText}>BUSCAR REGISTRO</Text>}
         </TouchableOpacity>

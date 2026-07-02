@@ -163,7 +163,7 @@ export default function Calificaciones() {
   );
 
   return (
-    <HamburgerMaestro n={n} ap={ap} numEmpleado={numEmpleado} materia={materiaParam} params={params}>
+    <HamburgerMaestro n={n} apPaterno={ap} apMaterno='.' numEmpleado={numEmpleado} params={params}>
       <ScrollView contentContainerStyle={[styles.container, { backgroundColor: C.bg }]}>
         
         <View style={styles.headerRow}>
